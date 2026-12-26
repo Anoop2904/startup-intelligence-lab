@@ -746,6 +746,7 @@ export type Database = {
           distribution_strategy: string | null
           duplicate_notes: string | null
           evidence_count: number | null
+          evidence_quality: string | null
           founded_year: number | null
           founder_background: string | null
           funding_stage_verified: string | null
@@ -784,6 +785,7 @@ export type Database = {
           distribution_strategy?: string | null
           duplicate_notes?: string | null
           evidence_count?: number | null
+          evidence_quality?: string | null
           founded_year?: number | null
           founder_background?: string | null
           funding_stage_verified?: string | null
@@ -821,6 +823,7 @@ export type Database = {
           distribution_strategy?: string | null
           duplicate_notes?: string | null
           evidence_count?: number | null
+          evidence_quality?: string | null
           founded_year?: number | null
           founder_background?: string | null
           funding_stage_verified?: string | null
