@@ -42,9 +42,18 @@ async function authorize(req: Request): Promise<{ ok: boolean; trigger: string; 
       .select("secret_hash")
       .eq("setting_name", "daily_discovery_token")
       .maybeSingle();
+    console.log("internal runner auth check", {
+      headerPresent: true,
+      headerLength: runnerToken.length,
+      hashMatches: Boolean(data?.secret_hash && suppliedHash === data.secret_hash),
+      hasSettingsRow: Boolean(data?.secret_hash),
+      lookupError: error?.message ?? null,
+    });
     if (!error && data?.secret_hash && suppliedHash === data.secret_hash) {
       return { ok: true, trigger: "daily_cron" };
     }
+  } else {
+    console.log("internal runner auth check", { headerPresent: false });
   }
 
   const bearer = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
