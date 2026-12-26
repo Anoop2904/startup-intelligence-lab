@@ -59,7 +59,7 @@ const navItems: { id: View; label: string; icon: LucideIcon }[] = [
 ];
 
 const collectionPaths: Partial<Record<View, string>> = {
-  'startup-radar': '/api/startups',
+  'startup-radar': '/api/startups?limit=100',
   'discovery-queue': '/api/discovery-queue',
   evidence: '/api/evidence',
   'market-trends': '/api/market-trends',
