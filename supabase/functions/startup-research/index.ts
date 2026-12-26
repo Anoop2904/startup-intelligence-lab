@@ -120,7 +120,12 @@ const researchSchema = {
 function normaliseUrl(value: string) {
   try {
     const url = new URL(value);
+    const host = url.hostname.toLowerCase();
     if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+    if (!host || !host.includes(".") || url.username || url.password) return "";
+    if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".test")) return "";
+    if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)) return "";
+    if (url.port && url.port !== "80" && url.port !== "443") return "";
     url.hash = "";
     return url.toString().replace(/\/$/, "");
   } catch {
@@ -156,7 +161,7 @@ async function getArticleContext(url: string) {
         "Accept": "text/html,application/xhtml+xml"
       },
       signal: AbortSignal.timeout(12000),
-      redirect: "follow"
+      redirect: "manual"
     });
     if (!response.ok) return "";
     const html = (await response.text()).slice(0, 180000);
