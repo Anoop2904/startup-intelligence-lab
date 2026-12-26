@@ -534,7 +534,7 @@ export default function App() {
             {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' ? <button className="primary-compact research-action" type="button" onClick={() => researchSignal(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Researching…' : 'Research with AI'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
           </div>)}
         </div>
-        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : 'Records are loaded from the Supabase database.'}</p>
+        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : 'Records are loaded from the Supabase database.'}</p>
       </>}
 
       <footer>STARTUP INTELLIGENCE LAB <span>VERSION 0.3.0 • RESEARCH MODULES</span></footer>
