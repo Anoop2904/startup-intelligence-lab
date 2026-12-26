@@ -80,11 +80,11 @@ function elementText(xml: string, tag: string): string {
   const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = xml.match(new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)</${escaped}>`, "i"));
   if (!match) return "";
-  return decodeXml(match[1]).replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ").trim();
+  return decodeXml(match[1]).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function publisherName(xml: string, fallback: string): string {
-  const match = xml.match(/<source(?:\\s+[^>]*)?>([\\s\\S]*?)<\\/source>/i);
+  const match = xml.match(/<source(?:\s+[^>]*)?>([\s\S]*?)<\/source>/i);
   return match ? decodeXml(match[1]).replace(/<[^>]+>/g, "").trim() : fallback;
 }
 
@@ -114,7 +114,7 @@ async function fetchFeed(query: { q: string; hint: string }) {
     });
     if (!res.ok) throw new Error(`RSS request failed with HTTP ${res.status}`);
     const xml = await res.text();
-    const blocks = xml.match(/<item>[\\s\\S]*?<\\/item>/gi) ?? [];
+    const blocks = xml.match(/<item>[\s\S]*?<\/item>/gi) ?? [];
     const items = blocks.map((block) => {
       const title = elementText(block, "title");
       const link = elementText(block, "link");
@@ -124,7 +124,7 @@ async function fetchFeed(query: { q: string; hint: string }) {
       const description = elementText(block, "description").slice(0, 1200);
       const publisher = publisherName(block, query.hint);
       return { title, link, publishedAt, description, publisher, searchQuery: query.q };
-    }).filter((item) => item.title && item.link && /^https?:\\/\\//i.test(item.link));
+    }).filter((item) => item.title && item.link && /^https?:\/\//i.test(item.link));
 
     return { items, error: null as string | null };
   } finally {
@@ -192,11 +192,11 @@ Deno.serve(async (req: Request) => {
     const payload = Array.from(unique.values()).map((item) => {
       const publisher = item.publisher || "Google News";
       const normalizedPublisher = publisher.toLowerCase();
-      const domainMatch = item.link.match(/^https?:\\/\\/([^/]+)/i)?.[1]?.replace(/^www\\./, "") ?? "";
+      const domainMatch = item.link.match(/^https?:\/\/([^/]+)/i)?.[1]?.replace(/^www\./, "") ?? "";
       const linkedSource = sourceRows.find((source: { id: string; name: string; base_url: string | null }) => {
         const nameMatch = source.name.toLowerCase() === normalizedPublisher ||
           normalizedPublisher.includes(source.name.toLowerCase());
-        const baseDomain = (source.base_url ?? "").match(/^https?:\\/\\/([^/]+)/i)?.[1]?.replace(/^www\\./, "") ?? "";
+        const baseDomain = (source.base_url ?? "").match(/^https?:\/\/([^/]+)/i)?.[1]?.replace(/^www\./, "") ?? "";
         return nameMatch || (baseDomain && domainMatch.includes(baseDomain));
       });
 
