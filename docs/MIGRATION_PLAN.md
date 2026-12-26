@@ -32,7 +32,7 @@ Airtable base: Startup Intelligence Lab (appWfxLvX0m0yMxxP). It remains unchange
 - Evidence and Source URLs were parsed for URLs into evidence records, but all original text (including risk notes mixed into the field) remains in raw staging.
 - Imported evidence rows are marked Unverified; migration does not imply that sources were re-checked or company metrics independently confirmed.
 - Historical Airtable scores were preserved with their breakdown text, but evidence_complete=false until reassessed against current evidence.
-- Four additional source records (YourStory, Business Standard, ET Entrepreneur and The Hindu BusinessLine) were added for the new public RSS collector. These are operational sources, not original Airtable records.
+- Four additional source records (YourStory, Business Standard, ET Entrepreneur and The Hindu BusinessLine) were added for the public collector; Business Standard was marked inactive after its feeds returned HTTP 403. The active collector uses the existing Inc42 record plus YourStory, ET Entrepreneur and The Hindu BusinessLine. These are operational sources, not original Airtable records.
 
 ## Public signal collector
 
