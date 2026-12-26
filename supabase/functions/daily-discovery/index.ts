@@ -118,7 +118,7 @@ async function fetchFeed(feed: { url: string; name: string }) {
           signal: controller.signal,
         });
         if (res.ok) break;
-        lastError = \`HTTP \${res.status}\`;
+        lastError = "HTTP " + res.status;
         if (res.status !== 429 && res.status < 500) break;
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
@@ -126,7 +126,7 @@ async function fetchFeed(feed: { url: string; name: string }) {
       if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
     }
 
-    if (!res?.ok) throw new Error(\`RSS unavailable: \${lastError}\`);
+    if (!res?.ok) throw new Error("RSS unavailable: " + lastError);
     const xml = await res.text();
     const blocks = xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) ?? [];
     const items = blocks.map((block) => {
