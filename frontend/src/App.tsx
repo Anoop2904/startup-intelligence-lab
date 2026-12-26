@@ -484,6 +484,46 @@ export default function App() {
           <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Saving lead…' : 'Save to discovery queue'}</button>
         </form>}
 
+        {activeView === 'public-signals' && activeReport && <section className="research-report">
+          <div className="research-report-head">
+            <div>
+              <p className="eyebrow">AI-ASSISTED DRAFT DILIGENCE</p>
+              <h3>{asText((activeReport.report as RowRecord).company_name)}</h3>
+              <p>{asText((activeReport.report as RowRecord).description)}</p>
+            </div>
+            <button className="icon-btn" type="button" onClick={() => setActiveReport(null)} title="Close report"><X size={16}/></button>
+          </div>
+          <div className="research-tags">
+            <span>{asText((activeReport.report as RowRecord).sector)}</span>
+            <span>{asText((activeReport.report as RowRecord).mandate_fit)}</span>
+            <span>Confidence: {asText((activeReport.report as RowRecord).research_confidence)}</span>
+            <span>Identity: {asText((activeReport.report as RowRecord).company_identity_status)}</span>
+          </div>
+          <div className="research-grid">
+            <article><h4>Investment thesis</h4><p>{asText((activeReport.report as RowRecord).investment_thesis)}</p></article>
+            <article><h4>Product and problem</h4><p>{asText((activeReport.report as RowRecord).product_and_problem)}</p></article>
+            <article><h4>Market opportunity</h4><p>{asText((activeReport.report as RowRecord).market_opportunity)}</p></article>
+            <article><h4>Business model</h4><p>{asText((activeReport.report as RowRecord).business_model)}</p></article>
+            <article><h4>Traction signals</h4><p>{asText((activeReport.report as RowRecord).traction_summary)}</p></article>
+            <article><h4>Funding context</h4><p>{asText((activeReport.report as RowRecord).funding_summary)}</p></article>
+            <article><h4>Competitive landscape</h4><p>{asText((activeReport.report as RowRecord).competitive_landscape)}</p></article>
+            <article><h4>Key risks</h4><p>{Array.isArray((activeReport.report as RowRecord).key_risks) ? ((activeReport.report as RowRecord).key_risks as string[]).join(' • ') : 'Not established'}</p></article>
+            <article><h4>Diligence questions</h4><p>{Array.isArray((activeReport.report as RowRecord).diligence_questions) ? ((activeReport.report as RowRecord).diligence_questions as string[]).join(' • ') : 'Not established'}</p></article>
+          </div>
+          <div className="research-evidence">
+            <h4>Validated citations</h4>
+            <div className="citation-list">
+              {Array.isArray(activeReport.citations) && (activeReport.citations as RowRecord[]).map((item,index) => <a key={index} href={String(item.url)} target="_blank" rel="noreferrer">{asText(item.title)} <ArrowUpRight size={12}/></a>)}
+            </div>
+            <h4>Claim-level evidence</h4>
+            {Array.isArray((activeReport.report as RowRecord).evidence) && ((activeReport.report as RowRecord).evidence as RowRecord[]).map((item,index) => <div className="evidence-item" key={index}>
+              <p>{asText(item.claim)}</p><small>{item.company_reported ? 'Company-reported' : 'External / third-party'} · {asText(item.confidence)}</small>
+              {typeof item.source_url === 'string' && item.source_url.startsWith('http') ? <a href={item.source_url} target="_blank" rel="noreferrer">{asText(item.source_title)} <ArrowUpRight size={12}/></a> : <span className="table-tag">Unverified source</span>}
+            </div>)}
+          </div>
+          <p className="research-disclaimer">{asText(activeReport.note)} · Model: {asText(activeReport.model)}</p>
+        </section>}
+
         <div className="table-panel module-table">
           <div className="table-head" style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
             {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
@@ -491,7 +531,7 @@ export default function App() {
           {loadingData && <div className="empty-state">Loading records…</div>}
           {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
           {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
-            {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</div>)}
+            {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' ? <button className="primary-compact research-action" type="button" onClick={() => researchSignal(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Researching…' : 'Research with AI'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
           </div>)}
         </div>
         <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : 'Records are loaded from the Supabase database.'}</p>
