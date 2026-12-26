@@ -346,6 +346,26 @@ export default function App() {
     }
   }
 
+
+  async function researchSignal(row: RowRecord) {
+    if (!supabase || !session?.access_token) return;
+    const sourceItemId = String(row.id ?? '');
+    if (!sourceItemId) return;
+    setResearchingSignalId(sourceItemId);
+    setActiveReport(null);
+    setError('');
+    try {
+      const { data, error: invocationError } = await supabase.functions.invoke('startup-research', { body: { source_item_id: sourceItemId } });
+      if (invocationError) throw invocationError;
+      if (!data?.report) throw new Error(data?.detail || 'The research engine returned an empty report.');
+      setActiveReport(data as RowRecord);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to research this public signal.');
+    } finally {
+      setResearchingSignalId(null);
+    }
+  }
+
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return rows;
