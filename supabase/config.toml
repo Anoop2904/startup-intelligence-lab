@@ -2,3 +2,6 @@ project_id = "cxpmavjuqetrycdiskaj"
 
 [functions.startup-api]
 verify_jwt = false
+
+[functions.daily-discovery]
+verify_jwt = false
