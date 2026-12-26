@@ -1,35 +1,44 @@
-# Airtable migration plan
+# Airtable migration plan and reconciliation
 
 ## Source
 
-Existing Airtable base: Startup Intelligence Lab. Preserve the source base as the operational reference until the migration is reconciled and the owner approves cutover.
+Airtable base: Startup Intelligence Lab (`appWfxLvX0m0yMxxP`). It remains unchanged and is retained as the rollback/reference system. No source records or tables were deleted or edited.
 
-## Source tables and target mapping
+## Source tables and original record counts
 
-- Startup Radar → startups, founders, evidence, startup_scores; preserve every original row in airtable_raw_records.
-- Startup Graveyard → startup_graveyard, with links to canonical startups where a match is reliable; preserve all raw source fields.
-- Market Trends → market_trends and linked sources / evidence.
-- Investment Research → investment_research, linked to startups and evidence where possible.
-- Source Registry → sources.
-- Discovery Queue → discovery_queue.
-- Operating Manual → operating_manual_rules.
+| Airtable table | Source records | Normalized target |
+|---|---:|---|
+| Startup Radar | 48 | 31 canonical startups, founders, evidence and historical scores |
+| Startup Graveyard | 10 | 10 graveyard records |
+| Market Trends | 8 | 8 market trend records |
+| Investment Research | 6 | 6 research briefs |
+| Source Registry | 12 | 12 source records |
+| Discovery Queue | 0 | 0 rows |
+| Operating Manual | 8 | 8 operating rules |
+| **Total** | **92** | **92 crosswalk rows** |
 
-## Safe migration procedure
+## Completed archival and normalization
 
-1. Read the operating manual and source registry before running any discovery automation.
-2. Export all seven tables as raw JSON, preserving Airtable record IDs, table IDs, field names, attachments and original values.
-3. Create an airtable_import_batches row and archive every source record in airtable_raw_records before normalization.
-4. Normalize into target tables with a source-record crosswalk. Preserve unmatched or ambiguous records in raw staging instead of forcing a mapping.
-5. Preserve legacy/corrupted fields verbatim. In particular, do not map legacy Research Confidence into the clean confidence field; use only the clean confidence field when valid.
-6. Reconcile row counts, duplicate groups, URLs, attachment references, field values and representative records by table.
-7. Run both systems in parallel and compare daily research outputs.
-8. Cut over only after reconciliation and explicit owner approval. Retain Airtable for rollback.
+1. All 92 records were copied into `airtable_raw_records` using original Airtable table IDs, record IDs, field IDs, created times and the complete cell payload.
+2. The batch is recorded in `airtable_import_batches` with ID `2402e501-3964-414c-8601-fb3e4ee6e205`.
+3. A normalized first pass created the target rows listed above.
+4. `airtable_record_crosswalk` contains 92/92 original records: 75 mapped directly and 17 duplicate Startup Radar rows linked to canonical startups. There are zero raw-only records in this batch.
+5. Every original raw payload remains available for audit and future reprocessing.
 
-## Known legacy data caveats
+## Data-quality protections
 
-- Startup Radar historically had 48 rows, 31 distinct startup names and 17 duplicate pairs/groups. Do not delete duplicates during import; preserve them and create a deduplication review list.
-- The legacy Research Confidence field contained corrupted values; the separate clean field is authoritative when valid.
-- Evidence and Source URLs sometimes contains risk notes instead of URLs. Retain the full raw payload and classify values during normalization rather than discarding them.
-- Do not infer missing values or convert unverified claims into confirmed facts.
+- Startup Radar duplicate rows were not deleted. A canonical row was selected per normalized startup name; the other source rows map to the same company and retain their full raw payload.
+- The legacy `Research Confidence` field was corrupted and was not mapped. Only `Research Confidence (Clean)` was used.
+- Evidence and Source URLs were parsed for URLs into evidence records, but all original text (including risk notes mixed into the field) remains in raw staging.
+- Imported evidence rows are marked `Unverified`; migration does not imply that sources were re-checked or company metrics independently confirmed.
+- Historical Airtable scores were preserved with their breakdown text, but `evidence_complete=false` until they are re-assessed against current evidence.
+- Where no canonical relationship could be established, original content is still retained in the raw archive.
 
-No Airtable data is migrated by the initial schema setup. No Airtable source data is changed or deleted by this project.
+## Remaining migration-quality work
+
+- Review ambiguous founder-name parsing and company-name matching in the graveyard and investment research tables.
+- Reconcile all source URLs and attachment references field-by-field, and classify source provenance.
+- Review the 17 duplicate groups and any historical scores before relying on them for current research prioritisation.
+- Keep Airtable and the independent application in parallel until all reconciliation checks and application workflows are accepted.
+
+No Airtable mutation was performed by this migration. Cutover and any future deprecation of Airtable require explicit owner approval.
