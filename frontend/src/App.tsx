@@ -6,7 +6,7 @@ import {
   Activity, Archive, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
   Building2, ChartNoAxesCombined, CircleAlert, Database, FileSearch, Globe2,
   Layers3, ListTodo, LogOut, Mail, Plus, RefreshCw, Search, ShieldCheck,
-  TrendingUp, X
+  TrendingUp, Rss, X
 } from 'lucide-react';
 import { supabase, supabaseConfigured, supabasePublishableKey } from './lib/supabase';
 
@@ -15,6 +15,7 @@ type View =
   | 'startup-radar'
   | 'discovery-queue'
   | 'evidence'
+  | 'public-signals'
   | 'market-trends'
   | 'investment-research'
   | 'graveyard'
@@ -51,6 +52,7 @@ const navItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'startup-radar', label: 'Startup Radar', icon: Building2 },
   { id: 'discovery-queue', label: 'Discovery Queue', icon: ListTodo },
   { id: 'evidence', label: 'Evidence Ledger', icon: FileSearch },
+  { id: 'public-signals', label: 'Public Signals', icon: Rss },
   { id: 'market-trends', label: 'Market Trends', icon: TrendingUp },
   { id: 'investment-research', label: 'Investment Research', icon: BriefcaseBusiness },
   { id: 'graveyard', label: 'Startup Graveyard', icon: Archive },
@@ -62,6 +64,7 @@ const collectionPaths: Partial<Record<View, string>> = {
   'startup-radar': '/api/startups?limit=100',
   'discovery-queue': '/api/discovery-queue',
   evidence: '/api/evidence',
+  'public-signals': '/api/source-items',
   'market-trends': '/api/market-trends',
   'investment-research': '/api/investment-research',
   graveyard: '/api/graveyard',
@@ -84,6 +87,11 @@ const pageMeta: Record<View, { eyebrow: string; title: string; description: stri
     eyebrow: 'INCOMING PUBLIC SIGNALS',
     title: 'Discovery Queue',
     description: 'Capture promising leads before they are verified and promoted into the startup radar.',
+  },
+  'public-signals': {
+    eyebrow: 'AUTOMATED PUBLIC RESEARCH INBOX',
+    title: 'Public Signals',
+    description: 'Recent public articles from startup, AI, technology and funding feeds. Review before promoting any company.',
   },
   evidence: {
     eyebrow: 'CLAIM-LEVEL PROVENANCE',
@@ -132,6 +140,13 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
     { label: 'Sector hypothesis', key: 'sector_hypothesis' },
     { label: 'Verification', key: 'verification_status' },
     { label: 'Discovered', key: 'discovered_at' },
+  ],
+  'public-signals': [
+    { label: 'Article', key: 'article_title', wide: true },
+    { label: 'Publisher', key: 'source_name' },
+    { label: 'Published', key: 'published_at' },
+    { label: 'Status', key: 'status' },
+    { label: 'Article link', key: 'article_url' },
   ],
   evidence: [
     { label: 'Research claim', key: 'claim', wide: true },
