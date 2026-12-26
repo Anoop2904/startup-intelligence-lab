@@ -138,6 +138,7 @@ Deno.serve(async (req: Request) => {
     "/api/graveyard": { table: "startup_graveyard", order: "recorded_at" },
     "/api/sources": { table: "sources", order: "created_at" },
     "/api/operating-manual": { table: "operating_manual_rules", order: "priority" },
+    "/api/source-items": { table: "source_items", order: "discovered_at" },
   };
 
   if (req.method === "GET" && collectionRoutes[path]) {
