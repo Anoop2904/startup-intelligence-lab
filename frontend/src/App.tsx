@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
   Activity, BrainCircuit, Building2, Database, Search, ShieldCheck,
@@ -52,7 +53,7 @@ export default function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  async function sendMagicLink(event: React.FormEvent<HTMLFormElement>) {
+  async function sendMagicLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
     setBusy(true); setError(''); setNotice('');
