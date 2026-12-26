@@ -129,6 +129,60 @@ Deno.serve(async (req: Request) => {
     return response({ items, total: count ?? 0, limit, offset });
   }
 
+
+  const collectionRoutes: Record<string, { table: string; order: string }> = {
+    "/api/discovery-queue": { table: "discovery_queue", order: "discovered_at" },
+    "/api/evidence": { table: "evidence", order: "retrieved_at" },
+    "/api/market-trends": { table: "market_trends", order: "created_at" },
+    "/api/investment-research": { table: "investment_research", order: "created_at" },
+    "/api/graveyard": { table: "startup_graveyard", order: "recorded_at" },
+    "/api/sources": { table: "sources", order: "created_at" },
+    "/api/operating-manual": { table: "operating_manual_rules", order: "priority" },
+  };
+
+  if (req.method === "GET" && collectionRoutes[path]) {
+    const config = collectionRoutes[path];
+    const { data, error } = await admin
+      .from(config.table)
+      .select("*")
+      .order(config.order, { ascending: config.table === "operating_manual_rules" })
+      .limit(100);
+    if (error) {
+      console.error("Collection query failed:", config.table, error.message);
+      return response({ detail: `Unable to load ${config.table.replaceAll("_", " ")}.` }, 503);
+    }
+    return response({ items: data ?? [], total: (data ?? []).length });
+  }
+
+  if (req.method === "POST" && path === "/api/discovery-queue") {
+    if (auth.member.role !== "admin") return response({ detail: "Administrator access is required." }, 403);
+    let payload: Record<string, unknown>;
+    try {
+      payload = await req.json();
+    } catch {
+      return response({ detail: "Request body must be valid JSON." }, 400);
+    }
+    const companyName = typeof payload.company_name === "string" ? payload.company_name.trim() : "";
+    if (!companyName || companyName.length > 200) {
+      return response({ detail: "A company name between 1 and 200 characters is required." }, 422);
+    }
+    const { data, error } = await admin.from("discovery_queue").insert({
+      company_name: companyName,
+      discovery_url: typeof payload.discovery_url === "string" ? payload.discovery_url : null,
+      discovery_source: typeof payload.discovery_source === "string" ? payload.discovery_source : null,
+      discovery_signal: typeof payload.discovery_signal === "string" ? payload.discovery_signal : null,
+      sector_hypothesis: typeof payload.sector_hypothesis === "string" ? payload.sector_hypothesis : null,
+      stage_hypothesis: typeof payload.stage_hypothesis === "string" ? payload.stage_hypothesis : null,
+      verification_status: typeof payload.verification_status === "string" ? payload.verification_status : "Unverified",
+      verification_notes: typeof payload.verification_notes === "string" ? payload.verification_notes : null,
+    }).select("*").single();
+    if (error) {
+      console.error("Discovery queue insert failed:", error.message);
+      return response({ detail: "Unable to add this lead to the queue." }, 400);
+    }
+    return response({ item: data, created_by: auth.member.email }, 201);
+  }
+
   const startupIdMatch = path.match(/^\/api\/startups\/([0-9a-f-]{36})$/i);
   if (req.method === "GET" && startupIdMatch) {
     const { data, error } = await admin.from("startups")
