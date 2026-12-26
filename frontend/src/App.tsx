@@ -6,7 +6,7 @@ import {
   Activity, Archive, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
   Building2, ChartNoAxesCombined, CircleAlert, Database, FileSearch, Globe2,
   Layers3, ListTodo, LogOut, Mail, Plus, RefreshCw, Search, ShieldCheck,
-  TrendingUp, Rss, X
+  TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
 import { supabase, supabaseConfigured, supabasePublishableKey } from './lib/supabase';
 
@@ -147,6 +147,7 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
     { label: 'Published', key: 'published_at' },
     { label: 'Status', key: 'status' },
     { label: 'Article link', key: 'article_url' },
+    { label: 'AI research', key: 'research_action' },
   ],
   evidence: [
     { label: 'Research claim', key: 'claim', wide: true },
@@ -216,6 +217,8 @@ export default function App() {
   const [leadUrl, setLeadUrl] = useState('');
   const [leadSource, setLeadSource] = useState('');
   const [leadSignal, setLeadSignal] = useState('');
+  const [researchingSignalId, setResearchingSignalId] = useState<string | null>(null);
+  const [activeReport, setActiveReport] = useState<RowRecord | null>(null);
 
   useEffect(() => {
     if (!supabase) return;
