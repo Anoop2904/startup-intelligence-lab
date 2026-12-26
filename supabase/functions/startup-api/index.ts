@@ -1,7 +1,16 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const PROJECT_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
+let modernSecretKey = "";
+if (secretKeysRaw) {
+  try {
+    modernSecretKey = JSON.parse(secretKeysRaw)["default"] ?? "";
+  } catch {
+    console.error("Unable to parse Supabase secret-key environment.");
+  }
+}
+const SERVICE_ROLE_KEY = modernSecretKey || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 if (!PROJECT_URL || !SERVICE_ROLE_KEY) {
   throw new Error("Missing Supabase Edge Function runtime configuration.");
 }
@@ -72,14 +81,14 @@ Deno.serve(async (req: Request) => {
   }
 
   if (req.method === "GET" && path === "/api/dashboard/summary") {
-    const [all, researched, highPotential, queue, startupRows] = await Promise.all([
+    const [all, researched, highPotentialRows, queue, startupRows] = await Promise.all([
       admin.from("startups").select("id", { count: "exact", head: true }),
       admin.from("startups").select("id", { count: "exact", head: true }).neq("research_confidence", "Insufficient"),
-      admin.from("startup_scores").select("id", { count: "exact", head: true }).eq("category", "High Potential"),
+      admin.from("startup_scores").select("startup_id").eq("category", "High Potential"),
       admin.from("discovery_queue").select("id", { count: "exact", head: true }).eq("status", "Queued"),
       admin.from("startups").select("id,evidence(id)"),
     ]);
-    const firstError = [all, researched, highPotential, queue, startupRows].find((r) => r.error)?.error;
+    const firstError = [all, researched, highPotentialRows, queue, startupRows].find((r) => r.error)?.error;
     if (firstError) {
       console.error("Dashboard query failed:", firstError.message);
       return response({ detail: "Unable to load dashboard metrics." }, 503);
@@ -88,7 +97,7 @@ Deno.serve(async (req: Request) => {
     return response({
       startup_count: all.count ?? 0,
       researched_count: researched.count ?? 0,
-      high_potential_count: highPotential.count ?? 0,
+      high_potential_count: new Set((highPotentialRows.data ?? []).map((row: { startup_id: string }) => row.startup_id)).size,
       evidence_gap_count: evidenceGaps,
       queue_count: queue.count ?? 0,
       data_status: "connected",
