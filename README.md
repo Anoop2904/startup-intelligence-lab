@@ -8,7 +8,7 @@ An evidence-first research workspace for discovering and evaluating early-stage 
 - Production API: Supabase Edge Function
 - Local API: FastAPI + SQLAlchemy
 - Frontend: React, TypeScript, Vite, Supabase passwordless sign-in
-- CI/deployment: GitHub Actions
+- Automation: Supabase Cron + Edge Functions; GitHub Actions CI
 
 ## Repository layout
 
@@ -16,35 +16,44 @@ An evidence-first research workspace for discovering and evaluating early-stage 
 - frontend/ — React dashboard and generated Supabase database types
 - supabase/migrations/ — versioned SQL schema migrations
 - supabase/functions/startup-api/ — authenticated production API
+- supabase/functions/daily-discovery/ — public RSS signal collector
 - docs/ — architecture and Airtable migration runbook
 - .github/workflows/ — CI and GitHub Pages deployment workflow
 
 ## Implemented
 
-- Supabase schema with 15 application and migration tables.
+- Supabase schema with 16 application and migration tables.
 - Seven Airtable source tables archived as 92 immutable raw records.
-- First-pass normalization: 31 canonical startups, 12 sources, 8 market trends, 6 investment research briefs, 10 graveyard records and 8 operating-manual rules.
+- First-pass normalization: 31 canonical startups, 12 original sources, 8 market trends, 6 investment research briefs, 10 graveyard entries and 8 operating-manual rules.
 - 92/92 source records have a crosswalk: 75 mapped directly and 17 duplicate Startup Radar rows linked to canonical companies.
-- The legacy Airtable Research Confidence field was excluded; the clean confidence field was used.
 - Airtable remains unchanged. Duplicate source rows were not deleted.
-- Row-level security is enabled and direct browser table access is revoked.
+- Row-level security is enabled and direct browser table access is revoked; only the server role has application table privileges.
 - Production Edge Function validates Supabase Auth sessions and checks the active app_members allowlist.
-- React dashboard supports passwordless sign-in, live dashboard metrics and startup search/listing.
+- React dashboard supports passwordless sign-in, live startup research modules and public signal inbox.
+- Daily public-source collector successfully fetched six RSS feeds in its smoke test and added 126 deduplicated article signals to the inbox.
+- Supabase Cron is active daily at 09:00 IST (03:30 UTC).
 - GitHub Actions CI runs backend tests and a frontend production build.
+
+## Research automation
+
+The scheduled collector uses public feeds from Inc42, YourStory, ET Entrepreneur (AI, startups and funding) and The Hindu BusinessLine. It records source, article title, URL, publication date and snippet, deduplicates URLs, and keeps a research-run audit trail.
+
+Articles are **unverified signals**, not confirmed company facts. The collector does not create startups, promote companies or assign scores automatically. A researcher must review each signal before it is added to Startup Radar.
 
 ## Current deployment status
 
 - Supabase database schema and migrations: applied.
-- Supabase Edge Function startup-api: deployed and active.
+- Supabase Edge Functions startup-api and daily-discovery: deployed and active.
 - Airtable raw archive and first-pass normalized import: complete and reconciled by source row count.
-- GitHub Actions CI: backend test suite and frontend build have passed.
+- Supabase daily Cron job: enabled at 9:00 AM IST.
+- GitHub Actions CI: backend tests and frontend build have passed in recent runs.
 - Frontend hosting: GitHub Pages workflow is ready, but repository Pages enablement is blocked by the connected integration. Enable GitHub Actions as the Pages deployment source in repository Settings > Pages, then rerun the deployment workflow.
 - Supabase Auth redirect URLs need the final GitHub Pages URL allowlisted after Pages becomes available.
-- Automated startup discovery/source adapters are not yet implemented. No scheduled research run is currently performed by this repository.
+- Manual review is still required for ambiguous founder-name parsing, graveyard/company matches and historical scores.
 
 ## First login
 
-The active administrator allowlist contains the owner email configured in Supabase. Sign in with that email using the passwordless link on the dashboard. Other users must be explicitly added to public.app_members.
+The active administrator allowlist contains the workspace owner's email. Sign in with that email using the passwordless link on the dashboard. Other users must be explicitly added to public.app_members.
 
 ## Local development
 
@@ -73,6 +82,6 @@ The Supabase URL and publishable key are public browser configuration. Never put
 3. Preserve conflicting evidence instead of silently selecting one source.
 4. Do not assign a score when evidence is insufficient; imported historical scores remain marked evidence-incomplete.
 5. Scores are research prioritisation, not investment advice.
-6. Keep Airtable intact until the independent application and future automation have been validated and cutover is explicitly approved.
+6. Keep Airtable intact until the independent application and research workflow have been validated and cutover is explicitly approved.
 
 See docs/ARCHITECTURE.md and docs/MIGRATION_PLAN.md.
