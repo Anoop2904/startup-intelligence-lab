@@ -27,7 +27,8 @@ type Startup = {
   score_category: string | null;
 };
 
-const API = import.meta.env.VITE_API_BASE_URL || (import.meta.env.VITE_SUPABASE_URL ? `${import.meta.env.VITE_SUPABASE_URL.replace(/\\/$/, '')}/functions/v1/startup-api` : 'http://localhost:8000');
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://cxpmavjuqetrycdiskaj.supabase.co';
+const API = import.meta.env.VITE_API_BASE_URL || `${SUPABASE_URL.replace(/\\/$/, '')}/functions/v1/startup-api`;
 const emptySummary: Summary = {
   startup_count: 0, researched_count: 0, high_potential_count: 0,
   evidence_gap_count: 0, queue_count: 0, data_status: 'loading'
