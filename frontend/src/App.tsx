@@ -356,7 +356,15 @@ export default function App() {
     setError('');
     try {
       const { data, error: invocationError } = await supabase.functions.invoke('startup-research', { body: { source_item_id: sourceItemId } });
-      if (invocationError) throw invocationError;
+      if (invocationError) {
+        let detail = invocationError.message;
+        const httpError = invocationError as unknown as { context?: Response };
+        if (httpError.context) {
+          const body = await httpError.context.json().catch(() => null) as RowRecord | null;
+          if (body?.detail) detail = String(body.detail);
+        }
+        throw new Error(detail);
+      }
       if (!data?.report) throw new Error(data?.detail || 'The research engine returned an empty report.');
       setActiveReport(data as RowRecord);
     } catch (e) {
