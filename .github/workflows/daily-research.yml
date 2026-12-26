@@ -1,0 +1,11 @@
+name: Daily startup research placeholder
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 3 * * *' # 09:00 IST
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain pending integration
+        run: echo "Research adapters and secrets are not configured yet. No discovery run was performed."
