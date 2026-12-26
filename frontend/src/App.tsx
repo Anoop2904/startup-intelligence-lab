@@ -1,11 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import type { LucideIcon } from 'lucide-react';
 import {
-  Activity, BrainCircuit, Building2, Database, Search, ShieldCheck,
-  LogOut, Mail, RefreshCw, ArrowUpRight, CircleAlert, Layers3
+  Activity, Archive, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
+  Building2, ChartNoAxesCombined, CircleAlert, Database, FileSearch, Globe2,
+  Layers3, ListTodo, LogOut, Mail, Plus, RefreshCw, Search, ShieldCheck,
+  TrendingUp, X
 } from 'lucide-react';
 import { supabase, supabaseConfigured, supabasePublishableKey } from './lib/supabase';
+
+type View =
+  | 'overview'
+  | 'startup-radar'
+  | 'discovery-queue'
+  | 'evidence'
+  | 'market-trends'
+  | 'investment-research'
+  | 'graveyard'
+  | 'sources'
+  | 'operating-manual';
 
 type Summary = {
   startup_count: number;
@@ -16,24 +30,159 @@ type Summary = {
   data_status: string;
 };
 
-type Startup = {
-  id: string;
-  name: string;
-  sector: string | null;
-  stage: string | null;
-  mandate_fit: string;
-  research_confidence: string;
-  score: number | null;
-  score_category: string | null;
-};
+type RowRecord = Record<string, unknown>;
+type ColumnSpec = { label: string; key: string; wide?: boolean };
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://cxpmavjuqetrycdiskaj.supabase.co';
 const API_BASE = SUPABASE_URL.endsWith('/') ? SUPABASE_URL.slice(0, -1) : SUPABASE_URL;
 const API = import.meta.env.VITE_API_BASE_URL || `${API_BASE}/functions/v1/startup-api`;
+
 const emptySummary: Summary = {
-  startup_count: 0, researched_count: 0, high_potential_count: 0,
-  evidence_gap_count: 0, queue_count: 0, data_status: 'loading'
+  startup_count: 0,
+  researched_count: 0,
+  high_potential_count: 0,
+  evidence_gap_count: 0,
+  queue_count: 0,
+  data_status: 'loading',
 };
+
+const navItems: { id: View; label: string; icon: LucideIcon }[] = [
+  { id: 'overview', label: 'Overview', icon: Activity },
+  { id: 'startup-radar', label: 'Startup Radar', icon: Building2 },
+  { id: 'discovery-queue', label: 'Discovery Queue', icon: ListTodo },
+  { id: 'evidence', label: 'Evidence Ledger', icon: FileSearch },
+  { id: 'market-trends', label: 'Market Trends', icon: TrendingUp },
+  { id: 'investment-research', label: 'Investment Research', icon: BriefcaseBusiness },
+  { id: 'graveyard', label: 'Startup Graveyard', icon: Archive },
+  { id: 'sources', label: 'Source Registry', icon: Globe2 },
+  { id: 'operating-manual', label: 'Operating Manual', icon: BookOpen },
+];
+
+const collectionPaths: Partial<Record<View, string>> = {
+  'startup-radar': '/api/startups',
+  'discovery-queue': '/api/discovery-queue',
+  evidence: '/api/evidence',
+  'market-trends': '/api/market-trends',
+  'investment-research': '/api/investment-research',
+  graveyard: '/api/graveyard',
+  sources: '/api/sources',
+  'operating-manual': '/api/operating-manual',
+};
+
+const pageMeta: Record<View, { eyebrow: string; title: string; description: string }> = {
+  overview: {
+    eyebrow: 'RESEARCH COMMAND CENTRE',
+    title: 'Startup Intelligence Lab',
+    description: 'Discover. Validate. Understand what matters.',
+  },
+  'startup-radar': {
+    eyebrow: 'CANONICAL COMPANY DATABASE',
+    title: 'Startup Radar',
+    description: 'Screened startups, founder context, traction signals and current research confidence.',
+  },
+  'discovery-queue': {
+    eyebrow: 'INCOMING PUBLIC SIGNALS',
+    title: 'Discovery Queue',
+    description: 'Capture promising leads before they are verified and promoted into the startup radar.',
+  },
+  evidence: {
+    eyebrow: 'CLAIM-LEVEL PROVENANCE',
+    title: 'Evidence Ledger',
+    description: 'Trace research claims back to source URLs, retrieval dates and confidence levels.',
+  },
+  'market-trends': {
+    eyebrow: 'SECTOR AND MARKET SIGNALS',
+    title: 'Market Trends',
+    description: 'Track emerging customer behaviour, market shifts and whitespace opportunities.',
+  },
+  'investment-research': {
+    eyebrow: 'DILIGENCE WORKSPACE',
+    title: 'Investment Research',
+    description: 'Investment theses, bull and bear cases, competitive context and diligence questions.',
+  },
+  graveyard: {
+    eyebrow: 'FAILURE AND PIVOT DATABASE',
+    title: 'Startup Graveyard',
+    description: 'Learn from shutdowns, pivots and documented execution or market failures.',
+  },
+  sources: {
+    eyebrow: 'RESEARCH SOURCE CATALOGUE',
+    title: 'Source Registry',
+    description: 'Public source coverage, access constraints, reliability tiers and review cadence.',
+  },
+  'operating-manual': {
+    eyebrow: 'SYSTEM GOVERNANCE',
+    title: 'Operating Manual',
+    description: 'Research scope, evidence standards, deduplication rules and scoring methodology.',
+  },
+};
+
+const columns: Partial<Record<View, ColumnSpec[]>> = {
+  'startup-radar': [
+    { label: 'Company', key: 'name', wide: true },
+    { label: 'Sector', key: 'sector' },
+    { label: 'Stage', key: 'stage' },
+    { label: 'Mandate fit', key: 'mandate_fit' },
+    { label: 'Confidence', key: 'research_confidence' },
+    { label: 'Score', key: 'score' },
+  ],
+  'discovery-queue': [
+    { label: 'Lead', key: 'company_name', wide: true },
+    { label: 'Signal source', key: 'discovery_source' },
+    { label: 'Sector hypothesis', key: 'sector_hypothesis' },
+    { label: 'Verification', key: 'verification_status' },
+    { label: 'Discovered', key: 'discovered_at' },
+  ],
+  evidence: [
+    { label: 'Research claim', key: 'claim', wide: true },
+    { label: 'Source URL', key: 'source_url' },
+    { label: 'Source type', key: 'source_type' },
+    { label: 'Confidence', key: 'confidence' },
+    { label: 'Company reported', key: 'company_reported' },
+  ],
+  'market-trends': [
+    { label: 'Trend', key: 'title', wide: true },
+    { label: 'Sector', key: 'sector' },
+    { label: 'Geography', key: 'geography' },
+    { label: 'Signal strength', key: 'signal_strength' },
+    { label: 'Source', key: 'source_url' },
+  ],
+  'investment-research': [
+    { label: 'Research brief', key: 'title', wide: true },
+    { label: 'Company / opportunity', key: 'company_or_opportunity' },
+    { label: 'Research type', key: 'research_type' },
+    { label: 'Status', key: 'status' },
+    { label: 'Updated', key: 'updated_at' },
+  ],
+  graveyard: [
+    { label: 'Company', key: 'company_name', wide: true },
+    { label: 'Sector', key: 'sector' },
+    { label: 'Outcome', key: 'outcome' },
+    { label: 'Shutdown / pivot', key: 'shutdown_or_pivot_year' },
+    { label: 'Website', key: 'website' },
+  ],
+  sources: [
+    { label: 'Source', key: 'name', wide: true },
+    { label: 'Type', key: 'source_type' },
+    { label: 'Reliability', key: 'reliability_tier' },
+    { label: 'Refresh', key: 'refresh_cadence' },
+    { label: 'Active', key: 'active' },
+  ],
+  'operating-manual': [
+    { label: 'Protocol', key: 'rule_title', wide: true },
+    { label: 'Section', key: 'section' },
+    { label: 'Status', key: 'status' },
+    { label: 'Priority', key: 'priority' },
+    { label: 'Version', key: 'version' },
+  ],
+};
+
+function asText(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -42,9 +191,16 @@ export default function App() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<Summary>(emptySummary);
-  const [startups, setStartups] = useState<Startup[]>([]);
+  const [startupPreview, setStartupPreview] = useState<RowRecord[]>([]);
+  const [rows, setRows] = useState<RowRecord[]>([]);
   const [search, setSearch] = useState('');
   const [loadingData, setLoadingData] = useState(false);
+  const [activeView, setActiveView] = useState<View>('overview');
+  const [showLeadForm, setShowLeadForm] = useState(false);
+  const [leadName, setLeadName] = useState('');
+  const [leadUrl, setLeadUrl] = useState('');
+  const [leadSource, setLeadSource] = useState('');
+  const [leadSignal, setLeadSignal] = useState('');
 
   useEffect(() => {
     if (!supabase) return;
@@ -58,10 +214,15 @@ export default function App() {
   async function sendMagicLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     const { error: authError } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL, shouldCreateUser: true }
+      options: {
+        emailRedirectTo: window.location.origin + import.meta.env.BASE_URL,
+        shouldCreateUser: true,
+      },
     });
     setBusy(false);
     if (authError) setError(authError.message);
@@ -71,91 +232,234 @@ export default function App() {
   async function signOut() {
     await supabase?.auth.signOut();
     setSummary(emptySummary);
-    setStartups([]);
+    setStartupPreview([]);
+    setRows([]);
   }
 
-  async function loadData(accessToken: string, searchTerm = '') {
-    setLoadingData(true); setError('');
-    const headers = { Authorization: `Bearer ${accessToken}`, apikey: supabasePublishableKey };
+  async function apiFetch(path: string, accessToken: string, init?: RequestInit) {
+    const response = await fetch(`${API}${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        apikey: supabasePublishableKey,
+        ...(init?.headers || {}),
+      },
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.detail || 'The request could not be completed.');
+    return payload;
+  }
+
+  async function loadOverview(accessToken: string) {
+    setLoadingData(true);
+    setError('');
     try {
-      const [meResponse, summaryResponse, startupsResponse] = await Promise.all([
-        fetch(`${API}/api/me`, { headers }),
-        fetch(`${API}/api/dashboard/summary`, { headers }),
-        fetch(`${API}/api/startups?q=${encodeURIComponent(searchTerm)}&limit=8`, { headers })
+      const [me, stats, startupList] = await Promise.all([
+        apiFetch('/api/me', accessToken),
+        apiFetch('/api/dashboard/summary', accessToken),
+        apiFetch('/api/startups?limit=6', accessToken),
       ]);
-      const me = await meResponse.json();
-      if (!meResponse.ok) throw new Error(me.detail || 'Unable to validate workspace access.');
-      if (!summaryResponse.ok) throw new Error((await summaryResponse.json()).detail || 'Unable to load dashboard.');
-      if (!startupsResponse.ok) throw new Error((await startupsResponse.json()).detail || 'Unable to load startup records.');
-      setSummary(await summaryResponse.json());
-      const list = await startupsResponse.json();
-      setStartups(list.items || []);
+      setSummary(stats);
+      setStartupPreview(startupList.items || []);
+      setRows([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to connect to the Startup Intelligence Lab API.');
       setSummary({ ...emptySummary, data_status: 'unavailable' });
-      setStartups([]);
+      setStartupPreview([]);
+    } finally {
+      setLoadingData(false);
+    }
+  }
+
+  async function loadCollection(view: View, accessToken: string) {
+    const path = collectionPaths[view];
+    if (!path) return;
+    setLoadingData(true);
+    setError('');
+    try {
+      const payload = await apiFetch(path, accessToken);
+      setRows(payload.items || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load this research module.');
+      setRows([]);
     } finally {
       setLoadingData(false);
     }
   }
 
   useEffect(() => {
-    if (session?.access_token) loadData(session.access_token, search);
-    // Search is intentionally handled by the submit action below.
+    if (!session?.access_token) return;
+    if (activeView === 'overview') loadOverview(session.access_token);
+    else loadCollection(activeView, session.access_token);
+    // Search is a local filter over the already loaded records.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.access_token]);
+  }, [session?.access_token, activeView]);
 
-  const metrics = useMemo(() => [
+  async function createLead(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session?.access_token) return;
+    if (!leadName.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      await apiFetch('/api/discovery-queue', session.access_token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          company_name: leadName.trim(),
+          discovery_url: leadUrl.trim() || null,
+          discovery_source: leadSource.trim() || null,
+          discovery_signal: leadSignal.trim() || null,
+          verification_status: 'Unverified',
+        }),
+      });
+      setLeadName('');
+      setLeadUrl('');
+      setLeadSource('');
+      setLeadSignal('');
+      setShowLeadForm(false);
+      await loadCollection('discovery-queue', session.access_token);
+      const stats = await apiFetch('/api/dashboard/summary', session.access_token);
+      setSummary(stats);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to add the discovery lead.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const filteredRows = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return rows;
+    return rows.filter(row => JSON.stringify(row).toLowerCase().includes(query));
+  }, [rows, search]);
+
+  const metrics = [
     { label: 'Startups tracked', value: summary.startup_count, icon: Building2, note: 'Canonical company records' },
-    { label: 'Researched', value: summary.researched_count, icon: Search, note: 'Evidence confidence assigned' },
-    { label: 'High potential', value: summary.high_potential_count, icon: BrainCircuit, note: 'Latest research score' },
-    { label: 'Evidence gaps', value: summary.evidence_gap_count, icon: ShieldCheck, note: 'No evidence linked yet' },
-  ], [summary]);
+    { label: 'Researched', value: summary.researched_count, icon: Search, note: 'Confidence assigned' },
+    { label: 'High potential', value: summary.high_potential_count, icon: BrainCircuit, note: 'Historical score records' },
+    { label: 'Evidence gaps', value: summary.evidence_gap_count, icon: ShieldCheck, note: 'No source linked yet' },
+  ];
+
+  function renderValue(row: RowRecord, key: string): ReactNode {
+    const value = row[key];
+    if (value === null || value === undefined || value === '') return <span className="cell-muted">—</span>;
+    if (typeof value === 'string' && /^https?:\/\//i.test(value)) {
+      return <a className="source-link" href={value} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={12}/></a>;
+    }
+    if (typeof value === 'boolean') return <span className={value ? 'table-tag good' : 'table-tag'}>{value ? 'Yes' : 'No'}</span>;
+    if (typeof value === 'object') return <span>{JSON.stringify(value)}</span>;
+    if (key === 'research_confidence' || key === 'confidence' || key === 'verification_status' || key === 'status' || key === 'mandate_fit') {
+      return <span className="table-tag">{String(value)}</span>;
+    }
+    return <span>{String(value)}</span>;
+  }
 
   if (!supabaseConfigured || !supabase) {
-    return <main className="auth-shell"><section className="auth-card"><div className="brand-mark"><BrainCircuit size={24}/></div><p className="eyebrow">STARTUP INTELLIGENCE LAB</p><h1>Connect your workspace</h1><p className="auth-copy">Add the Supabase project URL and publishable key to the frontend environment to enable secure sign-in.</p><div className="auth-error">Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY.</div></section></main>;
+    return <main className="auth-shell"><section className="auth-card">
+      <div className="brand-mark"><BrainCircuit size={24}/></div>
+      <p className="eyebrow">STARTUP INTELLIGENCE LAB</p><h1>Connect your workspace</h1>
+      <p className="auth-copy">The Supabase project configuration is missing from this frontend build.</p>
+      <div className="auth-error">Missing browser-safe Supabase configuration.</div>
+    </section></main>;
   }
 
   if (!session) {
     return <main className="auth-shell"><section className="auth-card">
       <div className="brand-mark"><BrainCircuit size={24}/></div>
-      <p className="eyebrow">PRIVATE RESEARCH WORKSPACE</p>
-      <h1>Welcome back.</h1>
+      <p className="eyebrow">PRIVATE RESEARCH WORKSPACE</p><h1>Welcome back.</h1>
       <p className="auth-copy">Sign in with a secure, passwordless link to access your startup intelligence workspace.</p>
       <form className="login-form" onSubmit={sendMagicLink}>
-        <label htmlFor="email">Work email</label>
+        <label htmlFor="email">Approved workspace email</label>
         <div className="email-input"><Mail size={17}/><input id="email" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)}/></div>
         <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Sending link…' : 'Send secure sign-in link'}</button>
       </form>
       {notice && <p className="auth-notice">{notice}</p>}
       {error && <p className="auth-error">{error}</p>}
-      <p className="auth-foot">Access is restricted to approved workspace members.</p>
+      <p className="auth-foot">Only approved workspace members can access research data.</p>
     </section></main>;
   }
+
+  const page = pageMeta[activeView];
+  const currentColumns = columns[activeView] || [];
+  const pageCount = activeView === 'overview' ? startupPreview.length : filteredRows.length;
 
   return <main className="shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><BrainCircuit size={22}/></div><div><b>STARTUP</b><span>INTELLIGENCE LAB</span></div></div>
-      <nav><a className="active"><Activity size={17}/> Overview</a><a><Building2 size={17}/> Startup Radar</a><a><Search size={17}/> Discovery Queue</a><a><Database size={17}/> Evidence Ledger</a></nav>
-      <div className="side-foot">RESEARCH WORKSPACE<br/><span>Evidence before conviction.</span></div>
+      <nav>{navItems.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); }}><Icon size={17}/>{label}</button>)}</nav>
+      <div className="side-foot">RESEARCH WORKSPACE<br/><span>Evidence before conviction.</span><small>{session.user.email}</small></div>
     </aside>
+
     <section className="content">
-      <header><div><p className="eyebrow">RESEARCH COMMAND CENTRE</p><h1>Startup Intelligence Lab</h1><p className="sub">Discover. Validate. Understand what matters.</p></div>
-        <div className="header-actions"><div className={summary.data_status === 'connected' ? 'status live' : 'status'}><i/> {summary.data_status === 'connected' ? 'Database connected' : 'Connection unavailable'}</div><button className="icon-btn" onClick={() => loadData(session.access_token, search)} title="Refresh data"><RefreshCw size={16}/></button><button className="icon-btn" onClick={signOut} title="Sign out"><LogOut size={16}/></button></div>
+      <header>
+        <div><p className="eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p className="sub">{page.description}</p></div>
+        <div className="header-actions">
+          <div className={summary.data_status === 'connected' ? 'status live' : 'status'}><i/>{summary.data_status === 'connected' ? 'Database connected' : 'Workspace'}</div>
+          <button className="icon-btn" onClick={() => activeView === 'overview' ? loadOverview(session.access_token) : loadCollection(activeView, session.access_token)} title="Refresh data"><RefreshCw size={16}/></button>
+          <button className="icon-btn" onClick={signOut} title="Sign out"><LogOut size={16}/></button>
+        </div>
       </header>
-      <div className="hero"><div><span className="pill">EARLY-STAGE • INDIA</span><h2>Find the signal<br/>behind the startup noise.</h2><p>An evidence-first view of emerging companies, founders, markets and investment signals.</p></div><div className="hero-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="core"><BrainCircuit size={44}/></div><span className="dot d1"/><span className="dot d2"/><span className="dot d3"/></div></div>
+
       {error && <div className="inline-alert"><CircleAlert size={17}/><span>{error}</span></div>}
-      <div className="section-head"><div><p className="eyebrow">YOUR PIPELINE</p><h3>Research overview</h3></div><span className="muted">Live Supabase metrics</span></div>
-      <div className="metrics">{metrics.map(({label,value,icon:Icon,note})=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={18}/></div><strong>{value.toLocaleString('en-IN')}</strong><small>{note}</small></article>)}</div>
-      <div className="section-head"><div><p className="eyebrow">COMPANY DATABASE</p><h3>Startup radar</h3></div><form className="search-form" onSubmit={e => { e.preventDefault(); loadData(session.access_token, search); }}><Search size={15}/><input placeholder="Search startups…" value={search} onChange={e => setSearch(e.target.value)}/><button type="submit">Search</button></form></div>
-      <article className="table-panel">
-        <div className="table-head"><span>Company</span><span>Sector / Stage</span><span>Mandate fit</span><span>Research confidence</span><span>Score</span></div>
-        {loadingData && <div className="empty-state">Loading startup records…</div>}
-        {!loadingData && startups.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No startups in the database yet</b><span>Once records are migrated or added, they will appear here.</span></div>}
-        {startups.map(item => <div className="table-row" key={item.id}><div><b>{item.name}</b><small>{item.id.slice(0,8)}</small></div><div>{item.sector || '—'}<small>{item.stage || 'Stage not specified'}</small></div><div>{item.mandate_fit}</div><div>{item.research_confidence}</div><div>{item.score == null ? '—' : item.score.toFixed(1)} <small>{item.score_category || 'Not scored'}</small></div></div>)}
-      </article>
-      <div className="lower"><article className="panel"><p className="eyebrow">RESEARCH PRINCIPLE</p><h3>Evidence-led conviction</h3><p>Every material claim should be traceable to a source, retrieval date and confidence level. Conflicting evidence stays visible.</p><div className="principle"><ShieldCheck size={18}/><span>No evidence, no score.</span></div></article><article className="panel"><p className="eyebrow">DISCOVERY QUEUE</p><h3>{summary.queue_count} companies waiting</h3><p>Potential startups enter the queue before a full research profile is created and scored.</p><div className="principle"><ArrowUpRight size={18}/><span>Review before promotion to radar</span></div></article></div>
-      <footer>STARTUP INTELLIGENCE LAB <span>VERSION 0.2.0 • AUTHENTICATED API</span></footer>
+
+      {activeView === 'overview' && <>
+        <div className="hero"><div><span className="pill">EARLY-STAGE • INDIA</span><h2>Find the signal<br/>behind the startup noise.</h2><p>An evidence-first view of emerging companies, founders, markets and investment signals.</p></div><div className="hero-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="core"><BrainCircuit size={44}/></div><span className="dot d1"/><span className="dot d2"/><span className="dot d3"/></div></div>
+        <div className="section-head"><div><p className="eyebrow">YOUR PIPELINE</p><h3>Research overview</h3></div><span className="muted">Live Supabase metrics</span></div>
+        <div className="metrics">{metrics.map(({label,value,icon:Icon,note})=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={18}/></div><strong>{(value || 0).toLocaleString('en-IN')}</strong><small>{note}</small></article>)}</div>
+        <div className="section-head"><div><p className="eyebrow">RECENT CANONICAL RECORDS</p><h3>Startup Radar</h3></div><button className="text-action" onClick={() => setActiveView('startup-radar')}>Open full radar <ArrowUpRight size={13}/></button></div>
+        <div className="table-panel">
+          <div className="table-head"><span>Company</span><span>Sector / Stage</span><span>Mandate fit</span><span>Confidence</span><span>Score</span></div>
+          {loadingData && <div className="empty-state">Loading startup records…</div>}
+          {!loadingData && startupPreview.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No startups found</b><span>Review the API connection or import status.</span></div>}
+          {startupPreview.map(row => <div className="table-row" key={String(row.id)}>
+            <div><b>{asText(row.name)}</b><small>{String(row.website || row.id || '').slice(0,40)}</small></div>
+            <div>{asText(row.sector)}<small>{asText(row.stage)}</small></div>
+            <div>{asText(row.mandate_fit)}</div>
+            <div>{asText(row.research_confidence)}</div>
+            <div>{row.score == null ? '—' : Number(row.score).toFixed(1)}<small>{asText(row.score_category)}</small></div>
+          </div>)}
+        </div>
+        <div className="lower">
+          <article className="panel"><p className="eyebrow">RESEARCH PRINCIPLE</p><h3>Evidence-led conviction</h3><p>Every material claim should be traceable to a source, retrieval date and confidence level. Conflicting evidence stays visible.</p><div className="principle"><ShieldCheck size={18}/><span>No evidence, no score.</span></div></article>
+          <article className="panel"><p className="eyebrow">DISCOVERY QUEUE</p><h3>{summary.queue_count} companies waiting</h3><p>Potential startups enter the queue before a full research profile is created and scored.</p><div className="principle"><ArrowUpRight size={18}/><span>Review before promotion to radar</span></div></article>
+        </div>
+      </>}
+
+      {activeView !== 'overview' && <>
+        <div className="collection-toolbar">
+          <div><p className="eyebrow">WORKSPACE MODULE</p><h3>{pageCount.toLocaleString('en-IN')} records</h3></div>
+          <div className="collection-actions">
+            <div className="search-form"><Search size={15}/><input aria-label="Filter current records" placeholder="Filter current records…" value={search} onChange={e => setSearch(e.target.value)}/><button type="button" onClick={() => setSearch('')}>Clear</button></div>
+            {activeView === 'discovery-queue' && <button className="primary-compact" onClick={() => setShowLeadForm(v => !v)}><Plus size={15}/> Add lead</button>}
+          </div>
+        </div>
+
+        {activeView === 'discovery-queue' && showLeadForm && <form className="lead-form" onSubmit={createLead}>
+          <div className="lead-form-title"><div><p className="eyebrow">NEW PUBLIC LEAD</p><h3>Add to discovery queue</h3></div><button className="icon-btn" type="button" onClick={() => setShowLeadForm(false)}><X size={16}/></button></div>
+          <div className="lead-fields">
+            <label>Company name<input required value={leadName} onChange={e => setLeadName(e.target.value)} placeholder="e.g. Acme AI"/></label>
+            <label>Discovery URL<input type="url" value={leadUrl} onChange={e => setLeadUrl(e.target.value)} placeholder="https://…"/></label>
+            <label>Source<input value={leadSource} onChange={e => setLeadSource(e.target.value)} placeholder="Company blog, funding article…"/></label>
+            <label className="wide-field">Discovery signal<textarea value={leadSignal} onChange={e => setLeadSignal(e.target.value)} placeholder="What public signal makes this startup worth verifying?"/></label>
+          </div>
+          <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Saving lead…' : 'Save to discovery queue'}</button>
+        </form>}
+
+        <div className="table-panel module-table">
+          <div className="table-head" style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+            {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
+          </div>
+          {loadingData && <div className="empty-state">Loading records…</div>}
+          {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
+          {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+            {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</div>)}
+          </div>)}
+        </div>
+        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : 'Records are loaded from the Supabase database.'}</p>
+      </>}
+
+      <footer>STARTUP INTELLIGENCE LAB <span>VERSION 0.3.0 • RESEARCH MODULES</span></footer>
     </section>
   </main>;
 }
