@@ -28,7 +28,8 @@ type Startup = {
 };
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://cxpmavjuqetrycdiskaj.supabase.co';
-const API = import.meta.env.VITE_API_BASE_URL || `${SUPABASE_URL.replace(/\\/$/, '')}/functions/v1/startup-api`;
+const API_BASE = SUPABASE_URL.endsWith('/') ? SUPABASE_URL.slice(0, -1) : SUPABASE_URL;
+const API = import.meta.env.VITE_API_BASE_URL || `${API_BASE}/functions/v1/startup-api`;
 const emptySummary: Summary = {
   startup_count: 0, researched_count: 0, high_potential_count: 0,
   evidence_gap_count: 0, queue_count: 0, data_status: 'loading'
