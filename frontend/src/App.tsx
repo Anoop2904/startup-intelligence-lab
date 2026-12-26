@@ -5,7 +5,7 @@ import {
   Activity, BrainCircuit, Building2, Database, Search, ShieldCheck,
   LogOut, Mail, RefreshCw, ArrowUpRight, CircleAlert, Layers3
 } from 'lucide-react';
-import { supabase, supabaseConfigured } from './lib/supabase';
+import { supabase, supabaseConfigured, supabasePublishableKey } from './lib/supabase';
 
 type Summary = {
   startup_count: number;
@@ -61,7 +61,7 @@ export default function App() {
     setBusy(true); setError(''); setNotice('');
     const { error: authError } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: window.location.origin, shouldCreateUser: true }
+      options: { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL, shouldCreateUser: true }
     });
     setBusy(false);
     if (authError) setError(authError.message);
@@ -76,7 +76,7 @@ export default function App() {
 
   async function loadData(accessToken: string, searchTerm = '') {
     setLoadingData(true); setError('');
-    const headers = { Authorization: `Bearer ${accessToken}` };
+    const headers = { Authorization: `Bearer ${accessToken}`, apikey: supabasePublishableKey };
     try {
       const [meResponse, summaryResponse, startupsResponse] = await Promise.all([
         fetch(`${API}/api/me`, { headers }),
