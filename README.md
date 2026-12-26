@@ -5,69 +5,74 @@ An evidence-first research workspace for discovering and evaluating early-stage 
 ## Stack
 
 - Database: Supabase PostgreSQL
-- Backend: FastAPI, SQLAlchemy, Supabase Auth token validation
+- Production API: Supabase Edge Function
+- Local API: FastAPI + SQLAlchemy
 - Frontend: React, TypeScript, Vite, Supabase passwordless sign-in
-- Automation: GitHub Actions (CI plus a scheduled research placeholder)
+- CI/deployment: GitHub Actions
 
 ## Repository layout
 
-- backend/ — protected API, configuration, scoring and migration utilities
+- backend/ — local FastAPI API, auth and scoring modules
 - frontend/ — React dashboard and generated Supabase database types
 - supabase/migrations/ — versioned SQL schema migrations
-- docs/ — architecture and data migration plan
-- .github/workflows/ — CI and scheduled automation
-- data/airtable_exports/ — local-only export staging (do not commit source exports)
+- supabase/functions/startup-api/ — authenticated production API
+- docs/ — architecture and Airtable migration runbook
+- .github/workflows/ — CI and GitHub Pages deployment workflow
 
 ## Implemented
 
-- Initial schema and three applied Supabase migrations.
-- Core entities for startups, founders, sources, evidence, scores, research runs and discovery queue.
-- Research modules for investment research, market trends, startup graveyard and operating manual rules.
-- Raw Airtable staging tables for lossless archival and reconciliation.
-- Row-level security enabled and direct browser access revoked; API access is guarded by Supabase Auth plus an app-member allowlist.
-- FastAPI read endpoints for dashboard metrics and startup records, plus an admin-only startup create endpoint.
-- React dashboard with passwordless sign-in, live API queries and generated database types.
-- GitHub Actions build and test workflow.
+- Supabase schema with 15 application and migration tables.
+- Seven Airtable source tables archived as 92 immutable raw records.
+- First-pass normalization: 31 canonical startups, 12 sources, 8 market trends, 6 investment research briefs, 10 graveyard records and 8 operating-manual rules.
+- 92/92 source records have a crosswalk: 75 mapped directly and 17 duplicate Startup Radar rows linked to canonical companies.
+- The legacy Airtable Research Confidence field was excluded; the clean confidence field was used.
+- Airtable remains unchanged. Duplicate source rows were not deleted.
+- Row-level security is enabled and direct browser table access is revoked.
+- Production Edge Function validates Supabase Auth sessions and checks the active app_members allowlist.
+- React dashboard supports passwordless sign-in, live dashboard metrics and startup search/listing.
+- GitHub Actions CI runs backend tests and a frontend production build.
 
-## Not yet complete
+## Current deployment status
 
-- No Airtable records have been migrated.
-- No app member has yet been allowlisted.
-- The FastAPI service is not deployed and still needs a secure database connection string and runtime environment variables.
-- The frontend is not deployed and needs its project URL, publishable key and API URL configured.
-- Automated startup discovery and source adapters are not yet implemented. The scheduled workflow is intentionally a placeholder and does not claim to perform research.
+- Supabase database schema and migrations: applied.
+- Supabase Edge Function startup-api: deployed and active.
+- Airtable raw archive and first-pass normalized import: complete and reconciled by source row count.
+- GitHub Actions CI: backend test suite and frontend build have passed.
+- Frontend hosting: GitHub Pages workflow is ready, but repository Pages enablement is blocked by the connected integration. Enable GitHub Actions as the Pages deployment source in repository Settings > Pages, then rerun the deployment workflow.
+- Supabase Auth redirect URLs need the final GitHub Pages URL allowlisted after Pages becomes available.
+- Automated startup discovery/source adapters are not yet implemented. No scheduled research run is currently performed by this repository.
+
+## First login
+
+The active administrator allowlist contains the owner email configured in Supabase. Sign in with that email using the passwordless link on the dashboard. Other users must be explicitly added to public.app_members.
 
 ## Local development
 
-### Backend
+### Backend (optional local API)
 
-1. Create and activate a Python virtual environment in the backend folder.
+1. Create and activate a Python virtual environment in backend/.
 2. Install dependencies with pip install -r requirements.txt.
-3. Copy .env.example to .env and set the server-side variables.
-4. Start with uvicorn app.main:app --reload.
+3. Copy backend/.env.example to backend/.env and set server-side variables.
+4. Run uvicorn app.main:app --reload from backend/.
 
 Use the Supabase session pooler connection string with SSL required. Never commit the database password.
 
 ### Frontend
 
-1. Run npm install in the frontend folder.
-2. Copy .env.example to .env.
-3. Set VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and VITE_API_BASE_URL.
+1. Run npm install in frontend/.
+2. Copy frontend/.env.example to frontend/.env.
+3. Set VITE_API_BASE_URL to http://localhost:8000 to use the local FastAPI service; otherwise the app defaults to the deployed Supabase Edge Function.
 4. Run npm run dev.
 
-The publishable key is designed for browser use; never put a service-role key in the frontend.
-
-### Access control
-
-A user must sign in through Supabase Auth and have an active row in public.app_members. API routes reject users who are not allowlisted. The table is deliberately inaccessible through the public Data API.
+The Supabase URL and publishable key are public browser configuration. Never put a Supabase secret/service-role key or database password in frontend variables.
 
 ## Data principles
 
 1. Preserve source URLs, retrieval timestamps and evidence provenance for material claims.
 2. Distinguish company-reported statements from independent verification.
 3. Preserve conflicting evidence instead of silently selecting one source.
-4. Do not assign a score when evidence is insufficient.
+4. Do not assign a score when evidence is insufficient; imported historical scores remain marked evidence-incomplete.
 5. Scores are research prioritisation, not investment advice.
-6. Keep Airtable intact until migration is reconciled and cutover is explicitly approved.
+6. Keep Airtable intact until the independent application and future automation have been validated and cutover is explicitly approved.
 
 See docs/ARCHITECTURE.md and docs/MIGRATION_PLAN.md.
