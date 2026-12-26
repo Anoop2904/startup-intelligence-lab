@@ -22,7 +22,7 @@ An evidence-first research workspace for discovering and evaluating early-stage 
 
 ## Implemented
 
-- Supabase schema with 16 application and migration tables.
+- Supabase schema with 17 application and migration tables.
 - Seven Airtable source tables archived as 92 immutable raw records.
 - First-pass normalization: 31 canonical startups, 12 original sources, 8 market trends, 6 investment research briefs, 10 graveyard entries and 8 operating-manual rules.
 - 92/92 source records have a crosswalk: 75 mapped directly and 17 duplicate Startup Radar rows linked to canonical companies.
