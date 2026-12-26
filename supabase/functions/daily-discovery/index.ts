@@ -91,42 +91,60 @@ function publisherName(xml: string, fallback: string): string {
   return match ? decodeXml(match[1]).replace(/<[^>]+>/g, "").trim() : fallback;
 }
 
-const queries = [
-  { q: "site:inc42.com/startups India AI startup funding OR raises OR launches", hint: "Inc42" },
-  { q: "site:entrackr.com India startup AI funding raises seed", hint: "Entrackr" },
-  { q: "site:vccircle.com India startup AI funding venture", hint: "VCCircle" },
-  { q: "site:yourstory.com AI startup India funding launch", hint: "YourStory" },
-  { q: "India vertical AI startup seed funding enterprise", hint: "Google News" },
-  { q: "Indian AI startup launches product customer deployment", hint: "Google News" },
-  { q: "India startup AI Series A seed investment founder", hint: "Google News" },
+const feeds = [
+  { url: "https://inc42.com/buzz/feed/", name: "Inc42" },
+  { url: "https://yourstory.com/feed/", name: "YourStory" },
+  { url: "https://www.business-standard.com/rss/companies/start-ups-10113.rss", name: "Business Standard Startups" },
+  { url: "https://www.business-standard.com/rss/technology-108.rss", name: "Business Standard Technology" },
+  { url: "https://entrepreneur.economictimes.indiatimes.com/rss/ai", name: "ET Entrepreneur AI" },
+  { url: "https://entrepreneur.economictimes.indiatimes.com/rss/startups", name: "ET Entrepreneur Startups" },
+  { url: "https://entrepreneur.economictimes.indiatimes.com/rss/funding", name: "ET Entrepreneur Funding" },
+  { url: "https://www.thehindubusinessline.com/feeder/default.rss", name: "The Hindu BusinessLine" },
 ];
 
-async function fetchFeed(query: { q: string; hint: string }) {
-  const url = new URL("https://news.google.com/rss/search");
-  url.searchParams.set("q", query.q);
-  url.searchParams.set("hl", "en-IN");
-  url.searchParams.set("gl", "IN");
-  url.searchParams.set("ceid", "IN:en");
-
+async function fetchFeed(feed: { url: string; name: string }) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    const res = await fetch(url.toString(), {
-      headers: { "User-Agent": "StartupIntelligenceLab/0.3 (public RSS discovery)" },
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`RSS request failed with HTTP ${res.status}`);
+    let res: Response | null = null;
+    let lastError = "";
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        res = await fetch(feed.url, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (compatible; StartupIntelligenceLab/0.3; +https://github.com/Anoop2904/startup-intelligence-lab)",
+            "Accept": "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+          },
+          signal: controller.signal,
+        });
+        if (res.ok) break;
+        lastError = \`HTTP \${res.status}\`;
+        if (res.status !== 429 && res.status < 500) break;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+      }
+      if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
+    }
+
+    if (!res?.ok) throw new Error(\`RSS unavailable: \${lastError}\`);
     const xml = await res.text();
-    const blocks = xml.match(/<item>[\s\S]*?<\/item>/gi) ?? [];
+    const blocks = xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) ?? [];
     const items = blocks.map((block) => {
       const title = elementText(block, "title");
       const link = elementText(block, "link");
-      const pubDateRaw = elementText(block, "pubDate");
+      const pubDateRaw = elementText(block, "pubDate") || elementText(block, "published") || elementText(block, "updated");
       const parsedDate = pubDateRaw ? new Date(pubDateRaw) : null;
       const publishedAt = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null;
-      const description = elementText(block, "description").slice(0, 1200);
-      const publisher = publisherName(block, query.hint);
-      return { title, link, publishedAt, description, publisher, searchQuery: query.q };
+      const description = elementText(block, "description") || elementText(block, "summary");
+      const publisher = publisherName(block, feed.name);
+      return {
+        title,
+        link: link.replace(/&amp;/g, "&").trim(),
+        publishedAt,
+        description: description.slice(0, 1200),
+        publisher,
+        searchQuery: feed.name,
+      };
     }).filter((item) => item.title && item.link && /^https?:\/\//i.test(item.link));
 
     return { items, error: null as string | null };
@@ -160,7 +178,7 @@ Deno.serve(async (req: Request) => {
     if (runError || !run?.id) throw new Error(runError?.message ?? "Unable to create research run.");
     runId = run.id;
 
-    const results = await Promise.allSettled(queries.map(fetchFeed));
+    const results = await Promise.allSettled(feeds.map(fetchFeed));
     const allItems: Array<{
       title: string;
       link: string;
@@ -178,7 +196,7 @@ Deno.serve(async (req: Request) => {
         queriesSucceeded++;
         allItems.push(...result.value.items);
       } else {
-        errors.push(`${queries[i].hint}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`);
+        errors.push(`${feeds[i].name}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`);
       }
     }
 
@@ -242,7 +260,7 @@ Deno.serve(async (req: Request) => {
     return response({
       run_id: runId,
       status,
-      queries_total: queries.length,
+      feeds_total: feeds.length,
       queries_succeeded: queriesSucceeded,
       articles_seen: allItems.length,
       new_signals_added: inserted,
