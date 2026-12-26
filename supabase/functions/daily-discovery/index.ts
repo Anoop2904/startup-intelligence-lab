@@ -34,29 +34,23 @@ async function sha256Hex(value: string): Promise<string> {
 }
 
 async function authorize(req: Request): Promise<{ ok: boolean; trigger: string; email?: string }> {
-  const runnerToken = req.headers.get("x-internal-runner-token") ?? "";
-  if (runnerToken) {
-    const suppliedHash = await sha256Hex(runnerToken);
+  const runnerHeader = req.headers.get("x-internal-runner-token") ?? "";
+  const bearer = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
+  const runnerCandidate = runnerHeader || bearer;
+
+  if (runnerCandidate) {
+    const suppliedHash = await sha256Hex(runnerCandidate);
     const { data, error } = await admin
       .from("internal_settings")
       .select("secret_hash")
       .eq("setting_name", "daily_discovery_token")
       .maybeSingle();
-    console.log("internal runner auth check", {
-      headerPresent: true,
-      headerLength: runnerToken.length,
-      hashMatches: Boolean(data?.secret_hash && suppliedHash === data.secret_hash),
-      hasSettingsRow: Boolean(data?.secret_hash),
-      lookupError: error?.message ?? null,
-    });
+
     if (!error && data?.secret_hash && suppliedHash === data.secret_hash) {
       return { ok: true, trigger: "daily_cron" };
     }
-  } else {
-    console.log("internal runner auth check", { headerPresent: false });
   }
 
-  const bearer = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!bearer) return { ok: false, trigger: "unauthorized" };
 
   const { data: authData, error: authError } = await admin.auth.getUser(bearer);
