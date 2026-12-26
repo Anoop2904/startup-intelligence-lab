@@ -94,8 +94,6 @@ function publisherName(xml: string, fallback: string): string {
 const feeds = [
   { url: "https://inc42.com/buzz/feed/", name: "Inc42" },
   { url: "https://yourstory.com/feed/", name: "YourStory" },
-  { url: "https://www.business-standard.com/rss/companies/start-ups-10113.rss", name: "Business Standard Startups" },
-  { url: "https://www.business-standard.com/rss/technology-108.rss", name: "Business Standard Technology" },
   { url: "https://entrepreneur.economictimes.indiatimes.com/rss/ai", name: "ET Entrepreneur AI" },
   { url: "https://entrepreneur.economictimes.indiatimes.com/rss/startups", name: "ET Entrepreneur Startups" },
   { url: "https://entrepreneur.economictimes.indiatimes.com/rss/funding", name: "ET Entrepreneur Funding" },
