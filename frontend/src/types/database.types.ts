@@ -306,6 +306,31 @@ export type Database = {
           },
         ]
       }
+      internal_settings: {
+        Row: {
+          created_at: string
+          description: string | null
+          secret_hash: string
+          setting_name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          secret_hash: string
+          setting_name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          secret_hash?: string
+          setting_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       investment_research: {
         Row: {
           airtable_source_record_id: string | null
@@ -516,34 +541,104 @@ export type Database = {
       }
       research_runs: {
         Row: {
+          articles_found: number
           completed_at: string | null
           error_summary: string | null
           id: string
+          queries_run: number
           source_count: number
           started_at: string
           startups_found: number
           status: string
+          trigger_type: string
         }
         ComputedFields: never
         Insert: {
+          articles_found?: number
           completed_at?: string | null
           error_summary?: string | null
           id?: string
+          queries_run?: number
           source_count?: number
           started_at?: string
           startups_found?: number
+          status?: string
+          trigger_type?: string
+        }
+        Update: {
+          articles_found?: number
+          completed_at?: string | null
+          error_summary?: string | null
+          id?: string
+          queries_run?: number
+          source_count?: number
+          started_at?: string
+          startups_found?: number
+          status?: string
+          trigger_type?: string
+        }
+        Relationships: []
+      }
+      source_items: {
+        Row: {
+          article_snippet: string | null
+          article_title: string
+          article_url: string
+          discovered_at: string
+          id: string
+          published_at: string | null
+          research_run_id: string | null
+          search_query: string | null
+          source_id: string | null
+          source_name: string
+          source_type: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          article_snippet?: string | null
+          article_title: string
+          article_url: string
+          discovered_at?: string
+          id?: string
+          published_at?: string | null
+          research_run_id?: string | null
+          search_query?: string | null
+          source_id?: string | null
+          source_name: string
+          source_type?: string
           status?: string
         }
         Update: {
-          completed_at?: string | null
-          error_summary?: string | null
+          article_snippet?: string | null
+          article_title?: string
+          article_url?: string
+          discovered_at?: string
           id?: string
-          source_count?: number
-          started_at?: string
-          startups_found?: number
+          published_at?: string | null
+          research_run_id?: string | null
+          search_query?: string | null
+          source_id?: string | null
+          source_name?: string
+          source_type?: string
           status?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "source_items_research_run_id_fkey"
+            columns: ["research_run_id"]
+            isOneToOne: false
+            referencedRelation: "research_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "source_items_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       sources: {
         Row: {
