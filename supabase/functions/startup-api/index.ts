@@ -81,24 +81,25 @@ Deno.serve(async (req: Request) => {
   }
 
   if (req.method === "GET" && path === "/api/dashboard/summary") {
-    const [all, researched, highPotentialRows, queue, startupRows] = await Promise.all([
+    const [all, publicSignals, completedReports, totalReports, evidenceToVerify, queue] = await Promise.all([
       admin.from("startups").select("id", { count: "exact", head: true }),
-      admin.from("startups").select("id", { count: "exact", head: true }).neq("research_confidence", "Insufficient"),
-      admin.from("startup_scores").select("startup_id").eq("category", "High Potential"),
+      admin.from("source_items").select("id", { count: "exact", head: true }),
+      admin.from("startup_research_reports").select("id", { count: "exact", head: true }).eq("status", "completed"),
+      admin.from("startup_research_reports").select("id", { count: "exact", head: true }),
+      admin.from("evidence").select("id", { count: "exact", head: true }).eq("confidence", "Unverified"),
       admin.from("discovery_queue").select("id", { count: "exact", head: true }).eq("status", "Queued"),
-      admin.from("startups").select("id,evidence(id)"),
     ]);
-    const firstError = [all, researched, highPotentialRows, queue, startupRows].find((r) => r.error)?.error;
+    const firstError = [all, publicSignals, completedReports, totalReports, evidenceToVerify, queue].find((r) => r.error)?.error;
     if (firstError) {
       console.error("Dashboard query failed:", firstError.message);
       return response({ detail: "Unable to load dashboard metrics." }, 503);
     }
-    const evidenceGaps = (startupRows.data ?? []).filter((row: { evidence?: unknown[] }) => !row.evidence?.length).length;
     return response({
       startup_count: all.count ?? 0,
-      researched_count: researched.count ?? 0,
-      high_potential_count: new Set((highPotentialRows.data ?? []).map((row: { startup_id: string }) => row.startup_id)).size,
-      evidence_gap_count: evidenceGaps,
+      public_signal_count: publicSignals.count ?? 0,
+      completed_report_count: completedReports.count ?? 0,
+      total_report_count: totalReports.count ?? 0,
+      evidence_review_count: evidenceToVerify.count ?? 0,
       queue_count: queue.count ?? 0,
       data_status: "connected",
     });
@@ -131,6 +132,18 @@ Deno.serve(async (req: Request) => {
 
 
   if (req.method === "GET" && path === "/api/research-reports") {
+    const staleCutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    const { error: staleRunsError } = await admin
+      .from("startup_research_reports")
+      .update({
+        status: "failed",
+        error_summary: "This report exceeded the server execution window before a result was saved. Retry the source signal.",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("status", "running")
+      .lt("created_at", staleCutoff);
+    if (staleRunsError) console.error("Stale research report cleanup failed:", staleRunsError.message);
+
     const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
     const { data, error } = await admin
       .from("startup_research_reports")
