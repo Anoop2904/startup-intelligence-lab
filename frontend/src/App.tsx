@@ -402,9 +402,12 @@ export default function App() {
       setActiveReport({
         id: data.id,
         status: data.status,
+        provider: data.source_context?.provider || "OpenAI",
         model: data.model,
         report: data.report,
         citations: data.citations,
+        source_context: data.source_context,
+        error_summary: data.error_summary,
         note: data.note,
       });
     } catch (e) {
@@ -426,6 +429,11 @@ export default function App() {
     { label: 'AI reports completed', value: summary.completed_report_count, icon: Sparkles, note: `${summary.total_report_count} report attempts recorded` },
     { label: 'Evidence to verify', value: summary.evidence_review_count, icon: FileSearch, note: 'Unverified claim-level records' },
   ];
+
+  const activeReportUsage = activeReport
+    ? ((activeReport.usage as RowRecord | undefined)
+      ?? (((activeReport.source_context as RowRecord | undefined)?.usage as RowRecord | undefined) ?? undefined))
+    : undefined;
 
   function renderValue(row: RowRecord, key: string): ReactNode {
     const value = row[key];
@@ -541,6 +549,7 @@ export default function App() {
             </div>
             <button className="icon-btn" type="button" onClick={() => setActiveReport(null)} title="Close report"><X size={16}/></button>
           </div>
+          {activeReport.status === 'failed' && <div className="inline-alert"><CircleAlert size={17}/><span>{asText(activeReport.error_summary || 'This research attempt failed. Retry from Public Signals.')}</span></div>}
           <div className="research-tags">
             <span>{asText((activeReport.report as RowRecord).sector)}</span>
             <span>{asText((activeReport.report as RowRecord).mandate_fit)}</span>
@@ -559,17 +568,26 @@ export default function App() {
             <article><h4>Diligence questions</h4><p>{Array.isArray((activeReport.report as RowRecord).diligence_questions) ? ((activeReport.report as RowRecord).diligence_questions as string[]).join(' • ') : 'Not established'}</p></article>
           </div>
           <div className="research-evidence">
-            <h4>Selected article reference (not independently verified)</h4>
+            <h4>Sources returned by live web research</h4>
+            {(() => {
+              const sourceContext = activeReport.source_context as RowRecord | undefined;
+              return typeof sourceContext?.article_url === 'string' && sourceContext.article_url.startsWith('http')
+                ? <p><a href={sourceContext.article_url} target="_blank" rel="noreferrer">Original discovery signal: {asText(sourceContext.article_title)} <ArrowUpRight size={12}/></a></p>
+                : null;
+            })()}
             <div className="citation-list">
               {Array.isArray(activeReport.citations) && (activeReport.citations as RowRecord[]).map((item,index) => <a key={index} href={String(item.url)} target="_blank" rel="noreferrer">{asText(item.title)} <ArrowUpRight size={12}/></a>)}
             </div>
             <h4>Claim-level evidence</h4>
             {Array.isArray((activeReport.report as RowRecord).evidence) && ((activeReport.report as RowRecord).evidence as RowRecord[]).map((item,index) => <div className="evidence-item" key={index}>
-              <p>{asText(item.claim)}</p><small>{item.company_reported ? 'Company-reported' : 'Article-reported'} · {asText(item.confidence)}</small>
+              <p>{asText(item.claim)}</p><small>{item.company_reported ? 'Company-reported' : 'Third-party sourced'} · {asText(item.confidence)}</small>
               {typeof item.source_url === 'string' && item.source_url.startsWith('http') ? <a href={item.source_url} target="_blank" rel="noreferrer">{asText(item.source_title)} <ArrowUpRight size={12}/></a> : <span className="table-tag">Unverified source</span>}
             </div>)}
           </div>
-          <p className="research-disclaimer">{asText(activeReport.note)} · Model: {asText(activeReport.model)}</p>
+          <p className="research-disclaimer">
+            {asText(activeReport.note)} · Provider: {asText(activeReport.provider || 'OpenAI')} · Model: {asText(activeReport.model)}
+            {activeReportUsage && <> · Web searches: {asText(activeReportUsage.web_search_calls)} · Tokens: {Number(activeReportUsage.total_tokens || 0).toLocaleString('en-IN')} · Estimated API usage: ${Number(activeReportUsage.estimated_cost_usd || 0).toFixed(5)}</>}
+          </p>
         </section>}
 
         <div className="table-panel module-table">
