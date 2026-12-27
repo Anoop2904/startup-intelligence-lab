@@ -9,7 +9,7 @@ Startup Intelligence Lab is an evidence-first research workspace for discovering
 - React 18 + TypeScript + Vite dashboard, hosted on Vercel, with Supabase passwordless sign-in.
 - Supabase Edge Function `startup-api` for authenticated application requests and saved research report reads.
 - Supabase Edge Function `daily-discovery` for scheduled public RSS/Atom collection.
-- Supabase Edge Function `startup-research` for Gemini-based company research with Google Search grounding and structured output.
+- Supabase Edge Function `startup-research` for Gemini-based, structured, article-led first-pass company research. The free-tier path deliberately disables Google Search grounding.
 - FastAPI + SQLAlchemy service for local development and integration testing.
 - Supabase PostgreSQL as the system of record.
 - Supabase Auth validates user sessions; `app_members` is the application allowlist.
