@@ -7,7 +7,7 @@ An evidence-first research workspace for discovering and evaluating early-stage 
 - Frontend: React 18, TypeScript and Vite, hosted on Vercel.
 - Database and authentication: Supabase PostgreSQL and passwordless Supabase Auth.
 - Production API: authenticated Supabase Edge Functions.
-- AI research: Gemini Interactions API with structured JSON output, using the free-tier no-search route.
+- AI research: OpenAI Responses API using gpt-6-luna, live web search and structured JSON output.
 - Local API: FastAPI + SQLAlchemy for development and tests.
 - Automation: Supabase Cron + Edge Functions; GitHub Actions CI.
 
@@ -20,7 +20,7 @@ Production dashboard: https://startup-intelligence-lab.vercel.app
 - `supabase/migrations/` — versioned SQL schema migrations.
 - `supabase/functions/startup-api/` — authenticated production API.
 - `supabase/functions/daily-discovery/` — public RSS/Atom signal collector.
-- `supabase/functions/startup-research/` — authenticated Gemini-powered research workflow.
+- `supabase/functions/startup-research/` — authenticated OpenAI live-web research workflow.
 - `docs/` — architecture and Airtable migration runbook.
 - `.github/workflows/` — frontend build, backend tests and CI.
 
@@ -54,31 +54,26 @@ Articles are **unverified signals**, not confirmed company facts. The collector 
 
 The deployed `startup-research` Edge Function:
 
-1. Validates the Supabase Auth bearer session and active administrator allowlist.
+1. Validates the Supabase Auth bearer session and active workspace allowlist.
 2. Loads the selected public signal and attempts to extract its public article text.
-3. Calls the Gemini Interactions API without Google Search grounding, avoiding the Gemini 3+ free-tier Search grounding restriction.
-4. Requests a structured, article-led first-pass brief using only the selected public article and extracted text.
-5. Uses the selected article URL as the source citation; it does not invent additional source URLs or claim to have searched the live web.
-6. Marks unsupported claims Unverified and reduces confidence when independent sources are not available.
-7. Saves the report as a draft in `startup_research_reports` for human review.
+3. Calls the OpenAI Responses API using `gpt-6-luna` and the built-in live `web_search` tool.
+4. Uses strict JSON-schema output for the startup screening report and limits each report to three web-search tool calls.
+5. Retains only URLs returned by OpenAI search citations/source metadata and marks unsupported claims Unverified.
+6. Saves provider usage, search-call count and an estimated cost alongside the report for human review.
 
 ### AI configuration
 
-The Edge Function expects the Gemini key as a Supabase Edge Function secret named exactly:
+Set this server-side Supabase Edge Function secret:
 
-- `GEMINI_API_KEY`
-
-Default model:
-
-- `gemini-3.8-flash` (default chosen for standard free-tier API generation without Search grounding; override with `GEMINI_MODEL` only when the selected project supports the model)
+- `OPENAI_API_KEY`
 
 Optional model override:
 
-- `GEMINI_MODEL`
+- `OPENAI_MODEL` (defaults to `gpt-6-luna`)
 
-Add and manage these under Supabase Dashboard → Edge Functions → Secrets. Never put the Gemini key in Vercel environment variables, frontend `VITE_*` variables, GitHub, or client-side code.
+Add these under Supabase Dashboard → Edge Functions → Secrets. Never put the OpenAI key in Vercel environment variables, frontend `VITE_*` variables, GitHub, or client-side code.
 
-**Validation status:** the Gemini-backed function is deployed, and GitHub CI plus the Vercel production build pass. The no-search free-tier configuration is deployed, but a successful live Gemini research report has not yet been confirmed. The previous failed attempt is retained for audit. Do not describe AI report generation as fully operational until a real report has been generated, its source citation and confidence inspected, its database row saved and its dashboard reopen flow tested.
+The OpenAI Responses API uses live web search and strict structured outputs. Search is limited to three tool calls per report. The function stores token usage, search-call count and an estimated cost with each completed report. Deployment alone is not proof of a working provider call; complete one end-to-end test after adding the API key and inspect its saved citations and usage metadata.
 
 ## Scheduled jobs and deployed functions
 
@@ -90,7 +85,7 @@ Last inspected Edge Function versions:
 |---|---:|---|
 | `startup-api` | 6 | Authenticated application API and research report reads |
 | `daily-discovery` | 8 | Scheduled public-signal collection |
-| `startup-research` | 5 | Gemini research and evidence-backed report saving |
+| `startup-research` | 10 | OpenAI live-web research and evidence-backed report saving |
 
 All three functions were active at the last inspection. The Edge Function gateway has JWT verification disabled because the functions perform their own authentication checks; do not remove those checks.
 
