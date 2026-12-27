@@ -224,8 +224,40 @@ Deno.serve(async (req: Request) => {
     return json({ detail: "The selected public signal could not be found." }, 404);
   }
 
-  const articleUrl = normaliseUrl(String(sourceItem.article_url ?? ""));
-  if (!articleUrl) return json({ detail: "The signal does not contain a valid public article URL." }, 400);
+  // Supabase can terminate an Edge Function at its wall-clock limit. Reconcile
+  // old running rows before creating another attempt so the UI never shows
+  // abandoned work as permanently in progress.
+  const staleCutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+  const { error: staleRunsError } = await admin
+    .from("startup_research_reports")
+    .update({
+      status: "failed",
+      error_summary: "The previous request exceeded the server execution window before a result was saved. Retry this signal.",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("status", "running")
+    .lt("created_at", staleCutoff);
+  if (staleRunsError) console.error("Stale research report cleanup failed:", staleRunsError.message);
+
+  const { data: activeRun, error: activeRunError } = await admin
+    .from("startup_research_reports")
+    .select("id, created_at")
+    .eq("source_item_id", sourceItemId)
+    .eq("status", "running")
+    .gte("created_at", staleCutoff)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (activeRunError) {
+    console.error("Active research run lookup failed:", activeRunError.message);
+    return json({ detail: "Unable to check whether research is already running." }, 503);
+  }
+  if (activeRun) {
+    return json({
+      detail: "A research request for this signal is already running. Please wait for it to finish before retrying.",
+      research_report_id: activeRun.id,
+    }, 409);
+  }
 
   const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
   const { data: reportRow, error: insertError } = await admin
@@ -270,7 +302,7 @@ Deno.serve(async (req: Request) => {
       "URL: " + articleUrl,
       "Published at: " + String(sourceItem.published_at ?? "Unknown"),
       "RSS snippet: " + String(sourceItem.article_snippet ?? ""),
-      "Extracted article text (may be incomplete): " + (articleText || "Not accessible; use the public URL and independent web research."),
+      "Extracted article text (may be incomplete): " + (articleText || "Not accessible; rely only on the RSS title and snippet, and mark unsupported facts as unknown."),
     ].join("\n");
 
     const geminiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
@@ -290,11 +322,11 @@ Deno.serve(async (req: Request) => {
         },
         generation_config: {
           thinking_level: "low",
-          max_output_tokens: 4000
+          max_output_tokens: 2400
         },
         store: false
       }),
-      signal: AbortSignal.timeout(110000)
+      signal: AbortSignal.timeout(55000)
     });
 
     if (!geminiResponse.ok) {
@@ -381,12 +413,15 @@ Deno.serve(async (req: Request) => {
       note: "Article-led first-pass research draft based only on the selected public article and extracted text; no live Search grounding was used. Verify material claims against additional primary and independent sources before promoting the company into Startup Radar or assigning an investment score."
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown research error.";
-    await admin.from("startup_research_reports").update({
+    const message = error instanceof Error && error.name === "TimeoutError"
+      ? "Gemini did not return within 55 seconds. The draft has been marked failed; check AI Studio quota and model access before retrying."
+      : error instanceof Error ? error.message : "Unknown research error.";
+    const { error: saveError } = await admin.from("startup_research_reports").update({
       status: "failed",
       error_summary: message.slice(0, 1000),
       updated_at: new Date().toISOString()
     }).eq("id", reportRow.id);
+    if (saveError) console.error("Unable to mark research report as failed:", saveError.message);
     return json({ detail: message, research_report_id: reportRow.id }, 502);
   }
 });
