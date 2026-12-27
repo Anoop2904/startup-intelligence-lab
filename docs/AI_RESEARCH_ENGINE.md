@@ -2,47 +2,53 @@
 
 ## What it does
 
-The Public Signals inbox is the input queue. A workspace member can select **Research with AI** on an individual signal to create a structured, article-led first-pass screening brief.
+The Public Signals inbox is the discovery queue. A workspace member can select **Research with AI** on an individual signal to create a live-web, structured first-pass VC screening brief.
 
-## Workflow
+## Production workflow
 
-1. Validate the Supabase session and workspace allowlist.
+1. Validate the Supabase Auth session and active workspace allowlist.
 2. Load the selected public signal from `source_items`.
-3. Attempt to extract readable text from its public article URL, with a 12-second fetch timeout.
-4. Call the Gemini Interactions API without Google Search grounding.
-5. Request a JSON-schema-constrained brief covering company identity, product, customer, business model, distribution, traction signals, funding, competitors, market context, investment thesis, risks and diligence questions.
-6. Use the selected article as the source reference. Do not invent additional source URLs or claim that independent web research has been performed.
-7. Mark unsupported claims **Unverified** and reduce confidence where independent corroboration is unavailable.
-8. Save the result as a draft in `startup_research_reports`.
+3. Attempt to extract the public article text (12-second timeout). The article is used as a discovery lead, not as the only research source.
+4. Call the OpenAI Responses API using `gpt-6-luna`, with the built-in `web_search` tool and strict JSON-schema output.
+5. Limit the response to three web-search tool calls and use low search context to keep research costs predictable.
+6. Collect source URLs from OpenAI's search citations and returned source metadata. Evidence URLs suggested by the model are retained only when they match a URL returned by the search tool.
+7. Save the structured report, citations, token usage, search-call count and estimated API cost in `startup_research_reports`.
+8. Keep the report as a draft. Human review is required before promotion into Startup Radar or investment scoring.
 
 ## Required configuration
 
-Set the following server-side secret in Supabase Edge Function Secrets:
+Set the following server-side secret in Supabase Dashboard → Edge Functions → Secrets:
 
-- `GEMINI_API_KEY`
+- `OPENAI_API_KEY`: a project API key from the OpenAI Platform.
 
 Optional:
 
-- `GEMINI_MODEL`: defaults to `gemini-3.8-flash`.
+- `OPENAI_MODEL`: defaults to `gpt-6-luna`. The default model is selected for focused, high-volume research at low token cost.
 
-The current research function uses a 55-second model-request timeout and a compact output budget so it can save a clear success/failure state before the Supabase Edge Function execution limit. Running reports older than five minutes are reconciled as failed on the next report-list or research request. A second request for the same source is rejected while a recent request is still running.
+Never put the OpenAI key in a `VITE_*` variable, frontend source, GitHub, Vercel frontend environment or browser storage. Do not paste a key into chat or commit it to the repository.
 
-Never put the Gemini key in a `VITE_*` variable, frontend source, GitHub commit, Vercel frontend environment or browser storage. The Gemini Developer API has its own quota and billing configuration; a Google AI Pro app subscription does not by itself guarantee unlimited API usage. Eligible Google AI Pro subscribers may be able to claim the monthly developer credit through the Google Developer Program Benefits page.
+## Cost model
+
+The default configuration uses the official standard rates for `gpt-6-luna`: $0.10 per million input tokens and $0.50 per million output tokens. Hosted web search is $10 per 1,000 search actions. The function caps web-search tool calls at three per report; the search component is therefore at most $0.03 per run if all three calls are search actions. Token costs are additional.
+
+The report stores an estimate using the provider-reported token usage plus the observed number of web-search actions. This is an estimate, not a substitute for the OpenAI Platform usage dashboard or invoice. Actual billing can vary with returned search context and any provider pricing changes.
+
+OpenAI API billing is separate from a ChatGPT subscription. Create and fund the API project only with the amount you intend to use. A monthly hard spend limit may be configured for the project or key where the platform permits it.
 
 ## Use
 
 1. Sign in to Startup Intelligence Lab.
 2. Open **Public Signals**.
-3. Pick a relevant startup article and click **Research with AI**.
-4. Review company identity, product wedge, traction and funding claims, source attribution, risks and diligence questions.
-5. Open the original source and independently verify material claims before promoting a company into Startup Radar or assigning an investment score.
+3. Select a startup-relevant public signal and click **Research with AI**.
+4. Review company identity, founders, product, customer, business model, market, traction, funding, competitors, risks and diligence questions.
+5. Open the source links and verify material claims before promoting the company or assigning an investment score.
 
-## Current MVP boundaries
+## Evidence and current MVP boundaries
 
-- One public signal is researched per invocation.
-- No Google Search grounding or autonomous live-web diligence is used in the current cost-conscious path.
-- Article extraction may fail or return incomplete text. In that case, the model receives only the publisher, article title and RSS snippet and must treat unsupported facts as unknown.
-- A linked article is not independent corroboration. A publisher repeating a company or investor announcement is not proof that a claim is independently verified.
-- Reports remain drafts. Promotion and investment scoring remain manual.
-- The source inbox can contain large companies, funding roundups or articles unrelated to an investable startup. The model should flag ambiguous or non-company signals rather than force a startup profile.
-- This is an analyst-assistance workflow, not autonomous investment approval.
+- The engine performs live web research, but it is an analyst-assistance workflow—not autonomous investment approval or a complete commercial due-diligence report.
+- Company-reported, investor-reported and third-party sourced claims must remain distinguishable.
+- Lack of public information is not proof of weak performance.
+- Search citations are retained only from URLs returned by OpenAI. Model-generated URLs that do not match the source allowlist are downgraded to **Unverified**.
+- The research output is one startup per invocation. Duplicate requests for the same signal are blocked while a recent run is active.
+- A 70-second OpenAI request timeout leaves time for the Edge Function to save a failed state before Supabase's wall-clock limit. Old abandoned runs are reconciled as failed on the next report-list or research request.
+- No report is automatically promoted into Startup Radar or assigned an investment score.

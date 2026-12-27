@@ -9,7 +9,7 @@ Startup Intelligence Lab is an evidence-first research workspace for discovering
 - React 18 + TypeScript + Vite dashboard, hosted on Vercel, with Supabase passwordless sign-in.
 - Supabase Edge Function `startup-api` for authenticated application requests and saved research report reads.
 - Supabase Edge Function `daily-discovery` for scheduled public RSS/Atom collection.
-- Supabase Edge Function `startup-research` for Gemini-based, structured, article-led first-pass company research. The free-tier path deliberately disables Google Search grounding.
+- Supabase Edge Function `startup-research` for OpenAI-powered live-web research with `gpt-6-luna`, strict JSON output and evidence URL validation.
 - FastAPI + SQLAlchemy service for local development and integration testing.
 - Supabase PostgreSQL as the system of record.
 - Supabase Auth validates user sessions; `app_members` is the application allowlist.
@@ -67,19 +67,19 @@ The collector handles RSS and Atom entries, retries/timeouts, a 14-day recency f
 
 It does not extract private social-network data, create canonical company records, promote companies or score them automatically. Each article remains a public signal requiring human verification. The keyword gate is a first-pass filter and can produce both false positives and false negatives.
 
-## Gemini research workflow
+## OpenAI research workflow
 
-The `startup-research` function expects the Edge Function secret `GEMINI_API_KEY`; it optionally reads `GEMINI_MODEL` and otherwise defaults to `gemini-3.8-flash`.
+The `startup-research` function expects the Supabase Edge Function secret `OPENAI_API_KEY`; it optionally reads `OPENAI_MODEL` and otherwise defaults to `gpt-6-luna`.
 
 1. Validate the caller's Supabase session and `app_members` allowlist.
-2. Fetch the selected public signal and extract limited article context from its public URL.
-3. Call the Gemini Interactions API without Google Search grounding. This avoids the free-tier Search grounding restriction documented by Google developer support for Gemini 3 and newer models.
-4. Request a JSON-schema-constrained first-pass brief using only the selected public article and extracted text.
-5. Use the original article URL as the source citation; the model must not invent external URLs.
-6. Mark unsupported claims `Unverified`; reduce confidence when independent sources are unavailable.
-7. Save the report as a draft in `startup_research_reports`; a human must add independent primary/secondary sources and review claims before promotion or scoring.
+2. Fetch the selected public signal and optionally extract its public article context.
+3. Call the OpenAI Responses API with the built-in live `web_search` tool.
+4. Limit each report to three web-search tool calls and request strict JSON-schema output.
+5. Collect source URLs from returned search citations and source metadata. Keep claim-level evidence URLs only when they match a returned source.
+6. Mark unsupported claims `Unverified`; reduce research confidence when the source set is thin.
+7. Save the report, citations, provider token usage, search-call count and estimated cost in `startup_research_reports`. Reports remain drafts until human review.
 
-This is an article-led first-pass screening workflow, not autonomous live-web diligence. It uses a free-tier-compatible request pattern where the Gemini Developer API project is eligible for free-tier generation. A deployed function is not proof that AI research is operational.
+The report is an analyst-assistance workflow, not autonomous investment approval or complete commercial due diligence. A deployed function is not proof that AI research is operational; one live report must be generated, inspected, saved and reopened in the dashboard.
 
 ## Airtable migration state
 
@@ -97,4 +97,4 @@ Scoring weights: market opportunity 20, product differentiation 20, founder capa
 
 Supabase PostgreSQL, the three production Edge Functions and the daily Cron job are active. The React frontend is hosted on Vercel at https://startup-intelligence-lab.vercel.app. GitHub Actions CI validates the frontend production build and backend tests.
 
-Magic-link authentication still needs a browser end-to-end test against the Vercel domain. Gemini research still needs a successful provider call and saved report validation. Original Airtable data and its automation remain intact until an explicit cutover decision.
+Magic-link authentication still needs a browser end-to-end test against the Vercel domain. OpenAI research still needs an API key configured and a successful live report saved/reopened. Original Airtable data and its automation remain intact until an explicit cutover decision.
