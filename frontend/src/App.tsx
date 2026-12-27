@@ -20,7 +20,8 @@ type View =
   | 'investment-research'
   | 'graveyard'
   | 'sources'
-  | 'operating-manual';
+  | 'operating-manual'
+  | 'research-reports';
 
 type Summary = {
   startup_count: number;
@@ -53,6 +54,7 @@ const navItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'discovery-queue', label: 'Discovery Queue', icon: ListTodo },
   { id: 'evidence', label: 'Evidence Ledger', icon: FileSearch },
   { id: 'public-signals', label: 'Public Signals', icon: Rss },
+  { id: 'research-reports', label: 'Research Reports', icon: FileSearch },
   { id: 'market-trends', label: 'Market Trends', icon: TrendingUp },
   { id: 'investment-research', label: 'Investment Research', icon: BriefcaseBusiness },
   { id: 'graveyard', label: 'Startup Graveyard', icon: Archive },
@@ -65,6 +67,7 @@ const collectionPaths: Partial<Record<View, string>> = {
   'discovery-queue': '/api/discovery-queue',
   evidence: '/api/evidence',
   'public-signals': '/api/source-items',
+  'research-reports': '/api/research-reports',
   'market-trends': '/api/market-trends',
   'investment-research': '/api/investment-research',
   graveyard: '/api/graveyard',
@@ -92,6 +95,11 @@ const pageMeta: Record<View, { eyebrow: string; title: string; description: stri
     eyebrow: 'AUTOMATED PUBLIC RESEARCH INBOX',
     title: 'Public Signals',
     description: 'Recent public articles from startup, AI, technology and funding feeds. Review before promoting any company.',
+  },
+  'research-reports': {
+    eyebrow: 'PERSISTED AI-ASSISTED DILIGENCE',
+    title: 'Research Reports',
+    description: 'Saved company research drafts, source citations, confidence levels and open diligence questions.',
   },
   evidence: {
     eyebrow: 'CLAIM-LEVEL PROVENANCE',
@@ -148,6 +156,13 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
     { label: 'Status', key: 'status' },
     { label: 'Article link', key: 'article_url' },
     { label: 'AI research', key: 'research_action' },
+  ],
+  'research-reports': [
+    { label: 'Company / opportunity', key: 'company_name', wide: true },
+    { label: 'Report status', key: 'status' },
+    { label: 'Model', key: 'model' },
+    { label: 'Created', key: 'created_at' },
+    { label: 'Open report', key: 'open_report' },
   ],
   evidence: [
     { label: 'Research claim', key: 'claim', wide: true },
