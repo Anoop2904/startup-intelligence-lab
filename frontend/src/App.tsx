@@ -3,8 +3,8 @@ import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Activity, Archive, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
-  Building2, ChartNoAxesCombined, CircleAlert, Database, FileSearch, Globe2,
+  Activity, Archive, ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
+  Building2, ChartNoAxesCombined, ChevronDown, CircleAlert, Database, FileSearch, Globe2,
   Layers3, ListTodo, LogOut, Mail, Plus, RefreshCw, Search, ShieldCheck,
   TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
@@ -50,13 +50,16 @@ const emptySummary: Summary = {
   data_status: 'loading',
 };
 
-const navItems: { id: View; label: string; icon: LucideIcon }[] = [
+const primaryNavItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'overview', label: 'Overview', icon: Activity },
+  { id: 'public-signals', label: 'Discover', icon: Rss },
   { id: 'startup-radar', label: 'Startup Radar', icon: Building2 },
-  { id: 'discovery-queue', label: 'Discovery Queue', icon: ListTodo },
-  { id: 'evidence', label: 'Evidence Ledger', icon: FileSearch },
-  { id: 'public-signals', label: 'Public Signals', icon: Rss },
   { id: 'research-reports', label: 'Research Reports', icon: FileSearch },
+];
+
+const researchToolItems: { id: View; label: string; icon: LucideIcon }[] = [
+  { id: 'discovery-queue', label: 'Review Queue', icon: ListTodo },
+  { id: 'evidence', label: 'Evidence Ledger', icon: ShieldCheck },
   { id: 'market-trends', label: 'Market Trends', icon: TrendingUp },
   { id: 'investment-research', label: 'Investment Research', icon: BriefcaseBusiness },
   { id: 'graveyard', label: 'Startup Graveyard', icon: Archive },
@@ -79,9 +82,9 @@ const collectionPaths: Partial<Record<View, string>> = {
 
 const pageMeta: Record<View, { eyebrow: string; title: string; description: string }> = {
   overview: {
-    eyebrow: 'RESEARCH COMMAND CENTRE',
-    title: 'Startup Intelligence Lab',
-    description: 'Discover. Validate. Understand what matters.',
+    eyebrow: 'INVESTMENT INTELLIGENCE',
+    title: 'The signal desk',
+    description: 'A focused view of emerging companies, early traction and the evidence behind each opportunity.',
   },
   'startup-radar': {
     eyebrow: 'CANONICAL COMPANY DATABASE',
@@ -94,9 +97,9 @@ const pageMeta: Record<View, { eyebrow: string; title: string; description: stri
     description: 'Capture promising leads before they are verified and promoted into the startup radar.',
   },
   'public-signals': {
-    eyebrow: 'AUTOMATED PUBLIC RESEARCH INBOX',
-    title: 'Public Signals',
-    description: 'Recent public articles from startup, AI, technology and funding feeds. Review before promoting any company.',
+    eyebrow: 'DISCOVERY INBOX',
+    title: 'Discover',
+    description: 'A curated stream of startup, funding and market signals. Open the source, identify the company and decide what deserves deeper research.',
   },
   'research-reports': {
     eyebrow: 'PERSISTED AI-ASSISTED DILIGENCE',
@@ -217,6 +220,13 @@ function asText(value: unknown): string {
   return String(value);
 }
 
+function formatDate(value: unknown): string {
+  if (!value) return 'Date unavailable';
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [email, setEmail] = useState('');
@@ -225,6 +235,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<Summary>(emptySummary);
   const [startupPreview, setStartupPreview] = useState<RowRecord[]>([]);
+  const [recentSignals, setRecentSignals] = useState<RowRecord[]>([]);
   const [rows, setRows] = useState<RowRecord[]>([]);
   const [search, setSearch] = useState('');
   const [loadingData, setLoadingData] = useState(false);
@@ -268,6 +279,7 @@ export default function App() {
     await supabase?.auth.signOut();
     setSummary(emptySummary);
     setStartupPreview([]);
+    setRecentSignals([]);
     setRows([]);
   }
 
@@ -289,18 +301,20 @@ export default function App() {
     setLoadingData(true);
     setError('');
     try {
-      const [me, stats, startupList] = await Promise.all([
-        apiFetch('/api/me', accessToken),
+      const [stats, startupList, signalList] = await Promise.all([
         apiFetch('/api/dashboard/summary', accessToken),
         apiFetch('/api/startups?limit=6', accessToken),
+        apiFetch('/api/source-items', accessToken),
       ]);
       setSummary(stats);
       setStartupPreview(startupList.items || []);
+      setRecentSignals(signalList.items || []);
       setRows([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to connect to the Startup Intelligence Lab API.');
       setSummary({ ...emptySummary, data_status: 'unavailable' });
       setStartupPreview([]);
+      setRecentSignals([]);
     } finally {
       setLoadingData(false);
     }
