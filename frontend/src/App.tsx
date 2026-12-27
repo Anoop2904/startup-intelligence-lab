@@ -25,9 +25,10 @@ type View =
 
 type Summary = {
   startup_count: number;
-  researched_count: number;
-  high_potential_count: number;
-  evidence_gap_count: number;
+  public_signal_count: number;
+  completed_report_count: number;
+  total_report_count: number;
+  evidence_review_count: number;
   queue_count: number;
   data_status: string;
 };
@@ -41,9 +42,10 @@ const API = import.meta.env.VITE_API_BASE_URL || `${API_BASE}/functions/v1/start
 
 const emptySummary: Summary = {
   startup_count: 0,
-  researched_count: 0,
-  high_potential_count: 0,
-  evidence_gap_count: 0,
+  public_signal_count: 0,
+  completed_report_count: 0,
+  total_report_count: 0,
+  evidence_review_count: 0,
   queue_count: 0,
   data_status: 'loading',
 };
@@ -420,9 +422,9 @@ export default function App() {
 
   const metrics = [
     { label: 'Startups tracked', value: summary.startup_count, icon: Building2, note: 'Canonical company records' },
-    { label: 'Researched', value: summary.researched_count, icon: Search, note: 'Confidence assigned' },
-    { label: 'High potential', value: summary.high_potential_count, icon: BrainCircuit, note: 'Historical score records' },
-    { label: 'Evidence gaps', value: summary.evidence_gap_count, icon: ShieldCheck, note: 'No source linked yet' },
+    { label: 'Public signals', value: summary.public_signal_count, icon: Rss, note: 'Articles awaiting review' },
+    { label: 'AI reports completed', value: summary.completed_report_count, icon: Sparkles, note: `${summary.total_report_count} report attempts recorded` },
+    { label: 'Evidence to verify', value: summary.evidence_review_count, icon: FileSearch, note: 'Unverified claim-level records' },
   ];
 
   function renderValue(row: RowRecord, key: string): ReactNode {
@@ -557,13 +559,13 @@ export default function App() {
             <article><h4>Diligence questions</h4><p>{Array.isArray((activeReport.report as RowRecord).diligence_questions) ? ((activeReport.report as RowRecord).diligence_questions as string[]).join(' • ') : 'Not established'}</p></article>
           </div>
           <div className="research-evidence">
-            <h4>Validated citations</h4>
+            <h4>Selected article reference (not independently verified)</h4>
             <div className="citation-list">
               {Array.isArray(activeReport.citations) && (activeReport.citations as RowRecord[]).map((item,index) => <a key={index} href={String(item.url)} target="_blank" rel="noreferrer">{asText(item.title)} <ArrowUpRight size={12}/></a>)}
             </div>
             <h4>Claim-level evidence</h4>
             {Array.isArray((activeReport.report as RowRecord).evidence) && ((activeReport.report as RowRecord).evidence as RowRecord[]).map((item,index) => <div className="evidence-item" key={index}>
-              <p>{asText(item.claim)}</p><small>{item.company_reported ? 'Company-reported' : 'External / third-party'} · {asText(item.confidence)}</small>
+              <p>{asText(item.claim)}</p><small>{item.company_reported ? 'Company-reported' : 'Article-reported'} · {asText(item.confidence)}</small>
               {typeof item.source_url === 'string' && item.source_url.startsWith('http') ? <a href={item.source_url} target="_blank" rel="noreferrer">{asText(item.source_title)} <ArrowUpRight size={12}/></a> : <span className="table-tag">Unverified source</span>}
             </div>)}
           </div>
