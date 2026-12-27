@@ -70,7 +70,7 @@ The Edge Function expects the Gemini key as a Supabase Edge Function secret name
 
 Default model:
 
-- `gemini-4-hydrogen`
+- `gemini-helium` (Google's current high-throughput model; override with `GEMINI_MODEL` where access or quality needs differ)
 
 Optional model override:
 
