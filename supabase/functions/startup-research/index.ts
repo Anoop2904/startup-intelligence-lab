@@ -223,7 +223,7 @@ Deno.serve(async (req: Request) => {
   const articleUrl = normaliseUrl(String(sourceItem.article_url ?? ""));
   if (!articleUrl) return json({ detail: "The signal does not contain a valid public article URL." }, 400);
 
-  const model = Deno.env.get("OPENAI_MODEL") ?? "gpt-6.3-astra";
+  const model = Deno.env.get("OPENAI_MODEL") ?? "gpt-6.2-sol";
   const { data: reportRow, error: insertError } = await admin
     .from("startup_research_reports")
     .insert({
@@ -278,6 +278,8 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify({
         model,
         tools: [{ type: "web_search" }],
+        max_tool_calls: 8,
+        reasoning: { effort: "medium" },
         input: [
           {
             role: "system",
