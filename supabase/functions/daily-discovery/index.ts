@@ -94,11 +94,24 @@ function publisherName(xml: string, fallback: string): string {
 const feeds = [
   { url: "https://inc42.com/buzz/feed/", name: "Inc42" },
   { url: "https://yourstory.com/feed/", name: "YourStory" },
+  { url: "https://entrackr.com/rss", name: "Entrackr" },
   { url: "https://entrepreneur.economictimes.indiatimes.com/rss/ai", name: "ET Entrepreneur AI" },
   { url: "https://entrepreneur.economictimes.indiatimes.com/rss/startups", name: "ET Entrepreneur Startups" },
   { url: "https://entrepreneur.economictimes.indiatimes.com/rss/funding", name: "ET Entrepreneur Funding" },
-  { url: "https://www.thehindubusinessline.com/feeder/default.rss", name: "The Hindu BusinessLine" },
 ];
+
+const EXCLUDED_SIGNAL_PATTERN =
+  /\\b(mutual funds?|stock markets?|share prices?|sensex|nifty|equity funds?|portfolio returns?|personal finance|tax planning|tax bill|tds rates?|f\\s*&\\s*o|futures? and options|commodity prices?|market outlook|technical analysis|sip returns?|fixed deposits?)\\b/i;
+
+const RELEVANT_SIGNAL_PATTERN =
+  /\\b(start[- ]?ups?|founders?|entrepreneurs?|funding|raises?|raised|seed round|series [a-h]|venture capital|artificial intelligence|\\bai\\b|saas|deep[- ]tech|fintech|healthtech|climatetech|space[- ]tech|robotics|semiconductors?|enterprise tech|b2b|product launch|accelerator|incubator|dpiit|revenue growth|acquisition|acquires|venture debt)\\b/i;
+
+function isLikelyStartupSignal(item: { title: string; description: string; searchQuery: string }) {
+  const text = (item.title + " " + item.description).replace(/\\s+/g, " ").trim();
+  if (EXCLUDED_SIGNAL_PATTERN.test(text)) return false;
+  if (item.searchQuery === "ET Entrepreneur Funding") return RELEVANT_SIGNAL_PATTERN.test(text);
+  return RELEVANT_SIGNAL_PATTERN.test(text);
+}
 
 async function fetchFeed(feed: { url: string; name: string }) {
   const controller = new AbortController();
@@ -206,9 +219,13 @@ Deno.serve(async (req: Request) => {
       if (!unique.has(item.link)) unique.set(item.link, item);
     }
 
+    const preFilterCount = unique.size;
+    const relevantItems = Array.from(unique.values()).filter((item) =>
+      isLikelyStartupSignal({ title: item.title, description: item.description, searchQuery: item.searchQuery })
+    );
     const { data: sourceRegistry } = await admin.from("sources").select("id,name,base_url");
     const sourceRows = sourceRegistry ?? [];
-    const payload = Array.from(unique.values()).map((item) => {
+    const payload = relevantItems.map((item) => {
       const publisher = item.publisher || "Google News";
       const normalizedPublisher = publisher.toLowerCase();
       const domainMatch = item.link.match(/^https?:\/\/([^/]+)/i)?.[1]?.replace(/^www\./, "") ?? "";
