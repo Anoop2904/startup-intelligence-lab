@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Activity, Archive, ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
-  Building2, ChartNoAxesCombined, ChevronDown, CircleAlert, Database, FileSearch, Globe2,
-  Layers3, ListTodo, LogOut, Mail, Plus, RefreshCw, Search, ShieldCheck,
-  TrendingUp, Rss, Sparkles, X
+  Activity, ArrowRight, ArrowUpRight, BrainCircuit, Building2, CircleAlert,
+  FileSearch, Layers3, RefreshCw, Search, ShieldCheck, TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
-import { supabase, supabaseConfigured, supabasePublishableKey } from './lib/supabase';
 
 type View =
   | 'overview'
@@ -37,6 +33,7 @@ type RowRecord = Record<string, unknown>;
 type ColumnSpec = { label: string; key: string; wide?: boolean };
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://cxpmavjuqetrycdiskaj.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_1mByj1gCyzs5ucEq5mq90Q_xO_HADo7';
 const API_BASE = SUPABASE_URL.endsWith('/') ? SUPABASE_URL.slice(0, -1) : SUPABASE_URL;
 const API = import.meta.env.VITE_API_BASE_URL || `${API_BASE}/functions/v1/startup-api`;
 
@@ -57,27 +54,12 @@ const primaryNavItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'research-reports', label: 'Research Reports', icon: FileSearch },
 ];
 
-const researchToolItems: { id: View; label: string; icon: LucideIcon }[] = [
-  { id: 'discovery-queue', label: 'Review Queue', icon: ListTodo },
-  { id: 'evidence', label: 'Evidence Ledger', icon: ShieldCheck },
-  { id: 'market-trends', label: 'Market Trends', icon: TrendingUp },
-  { id: 'investment-research', label: 'Investment Research', icon: BriefcaseBusiness },
-  { id: 'graveyard', label: 'Startup Graveyard', icon: Archive },
-  { id: 'sources', label: 'Source Registry', icon: Globe2 },
-  { id: 'operating-manual', label: 'Operating Manual', icon: BookOpen },
-];
+const publicViews: View[] = ['overview', 'public-signals', 'startup-radar', 'research-reports'];
 
 const collectionPaths: Partial<Record<View, string>> = {
-  'startup-radar': '/api/startups?limit=100',
-  'discovery-queue': '/api/discovery-queue',
-  evidence: '/api/evidence',
-  'public-signals': '/api/source-items',
-  'research-reports': '/api/research-reports',
-  'market-trends': '/api/market-trends',
-  'investment-research': '/api/investment-research',
-  graveyard: '/api/graveyard',
-  sources: '/api/sources',
-  'operating-manual': '/api/operating-manual',
+  'startup-radar': '/api/public/startups?limit=100',
+  'public-signals': '/api/public/source-items?limit=100',
+  'research-reports': '/api/public/research-reports?limit=50',
 };
 
 const pageMeta: Record<View, { eyebrow: string; title: string; description: string }> = {
@@ -143,9 +125,9 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
     { label: 'Company', key: 'name', wide: true },
     { label: 'Sector', key: 'sector' },
     { label: 'Stage', key: 'stage' },
+    { label: 'Headquarters', key: 'headquarters' },
     { label: 'Mandate fit', key: 'mandate_fit' },
     { label: 'Confidence', key: 'research_confidence' },
-    { label: 'Score', key: 'score' },
   ],
   'discovery-queue': [
     { label: 'Lead', key: 'company_name', wide: true },
@@ -228,11 +210,7 @@ function formatDate(value: unknown): string {
 }
 
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [email, setEmail] = useState('');
-  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<Summary>(emptySummary);
   const [startupPreview, setStartupPreview] = useState<RowRecord[]>([]);
   const [recentSignals, setRecentSignals] = useState<RowRecord[]>([]);
@@ -240,78 +218,30 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [loadingData, setLoadingData] = useState(false);
   const [activeView, setActiveView] = useState<View>('overview');
-  const [showLeadForm, setShowLeadForm] = useState(false);
-  const [leadName, setLeadName] = useState('');
-  const [leadUrl, setLeadUrl] = useState('');
-  const [leadSource, setLeadSource] = useState('');
-  const [leadSignal, setLeadSignal] = useState('');
-  const [researchingSignalId, setResearchingSignalId] = useState<string | null>(null);
+  const [openingReportId, setOpeningReportId] = useState<string | null>(null);
   const [activeReport, setActiveReport] = useState<RowRecord | null>(null);
 
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-    });
-    return () => listener.subscription.unsubscribe();
-  }, []);
-
-  async function sendMagicLink(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!supabase) return;
-    setBusy(true);
-    setError('');
-    setNotice('');
-    const { error: authError } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: {
-        emailRedirectTo: window.location.origin + import.meta.env.BASE_URL,
-        shouldCreateUser: true,
-      },
-    });
-    setBusy(false);
-    if (authError) setError(authError.message);
-    else setNotice('A secure sign-in link has been sent to your email. Open it in this browser to continue.');
-  }
-
-  async function signOut() {
-    await supabase?.auth.signOut();
-    setSummary(emptySummary);
-    setStartupPreview([]);
-    setRecentSignals([]);
-    setRows([]);
-  }
-
-  async function apiFetch(path: string, accessToken: string, init?: RequestInit) {
+  async function publicApiFetch(path: string) {
     const response = await fetch(`${API}${path}`, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        apikey: supabasePublishableKey,
-        ...(init?.headers || {}),
-      },
+      method: 'GET',
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.detail || 'The request could not be completed.');
+    if (!response.ok) throw new Error(payload.detail || 'The public workspace could not be loaded.');
     return payload;
   }
 
-  async function loadOverview(accessToken: string) {
+  async function loadOverview() {
     setLoadingData(true);
     setError('');
     try {
-      const [stats, startupList, signalList] = await Promise.all([
-        apiFetch('/api/dashboard/summary', accessToken),
-        apiFetch('/api/startups?limit=6', accessToken),
-        apiFetch('/api/source-items', accessToken),
-      ]);
-      setSummary(stats);
-      setStartupPreview(startupList.items || []);
-      setRecentSignals(signalList.items || []);
+      const payload = await publicApiFetch('/api/public/overview');
+      setSummary(payload.summary || emptySummary);
+      setStartupPreview(payload.startups || []);
+      setRecentSignals(payload.signals || []);
       setRows([]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to connect to the Startup Intelligence Lab API.');
+      setError(e instanceof Error ? e.message : 'Unable to connect to the public research workspace.');
       setSummary({ ...emptySummary, data_status: 'unavailable' });
       setStartupPreview([]);
       setRecentSignals([]);
@@ -320,16 +250,16 @@ export default function App() {
     }
   }
 
-  async function loadCollection(view: View, accessToken: string) {
+  async function loadCollection(view: View) {
     const path = collectionPaths[view];
     if (!path) return;
     setLoadingData(true);
     setError('');
     try {
-      const payload = await apiFetch(path, accessToken);
+      const payload = await publicApiFetch(path);
       setRows(payload.items || []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to load this research module.');
+      setError(e instanceof Error ? e.message : 'Unable to load this public workspace view.');
       setRows([]);
     } finally {
       setLoadingData(false);
@@ -337,97 +267,31 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!session?.access_token) return;
-    if (activeView === 'overview') loadOverview(session.access_token);
-    else loadCollection(activeView, session.access_token);
-    // Search is a local filter over the already loaded records.
+    if (activeView === 'overview') loadOverview();
+    else loadCollection(activeView);
+    // Search is a local filter over the already loaded public records.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.access_token, activeView]);
-
-  async function createLead(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!session?.access_token) return;
-    if (!leadName.trim()) return;
-    setBusy(true);
-    setError('');
-    try {
-      await apiFetch('/api/discovery-queue', session.access_token, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          company_name: leadName.trim(),
-          discovery_url: leadUrl.trim() || null,
-          discovery_source: leadSource.trim() || null,
-          discovery_signal: leadSignal.trim() || null,
-          verification_status: 'Unverified',
-        }),
-      });
-      setLeadName('');
-      setLeadUrl('');
-      setLeadSource('');
-      setLeadSignal('');
-      setShowLeadForm(false);
-      await loadCollection('discovery-queue', session.access_token);
-      const stats = await apiFetch('/api/dashboard/summary', session.access_token);
-      setSummary(stats);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to add the discovery lead.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-
-  async function researchSignal(row: RowRecord) {
-    if (!supabase || !session?.access_token) return;
-    const sourceItemId = String(row.id ?? '');
-    if (!sourceItemId) return;
-    setResearchingSignalId(sourceItemId);
-    setActiveReport(null);
-    setError('');
-    try {
-      const { data, error: invocationError } = await supabase.functions.invoke('startup-research', { body: { source_item_id: sourceItemId } });
-      if (invocationError) {
-        let detail = invocationError.message;
-        const httpError = invocationError as unknown as { context?: Response };
-        if (httpError.context) {
-          const body = await httpError.context.json().catch(() => null) as RowRecord | null;
-          if (body?.detail) detail = String(body.detail);
-        }
-        throw new Error(detail);
-      }
-      if (!data?.report) throw new Error(data?.detail || 'The research engine returned an empty report.');
-      setActiveReport(data as RowRecord);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to research this public signal.');
-    } finally {
-      setResearchingSignalId(null);
-    }
-  }
+  }, [activeView]);
 
   async function openSavedResearchReport(row: RowRecord) {
-    if (!session?.access_token) return;
     const reportId = String(row.id ?? '');
     if (!reportId) return;
-    setResearchingSignalId(reportId);
+    setOpeningReportId(reportId);
     setError('');
     try {
-      const data = await apiFetch('/api/research-reports/' + encodeURIComponent(reportId), session.access_token);
+      const data = await publicApiFetch('/api/public/research-reports/' + encodeURIComponent(reportId));
       setActiveReport({
         id: data.id,
         status: data.status,
-        provider: data.source_context?.provider || "OpenAI",
-        model: data.model,
         report: data.report,
         citations: data.citations,
         source_context: data.source_context,
-        error_summary: data.error_summary,
         note: data.note,
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to open saved research report.');
+      setError(e instanceof Error ? e.message : 'Unable to open this completed research report.');
     } finally {
-      setResearchingSignalId(null);
+      setOpeningReportId(null);
     }
   }
 
@@ -440,7 +304,7 @@ export default function App() {
   const metrics = [
     { label: 'Companies tracked', value: summary.startup_count, icon: Building2, note: 'Canonical company profiles' },
     { label: 'Signals captured', value: summary.public_signal_count, icon: Rss, note: 'Articles in the discovery inbox' },
-    { label: 'Reports completed', value: summary.completed_report_count, icon: Sparkles, note: `${summary.total_report_count} report attempts recorded` },
+    { label: 'Reports completed', value: summary.completed_report_count, icon: Sparkles, note: 'Published screening reports' },
     { label: 'Claims to verify', value: summary.evidence_review_count, icon: FileSearch, note: 'Unverified evidence items' },
   ];
 
@@ -463,31 +327,6 @@ export default function App() {
     return <span>{String(value)}</span>;
   }
 
-  if (!supabaseConfigured || !supabase) {
-    return <main className="auth-shell"><section className="auth-card">
-      <div className="brand-mark"><BrainCircuit size={24}/></div>
-      <p className="eyebrow">STARTUP INTELLIGENCE LAB</p><h1>Connect your workspace</h1>
-      <p className="auth-copy">The Supabase project configuration is missing from this frontend build.</p>
-      <div className="auth-error">Missing browser-safe Supabase configuration.</div>
-    </section></main>;
-  }
-
-  if (!session) {
-    return <main className="auth-shell"><section className="auth-card">
-      <div className="brand-mark"><BrainCircuit size={24}/></div>
-      <p className="eyebrow">PRIVATE RESEARCH WORKSPACE</p><h1>Welcome back.</h1>
-      <p className="auth-copy">Sign in with a secure, passwordless link to access your startup intelligence workspace.</p>
-      <form className="login-form" onSubmit={sendMagicLink}>
-        <label htmlFor="email">Approved workspace email</label>
-        <div className="email-input"><Mail size={17}/><input id="email" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)}/></div>
-        <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Sending link…' : 'Send secure sign-in link'}</button>
-      </form>
-      {notice && <p className="auth-notice">{notice}</p>}
-      {error && <p className="auth-error">{error}</p>}
-      <p className="auth-foot">Only approved workspace members can access research data.</p>
-    </section></main>;
-  }
-
   const page = pageMeta[activeView];
   const currentColumns = columns[activeView] || [];
   const pageCount = activeView === 'overview' ? startupPreview.length : filteredRows.length;
@@ -498,25 +337,14 @@ export default function App() {
       <div className="nav-section-label">WORKSPACE</div>
       <nav className="primary-nav">
         {primaryNavItems.map(({ id, label, icon: Icon }) => (
-          <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); setActiveReport(null); }}>
+          <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setActiveReport(null); }}>
             <Icon size={17}/><span>{label}</span>{id === 'public-signals' ? <small>{summary.public_signal_count}</small> : null}
           </button>
         ))}
       </nav>
-      <details className="tool-nav" open={researchToolItems.some(item => item.id === activeView)}>
-        <summary><span>Research tools</span><ChevronDown size={15}/></summary>
-        <nav>
-          {researchToolItems.map(({ id, label, icon: Icon }) => (
-            <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); setActiveReport(null); }}>
-              <Icon size={16}/><span>{label}</span>
-            </button>
-          ))}
-        </nav>
-      </details>
       <div className="side-foot">
-        <span className="side-principle"><ShieldCheck size={14}/> Evidence before conviction</span>
-        <small>{session.user.email}</small>
-        <button className="side-signout" type="button" onClick={signOut}><LogOut size={14}/> Sign out</button>
+        <span className="side-principle"><ShieldCheck size={14}/> Public preview · Read only</span>
+        <small>Evidence before conviction</small>
       </div>
     </aside>
 
@@ -524,12 +352,13 @@ export default function App() {
       <header>
         <div><p className="eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p className="sub">{page.description}</p></div>
         <div className="header-actions">
-          <div className={summary.data_status === 'connected' ? 'status live' : 'status'}><i/>{summary.data_status === 'connected' ? 'Database connected' : 'Workspace'}</div>
-          <button className="icon-btn" onClick={() => activeView === 'overview' ? loadOverview(session.access_token) : loadCollection(activeView, session.access_token)} title="Refresh data"><RefreshCw size={16}/></button>
+          <div className={summary.data_status === 'connected' ? 'status live' : 'status'}><i/>{summary.data_status === 'connected' ? 'Public demo · Read-only' : 'Connecting to demo'}</div>
+          <button className="icon-btn" onClick={() => activeView === 'overview' ? loadOverview() : loadCollection(activeView)} title="Refresh data"><RefreshCw size={16}/></button>
 
         </div>
       </header>
 
+      <div className="public-access-note"><ShieldCheck size={14}/><span>Open access · No sign-in required · Read-only preview</span></div>
       {error && <div className="inline-alert"><CircleAlert size={17}/><span>{error}</span></div>}
 
       {activeView === 'overview' && <>
@@ -598,23 +427,11 @@ export default function App() {
 
       {activeView !== 'overview' && <>
         <div className="collection-toolbar">
-          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'WORKSPACE MODULE'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : 'records'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Scan the headlines. Open the source. Research only the companies that merit attention.' : 'Search and review the records in this workspace module.'}</p></div>
+          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'PUBLIC RESEARCH'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : activeView === 'startup-radar' ? 'companies' : 'reports'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Review source signals and completed screening reports. Public access is read-only.' : activeView === 'startup-radar' ? 'A curated view of company profiles currently tracked in the research universe.' : 'Completed research reports only. Open a report to inspect its thesis, evidence and citations.'}</p></div>
           <div className="collection-actions">
             <div className="search-form"><Search size={15}/><input aria-label="Filter current records" placeholder={activeView === 'public-signals' ? 'Search companies, articles or publishers…' : 'Filter current records…'} value={search} onChange={e => setSearch(e.target.value)}/>{search && <button type="button" onClick={() => setSearch('')}>Clear</button>}</div>
-            {activeView === 'discovery-queue' && <button className="primary-compact" onClick={() => setShowLeadForm(v => !v)}><Plus size={15}/> Add lead</button>}
           </div>
         </div>
-
-        {activeView === 'discovery-queue' && showLeadForm && <form className="lead-form" onSubmit={createLead}>
-          <div className="lead-form-title"><div><p className="eyebrow">NEW PUBLIC LEAD</p><h3>Add to discovery queue</h3></div><button className="icon-btn" type="button" onClick={() => setShowLeadForm(false)}><X size={16}/></button></div>
-          <div className="lead-fields">
-            <label>Company name<input required value={leadName} onChange={e => setLeadName(e.target.value)} placeholder="e.g. Acme AI"/></label>
-            <label>Discovery URL<input type="url" value={leadUrl} onChange={e => setLeadUrl(e.target.value)} placeholder="https://…"/></label>
-            <label>Source<input value={leadSource} onChange={e => setLeadSource(e.target.value)} placeholder="Company blog, funding article…"/></label>
-            <label className="wide-field">Discovery signal<textarea value={leadSignal} onChange={e => setLeadSignal(e.target.value)} placeholder="What public signal makes this startup worth verifying?"/></label>
-          </div>
-          <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Saving lead…' : 'Save to discovery queue'}</button>
-        </form>}
 
         {(activeView === 'public-signals' || activeView === 'research-reports') && activeReport && <section className="research-report">
           <div className="research-report-head">
@@ -682,10 +499,8 @@ export default function App() {
                   </div>
                 </div>
                 <div className="signal-card-cta">
-                  <span>COMPANY SCREENING</span>
-                  <button className="primary-compact research-action" type="button" onClick={() => researchSignal(row)} disabled={researchingSignalId === String(row.id)}>
-                    <Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Researching…' : 'Research with AI'}
-                  </button>
+                  <span>PUBLIC DISCOVERY</span>
+                  {typeof row.article_url === 'string' && row.article_url.startsWith('http') ? <a className="primary-compact" href={row.article_url} target="_blank" rel="noreferrer">Open article <ArrowUpRight size={13}/></a> : <span className="signal-review-note">Source unavailable</span>}
                 </div>
               </article>
             ))}
@@ -696,16 +511,16 @@ export default function App() {
               {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
             </div>
             {loadingData && <div className="empty-state">Loading records…</div>}
-            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
+            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'research-reports' ? 'No completed screening reports have been published to this demo yet.' : 'Records will appear here as the research universe grows.'}</span></div>}
             {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
-              {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' || col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => col.key === 'research_action' ? researchSignal(row) : openSavedResearchReport(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Opening…' : col.key === 'research_action' ? 'Research with AI' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
+              {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => openSavedResearchReport(row)} disabled={openingReportId === String(row.id)}><FileSearch size={14}/>{openingReportId === String(row.id) ? 'Opening…' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
             </div>)}
           </div>
         )}
-        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : activeView === 'research-reports' ? 'Saved reports remain drafts until human review. Open a report to inspect its analysis and citations.' : 'Records are loaded from the Supabase database.'}</p>
+        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Public discovery feed. Open the original publisher source to review each unverified signal.' : activeView === 'research-reports' ? 'Completed screening reports only. Open a report to inspect its analysis, evidence and citations.' : 'Records are loaded from the Supabase database.'}</p>
       </>}
 
-      <footer>STARTUP INTELLIGENCE LAB <span>PRIVATE RESEARCH WORKSPACE · EVIDENCE BEFORE CONVICTION</span></footer>
+      <footer>STARTUP INTELLIGENCE LAB <span>PUBLIC DEMO · READ-ONLY · EVIDENCE BEFORE CONVICTION</span></footer>
     </section>
   </main>;
 }

@@ -5,8 +5,8 @@ An evidence-first research workspace for discovering and evaluating early-stage 
 ## Production architecture
 
 - Frontend: React 18, TypeScript and Vite, hosted on Vercel.
-- Database and authentication: Supabase PostgreSQL and passwordless Supabase Auth.
-- Production API: authenticated Supabase Edge Functions.
+- Database: Supabase PostgreSQL with direct browser table access revoked.
+- Production API: public read-only recruiter/demo routes plus separately authenticated private/admin routes.
 - AI research: OpenAI Responses API using gpt-6-luna, live web search and structured JSON output.
 - Local API: FastAPI + SQLAlchemy for development and tests.
 - Automation: Supabase Cron + Edge Functions; GitHub Actions CI.
@@ -18,7 +18,7 @@ Production dashboard: https://startup-intelligence-lab.vercel.app
 - `backend/` — local FastAPI API, auth and scoring modules.
 - `frontend/` — React dashboard, UI modules and generated database types.
 - `supabase/migrations/` — versioned SQL schema migrations.
-- `supabase/functions/startup-api/` — authenticated production API.
+- `supabase/functions/startup-api/` — whitelisted public read-only demo API plus authenticated private/admin routes.
 - `supabase/functions/daily-discovery/` — public RSS/Atom signal collector.
 - `supabase/functions/startup-research/` — authenticated OpenAI live-web research workflow.
 - `docs/` — architecture and Airtable migration runbook.
@@ -32,8 +32,9 @@ Last checked: 27 December 2026 (IST).
 - The Airtable migration archived 92 original records and created a 92-row source-record crosswalk. The original Airtable base and its automation remain untouched.
 - Current database snapshot: 34 startup profiles, 66 founders, 77 evidence records, 170 public signal records and 8 historical scores.
 - Historical imported scores are evidence-incomplete and must not be treated as current investment opinions.
-- The dashboard contains Overview, Startup Radar, Discovery Queue, Evidence Ledger, Public Signals, Research Reports, Market Trends, Investment Research, Startup Graveyard, Source Registry and Operating Manual modules.
-- Admin access is checked server-side against the active `public.app_members` allowlist.
+- The public recruiter experience exposes four destinations: Overview, Discover, Startup Radar and Research Reports. Internal research and operating modules are not shown in the public viewer.
+- The public API returns only explicit company/article fields and completed reports. It accepts GET requests only; no raw table access or write operations are exposed.
+- Private/admin API routes and paid OpenAI research still check the active `public.app_members` allowlist server-side.
 
 ## Public signal collection
 
@@ -52,7 +53,7 @@ Articles are **unverified signals**, not confirmed company facts. The collector 
 
 ## AI research workflow
 
-The deployed `startup-research` Edge Function:
+The deployed `startup-research` Edge Function remains private:
 
 1. Validates the Supabase Auth bearer session and active workspace allowlist.
 2. Loads the selected public signal and attempts to extract its public article text.
@@ -83,11 +84,11 @@ Last inspected Edge Function versions:
 
 | Function | Version | Purpose |
 |---|---:|---|
-| `startup-api` | 6 | Authenticated application API and research report reads |
-| `daily-discovery` | 8 | Scheduled public-signal collection |
-| `startup-research` | 10 | OpenAI live-web research and evidence-backed report saving |
+| `startup-api` | 9 | Public read-only demo API plus authenticated private operations |
+| `daily-discovery` | 10 | Scheduled public-signal collection |
+| `startup-research` | 13 | Protected OpenAI live-web research and evidence-backed report saving |
 
-All three functions were active at the last inspection. The Edge Function gateway has JWT verification disabled because the functions perform their own authentication checks; do not remove those checks.
+All three functions were active at the last inspection. The Edge Function gateway has JWT verification disabled. `startup-api` exposes a small, explicit public GET-only route set before its member check; all private routes and `startup-research` continue to validate authenticated workspace membership.
 
 ## Deployment and checks
 
@@ -98,11 +99,11 @@ All three functions were active at the last inspection. The Edge Function gatewa
 - Latest checked deployment for commit `31ec360b1e53c99d0c49c2edcc4251fa4ce1668f` was READY.
 - Latest checked GitHub Actions CI run for that commit passed both frontend production build and backend tests.
 
-Supabase Auth Site URL and redirect allowlist must include the deployed Vercel domain and the application's auth callback route. A READY Vercel deployment does not by itself prove that passwordless sign-in works end to end; test the magic-link flow in a browser.
+## Public recruiter access
 
-## First login
+The production frontend is designed to open directly from the Vercel link. Recruiters do not need to enter an email, request an OTP or create an account. The public viewer is read-only and exposes only the Overview, Discover, Startup Radar and Research Reports views. The public API uses explicit field allowlists and returns completed reports only.
 
-Sign in with the administrator email already present in `public.app_members` using the passwordless link on the dashboard. Other users must be explicitly added to that allowlist. If the link redirects to an error page, check Supabase Auth Site URL and Redirect URLs for the Vercel domain and callback path.
+Paid AI research, writes, lead creation, workspace membership details and operating/admin modules remain protected. This prevents a public visitor from consuming OpenAI credits or changing research records. A public demo visit does not send an authentication email.
 
 ## Local development
 

@@ -6,13 +6,13 @@ Startup Intelligence Lab is an evidence-first research workspace for discovering
 
 ## Components
 
-- React 18 + TypeScript + Vite dashboard, hosted on Vercel, with Supabase passwordless sign-in.
-- Supabase Edge Function `startup-api` for authenticated application requests and saved research report reads.
+- React 18 + TypeScript + Vite dashboard, hosted on Vercel, with an open read-only recruiter experience and no email/OTP gate.
+- Supabase Edge Function `startup-api` for whitelisted public GET routes plus separately authenticated private/admin operations.
 - Supabase Edge Function `daily-discovery` for scheduled public RSS/Atom collection.
 - Supabase Edge Function `startup-research` for OpenAI-powered live-web research with `gpt-6-luna`, strict JSON output and evidence URL validation.
 - FastAPI + SQLAlchemy service for local development and integration testing.
 - Supabase PostgreSQL as the system of record.
-- Supabase Auth validates user sessions; `app_members` is the application allowlist.
+- Supabase Auth validates only protected workspace operations; `app_members` is the allowlist for private/admin routes and paid AI research.
 - Supabase Vault stores the internal cron trigger token; only its SHA-256 hash is stored in `public.internal_settings`.
 - Supabase Cron + `pg_net` invokes the daily collector at 03:30 UTC (09:00 IST).
 - GitHub Actions runs frontend build and backend test CI. GitHub main is connected to Vercel production deployments.
@@ -38,19 +38,23 @@ Startup Intelligence Lab is an evidence-first research workspace for discovering
 
 The production project currently contains 18 public tables.
 
-## Authentication and security
+## Public viewer and private operations
 
-1. The browser uses the Supabase publishable key and obtains a Supabase Auth session.
-2. Production Edge Functions validate bearer tokens with Supabase Auth.
-3. Application endpoints check the authenticated email against an active `app_members` row.
-4. The Edge Functions use server-side service credentials only after authentication or through the controlled internal cron path.
-5. Browser roles have no direct table grants; RLS is enabled on every application table. The server role has explicit table privileges.
-6. The daily collector accepts an internal runner token only after hashing it and comparing with the private `internal_settings` hash. The raw token is stored encrypted in Supabase Vault.
-7. Never expose the database password, service-role/secret key, Vault token or AI provider key in frontend variables or Git history.
+The recruiter-facing frontend opens directly from the Vercel URL. It does not request an email, create an account or send an OTP. The public interface exposes only Overview, Discover, Startup Radar and Research Reports.
 
-The initial administrator email is pre-authorised in `app_members`. Other users require an explicit allowlist entry.
+The public `/api/public/*` routes are explicitly allowlisted, GET-only projections:
+1. `/api/public/overview` returns aggregate counts and a small public company/signal preview.
+2. `/api/public/startups` returns selected company profile fields only; imported score breakdowns, raw Airtable identifiers and internal notes are excluded.
+3. `/api/public/source-items` returns publisher, article title/link/snippet and publication metadata only.
+4. `/api/public/research-reports` and its detail route expose completed reports only, with a reduced source-context object.
 
-The frontend sends magic links back to the site origin. Supabase Auth Site URL and Redirect URLs must allow the production Vercel domain, including its root/wildcard callback path.
+Public routes execute before the private member check, but every unlisted route still requires a valid Supabase Auth bearer token and an active `app_members` record. Public routes reject non-GET methods. No raw database tables or service-role credentials are exposed to the browser.
+
+The paid `startup-research` function, lead creation, private research/operating modules and all write operations remain protected. Public visitors cannot invoke paid OpenAI research or change records.
+
+The Edge Functions use server-side service credentials only for the fixed projections or after authentication / through the controlled internal cron path. Browser roles have no direct table grants; RLS is enabled on every application table. The daily collector accepts an internal runner token only after hashing it and comparing with the private `internal_settings` hash. The raw token is stored encrypted in Supabase Vault.
+
+Never expose the database password, service-role/secret key, Vault token or AI provider key in frontend variables or Git history.
 
 ## Public signal collection
 
@@ -97,4 +101,4 @@ Scoring weights: market opportunity 20, product differentiation 20, founder capa
 
 Supabase PostgreSQL, the three production Edge Functions and the daily Cron job are active. The React frontend is hosted on Vercel at https://startup-intelligence-lab.vercel.app. GitHub Actions CI validates the frontend production build and backend tests.
 
-Magic-link authentication still needs a browser end-to-end test against the Vercel domain. OpenAI research still needs an API key configured and a successful live report saved/reopened. Original Airtable data and its automation remain intact until an explicit cutover decision.
+The public recruiter view is designed for direct link access without email verification. The protected OpenAI research flow still needs a funded API project and a successful live report saved/reopened. Original Airtable data and its automation remain intact until an explicit cutover decision.

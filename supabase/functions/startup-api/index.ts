@@ -63,13 +63,138 @@ function safeInteger(value: string | null, fallback: number, min: number, max: n
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const url = new URL(req.url);
   const path = url.pathname.split("/startup-api").pop() || "/";
+
+  // Public recruiter demo: explicitly whitelisted, read-only projections.
+  // These routes run before workspace authentication. Never return raw table
+  // rows, internal IDs, member details, error summaries or operational data.
+  if (path.startsWith("/api/public/")) {
+    if (req.method !== "GET") return response({ detail: "The public demo is read-only." }, 405);
+
+    if (path === "/api/public/overview") {
+      const [all, publicSignals, completedReports, evidenceToVerify, startupRows, signalRows] = await Promise.all([
+        admin.from("startups").select("id", { count: "exact", head: true }),
+        admin.from("source_items").select("id", { count: "exact", head: true }),
+        admin.from("startup_research_reports").select("id", { count: "exact", head: true }).eq("status", "completed"),
+        admin.from("evidence").select("id", { count: "exact", head: true }).eq("confidence", "Unverified"),
+        admin.from("startups")
+          .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at")
+          .order("created_at", { ascending: false })
+          .limit(5),
+        admin.from("source_items")
+          .select("id,source_name,article_title,article_url,article_snippet,published_at,discovered_at,status")
+          .order("discovered_at", { ascending: false })
+          .limit(5),
+      ]);
+      const failed = [all, publicSignals, completedReports, evidenceToVerify, startupRows, signalRows].find((r) => r.error)?.error;
+      if (failed) {
+        console.error("Public overview query failed:", failed.message);
+        return response({ detail: "Unable to load the public research overview." }, 503);
+      }
+      return response({
+        summary: {
+          startup_count: all.count ?? 0,
+          public_signal_count: publicSignals.count ?? 0,
+          completed_report_count: completedReports.count ?? 0,
+          total_report_count: completedReports.count ?? 0,
+          evidence_review_count: evidenceToVerify.count ?? 0,
+          queue_count: 0,
+          data_status: "connected",
+        },
+        startups: startupRows.data ?? [],
+        signals: signalRows.data ?? [],
+      });
+    }
+
+    if (path === "/api/public/startups") {
+      const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
+      const offset = safeInteger(url.searchParams.get("offset"), 0, 0, 1_000_000);
+      const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
+      let query = admin.from("startups").select(
+        "id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at",
+        { count: "exact" },
+      );
+      if (q) query = query.ilike("name", `%${q}%`);
+      const { data, error, count } = await query
+        .order("created_at", { ascending: false })
+        .range(offset, offset + limit - 1);
+      if (error) {
+        console.error("Public startup list failed:", error.message);
+        return response({ detail: "Unable to load public startup records." }, 503);
+      }
+      return response({ items: data ?? [], total: count ?? 0, limit, offset, read_only: true });
+    }
+
+    if (path === "/api/public/source-items") {
+      const limit = safeInteger(url.searchParams.get("limit"), 100, 1, 100);
+      const { data, error, count } = await admin.from("source_items")
+        .select("id,source_name,source_type,article_title,article_url,article_snippet,published_at,discovered_at,status", { count: "exact" })
+        .order("discovered_at", { ascending: false })
+        .limit(limit);
+      if (error) {
+        console.error("Public signal list failed:", error.message);
+        return response({ detail: "Unable to load public signals." }, 503);
+      }
+      return response({ items: data ?? [], total: count ?? 0, read_only: true });
+    }
+
+    if (path === "/api/public/research-reports") {
+      const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
+      const { data, error, count } = await admin.from("startup_research_reports")
+        .select("id,source_item_id,company_name,status,model,created_at", { count: "exact" })
+        .eq("status", "completed")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (error) {
+        console.error("Public research report list failed:", error.message);
+        return response({ detail: "Unable to load published research reports." }, 503);
+      }
+      return response({ items: data ?? [], total: count ?? 0, read_only: true });
+    }
+
+    const publicReportMatch = path.match(/^\/api\/public\/research-reports\/([0-9a-f-]{36})$/i);
+    if (publicReportMatch) {
+      const { data, error } = await admin.from("startup_research_reports")
+        .select("id,company_name,status,report,citations,source_context,created_at")
+        .eq("id", publicReportMatch[1])
+        .eq("status", "completed")
+        .maybeSingle();
+      if (error) {
+        console.error("Public research report detail failed:", error.message);
+        return response({ detail: "Unable to load this published research report." }, 503);
+      }
+      if (!data) return response({ detail: "Completed research report not found." }, 404);
+      const context = data.source_context && typeof data.source_context === "object"
+        ? data.source_context as Record<string, unknown>
+        : {};
+      return response({
+        id: data.id,
+        company_name: data.company_name,
+        status: "completed",
+        report: data.report,
+        citations: data.citations,
+        source_context: {
+          publisher: context.publisher ?? null,
+          article_title: context.article_title ?? null,
+          article_url: context.article_url ?? null,
+          published_at: context.published_at ?? null,
+          discovered_at: context.discovered_at ?? null,
+        },
+        created_at: data.created_at,
+        note: "Public preview of a completed AI-assisted screening report. Verify material claims against the cited sources before relying on them.",
+        read_only: true,
+      });
+    }
+
+    return response({ detail: "Public route not found." }, 404);
+  }
+
   const auth = await requireMember(req);
-  if ("error" in auth) return auth.error;
+  if ("error" in auth) return auth.error ?? response({ detail: "Unable to verify workspace access." }, 500);
 
   if (req.method === "GET" && path === "/api/me") {
     return response({ email: auth.member.email, role: auth.member.role });
