@@ -81,7 +81,7 @@ function decodeXml(value: string): string {
 
 function elementText(xml: string, tag: string): string {
   const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = xml.match(new RegExp(`<${escaped}(?:\s[^>]*)?>([\s\\S]*?)</${escaped}>`, "i"));
+  const match = xml.match(new RegExp(\`<\${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)</\${escaped}>\`, "i"));
   if (!match) return "";
   return decodeXml(match[1]).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -139,18 +139,20 @@ async function fetchFeed(feed: { url: string; name: string }) {
 
     if (!res?.ok) throw new Error("RSS unavailable: " + lastError);
     const xml = await res.text();
-    const blocks = xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) ?? [];
+    const blocks = xml.match(/<(?:item|entry)(?:\s[^>]*)?>[\s\S]*?<\/(?:item|entry)>/gi) ?? [];
     const items = blocks.map((block) => {
       const title = elementText(block, "title");
-      const link = elementText(block, "link");
+      const linkText = elementText(block, "link");
+      const linkAttribute = block.match(/<link\b[^>]*\bhref=["']([^"']+)["'][^>]*\/?>/i)?.[1] ?? "";
+      const link = (linkText || linkAttribute).replace(/&amp;/g, "&").trim();
       const pubDateRaw = elementText(block, "pubDate") || elementText(block, "published") || elementText(block, "updated");
       const parsedDate = pubDateRaw ? new Date(pubDateRaw) : null;
       const publishedAt = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null;
-      const description = elementText(block, "description") || elementText(block, "summary");
+      const description = elementText(block, "description") || elementText(block, "summary") || elementText(block, "content:encoded") || elementText(block, "content");
       const publisher = publisherName(block, feed.name);
       return {
         title,
-        link: link.replace(/&amp;/g, "&").trim(),
+        link,
         publishedAt,
         description: description.slice(0, 1200),
         publisher,
