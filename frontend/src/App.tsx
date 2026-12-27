@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity, Archive, ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
   Building2, ChartNoAxesCombined, ChevronDown, CircleAlert, Database, FileSearch, Globe2,
-  Layers3, ListTodo, LogOut, Mail, Plus, RefreshCw, Search, ShieldCheck,
+  Layers3, ListTodo, RefreshCw, Search, ShieldCheck,
   TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
-import { supabase, supabaseConfigured, supabasePublishableKey } from './lib/supabase';
 
 type View =
   | 'overview'
@@ -37,6 +35,7 @@ type RowRecord = Record<string, unknown>;
 type ColumnSpec = { label: string; key: string; wide?: boolean };
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://cxpmavjuqetrycdiskaj.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_1mByj1gCyzs5ucEq5mq90Q_xO_HADo7';
 const API_BASE = SUPABASE_URL.endsWith('/') ? SUPABASE_URL.slice(0, -1) : SUPABASE_URL;
 const API = import.meta.env.VITE_API_BASE_URL || `${API_BASE}/functions/v1/startup-api`;
 
@@ -57,27 +56,12 @@ const primaryNavItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'research-reports', label: 'Research Reports', icon: FileSearch },
 ];
 
-const researchToolItems: { id: View; label: string; icon: LucideIcon }[] = [
-  { id: 'discovery-queue', label: 'Review Queue', icon: ListTodo },
-  { id: 'evidence', label: 'Evidence Ledger', icon: ShieldCheck },
-  { id: 'market-trends', label: 'Market Trends', icon: TrendingUp },
-  { id: 'investment-research', label: 'Investment Research', icon: BriefcaseBusiness },
-  { id: 'graveyard', label: 'Startup Graveyard', icon: Archive },
-  { id: 'sources', label: 'Source Registry', icon: Globe2 },
-  { id: 'operating-manual', label: 'Operating Manual', icon: BookOpen },
-];
+const publicViews: View[] = ['overview', 'public-signals', 'startup-radar', 'research-reports'];
 
 const collectionPaths: Partial<Record<View, string>> = {
-  'startup-radar': '/api/startups?limit=100',
-  'discovery-queue': '/api/discovery-queue',
-  evidence: '/api/evidence',
-  'public-signals': '/api/source-items',
-  'research-reports': '/api/research-reports',
-  'market-trends': '/api/market-trends',
-  'investment-research': '/api/investment-research',
-  graveyard: '/api/graveyard',
-  sources: '/api/sources',
-  'operating-manual': '/api/operating-manual',
+  'startup-radar': '/api/public/startups?limit=100',
+  'public-signals': '/api/public/source-items?limit=100',
+  'research-reports': '/api/public/research-reports?limit=50',
 };
 
 const pageMeta: Record<View, { eyebrow: string; title: string; description: string }> = {
@@ -143,9 +127,9 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
     { label: 'Company', key: 'name', wide: true },
     { label: 'Sector', key: 'sector' },
     { label: 'Stage', key: 'stage' },
+    { label: 'Headquarters', key: 'headquarters' },
     { label: 'Mandate fit', key: 'mandate_fit' },
     { label: 'Confidence', key: 'research_confidence' },
-    { label: 'Score', key: 'score' },
   ],
   'discovery-queue': [
     { label: 'Lead', key: 'company_name', wide: true },
