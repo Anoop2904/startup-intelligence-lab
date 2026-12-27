@@ -7,7 +7,7 @@ An evidence-first research workspace for discovering and evaluating early-stage 
 - Frontend: React 18, TypeScript and Vite, hosted on Vercel.
 - Database and authentication: Supabase PostgreSQL and passwordless Supabase Auth.
 - Production API: authenticated Supabase Edge Functions.
-- AI research: Gemini Interactions API with Google Search grounding and structured JSON output.
+- AI research: Gemini Interactions API with structured JSON output, using the free-tier no-search route.
 - Local API: FastAPI + SQLAlchemy for development and tests.
 - Automation: Supabase Cron + Edge Functions; GitHub Actions CI.
 
@@ -70,7 +70,7 @@ The Edge Function expects the Gemini key as a Supabase Edge Function secret name
 
 Default model:
 
-- `gemini-helium` (Google's current high-throughput model; override with `GEMINI_MODEL` where access or quality needs differ)
+- `gemini-3.8-flash` (default chosen for standard free-tier API generation without Search grounding; override with `GEMINI_MODEL` only when the selected project supports the model)
 
 Optional model override:
 
@@ -78,7 +78,7 @@ Optional model override:
 
 Add and manage these under Supabase Dashboard → Edge Functions → Secrets. Never put the Gemini key in Vercel environment variables, frontend `VITE_*` variables, GitHub, or client-side code.
 
-**Validation status:** the Gemini-backed function is deployed, and GitHub CI plus the Vercel production build pass. A successful live Gemini research report has not yet been confirmed. The reports table contained zero rows at the last database check. Do not describe AI report generation as fully operational until a real report has been generated, its citations inspected, its database row saved and its dashboard reopen flow tested.
+**Validation status:** the Gemini-backed function is deployed, and GitHub CI plus the Vercel production build pass. The no-search free-tier configuration is deployed, but a successful live Gemini research report has not yet been confirmed. The previous failed attempt is retained for audit. Do not describe AI report generation as fully operational until a real report has been generated, its source citation and confidence inspected, its database row saved and its dashboard reopen flow tested.
 
 ## Scheduled jobs and deployed functions
 
