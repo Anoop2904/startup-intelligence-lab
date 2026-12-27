@@ -212,11 +212,7 @@ function formatDate(value: unknown): string {
 }
 
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [email, setEmail] = useState('');
-  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<Summary>(emptySummary);
   const [startupPreview, setStartupPreview] = useState<RowRecord[]>([]);
   const [recentSignals, setRecentSignals] = useState<RowRecord[]>([]);
@@ -224,78 +220,30 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [loadingData, setLoadingData] = useState(false);
   const [activeView, setActiveView] = useState<View>('overview');
-  const [showLeadForm, setShowLeadForm] = useState(false);
-  const [leadName, setLeadName] = useState('');
-  const [leadUrl, setLeadUrl] = useState('');
-  const [leadSource, setLeadSource] = useState('');
-  const [leadSignal, setLeadSignal] = useState('');
-  const [researchingSignalId, setResearchingSignalId] = useState<string | null>(null);
+  const [openingReportId, setOpeningReportId] = useState<string | null>(null);
   const [activeReport, setActiveReport] = useState<RowRecord | null>(null);
 
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-    });
-    return () => listener.subscription.unsubscribe();
-  }, []);
-
-  async function sendMagicLink(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!supabase) return;
-    setBusy(true);
-    setError('');
-    setNotice('');
-    const { error: authError } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: {
-        emailRedirectTo: window.location.origin + import.meta.env.BASE_URL,
-        shouldCreateUser: true,
-      },
-    });
-    setBusy(false);
-    if (authError) setError(authError.message);
-    else setNotice('A secure sign-in link has been sent to your email. Open it in this browser to continue.');
-  }
-
-  async function signOut() {
-    await supabase?.auth.signOut();
-    setSummary(emptySummary);
-    setStartupPreview([]);
-    setRecentSignals([]);
-    setRows([]);
-  }
-
-  async function apiFetch(path: string, accessToken: string, init?: RequestInit) {
+  async function publicApiFetch(path: string) {
     const response = await fetch(`${API}${path}`, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        apikey: supabasePublishableKey,
-        ...(init?.headers || {}),
-      },
+      method: 'GET',
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.detail || 'The request could not be completed.');
+    if (!response.ok) throw new Error(payload.detail || 'The public workspace could not be loaded.');
     return payload;
   }
 
-  async function loadOverview(accessToken: string) {
+  async function loadOverview() {
     setLoadingData(true);
     setError('');
     try {
-      const [stats, startupList, signalList] = await Promise.all([
-        apiFetch('/api/dashboard/summary', accessToken),
-        apiFetch('/api/startups?limit=6', accessToken),
-        apiFetch('/api/source-items', accessToken),
-      ]);
-      setSummary(stats);
-      setStartupPreview(startupList.items || []);
-      setRecentSignals(signalList.items || []);
+      const payload = await publicApiFetch('/api/public/overview');
+      setSummary(payload.summary || emptySummary);
+      setStartupPreview(payload.startups || []);
+      setRecentSignals(payload.signals || []);
       setRows([]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to connect to the Startup Intelligence Lab API.');
+      setError(e instanceof Error ? e.message : 'Unable to connect to the public research workspace.');
       setSummary({ ...emptySummary, data_status: 'unavailable' });
       setStartupPreview([]);
       setRecentSignals([]);
@@ -304,16 +252,16 @@ export default function App() {
     }
   }
 
-  async function loadCollection(view: View, accessToken: string) {
+  async function loadCollection(view: View) {
     const path = collectionPaths[view];
     if (!path) return;
     setLoadingData(true);
     setError('');
     try {
-      const payload = await apiFetch(path, accessToken);
+      const payload = await publicApiFetch(path);
       setRows(payload.items || []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to load this research module.');
+      setError(e instanceof Error ? e.message : 'Unable to load this public workspace view.');
       setRows([]);
     } finally {
       setLoadingData(false);
@@ -321,97 +269,31 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!session?.access_token) return;
-    if (activeView === 'overview') loadOverview(session.access_token);
-    else loadCollection(activeView, session.access_token);
-    // Search is a local filter over the already loaded records.
+    if (activeView === 'overview') loadOverview();
+    else loadCollection(activeView);
+    // Search is a local filter over the already loaded public records.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.access_token, activeView]);
-
-  async function createLead(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!session?.access_token) return;
-    if (!leadName.trim()) return;
-    setBusy(true);
-    setError('');
-    try {
-      await apiFetch('/api/discovery-queue', session.access_token, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          company_name: leadName.trim(),
-          discovery_url: leadUrl.trim() || null,
-          discovery_source: leadSource.trim() || null,
-          discovery_signal: leadSignal.trim() || null,
-          verification_status: 'Unverified',
-        }),
-      });
-      setLeadName('');
-      setLeadUrl('');
-      setLeadSource('');
-      setLeadSignal('');
-      setShowLeadForm(false);
-      await loadCollection('discovery-queue', session.access_token);
-      const stats = await apiFetch('/api/dashboard/summary', session.access_token);
-      setSummary(stats);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to add the discovery lead.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-
-  async function researchSignal(row: RowRecord) {
-    if (!supabase || !session?.access_token) return;
-    const sourceItemId = String(row.id ?? '');
-    if (!sourceItemId) return;
-    setResearchingSignalId(sourceItemId);
-    setActiveReport(null);
-    setError('');
-    try {
-      const { data, error: invocationError } = await supabase.functions.invoke('startup-research', { body: { source_item_id: sourceItemId } });
-      if (invocationError) {
-        let detail = invocationError.message;
-        const httpError = invocationError as unknown as { context?: Response };
-        if (httpError.context) {
-          const body = await httpError.context.json().catch(() => null) as RowRecord | null;
-          if (body?.detail) detail = String(body.detail);
-        }
-        throw new Error(detail);
-      }
-      if (!data?.report) throw new Error(data?.detail || 'The research engine returned an empty report.');
-      setActiveReport(data as RowRecord);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to research this public signal.');
-    } finally {
-      setResearchingSignalId(null);
-    }
-  }
+  }, [activeView]);
 
   async function openSavedResearchReport(row: RowRecord) {
-    if (!session?.access_token) return;
     const reportId = String(row.id ?? '');
     if (!reportId) return;
-    setResearchingSignalId(reportId);
+    setOpeningReportId(reportId);
     setError('');
     try {
-      const data = await apiFetch('/api/research-reports/' + encodeURIComponent(reportId), session.access_token);
+      const data = await publicApiFetch('/api/public/research-reports/' + encodeURIComponent(reportId));
       setActiveReport({
         id: data.id,
         status: data.status,
-        provider: data.source_context?.provider || "OpenAI",
-        model: data.model,
         report: data.report,
         citations: data.citations,
         source_context: data.source_context,
-        error_summary: data.error_summary,
         note: data.note,
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to open saved research report.');
+      setError(e instanceof Error ? e.message : 'Unable to open this completed research report.');
     } finally {
-      setResearchingSignalId(null);
+      setOpeningReportId(null);
     }
   }
 
