@@ -3,8 +3,8 @@ import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Activity, Archive, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
-  Building2, ChartNoAxesCombined, CircleAlert, Database, FileSearch, Globe2,
+  Activity, Archive, ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
+  Building2, ChartNoAxesCombined, ChevronDown, CircleAlert, Database, FileSearch, Globe2,
   Layers3, ListTodo, LogOut, Mail, Plus, RefreshCw, Search, ShieldCheck,
   TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
@@ -50,13 +50,16 @@ const emptySummary: Summary = {
   data_status: 'loading',
 };
 
-const navItems: { id: View; label: string; icon: LucideIcon }[] = [
+const primaryNavItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'overview', label: 'Overview', icon: Activity },
+  { id: 'public-signals', label: 'Discover', icon: Rss },
   { id: 'startup-radar', label: 'Startup Radar', icon: Building2 },
-  { id: 'discovery-queue', label: 'Discovery Queue', icon: ListTodo },
-  { id: 'evidence', label: 'Evidence Ledger', icon: FileSearch },
-  { id: 'public-signals', label: 'Public Signals', icon: Rss },
   { id: 'research-reports', label: 'Research Reports', icon: FileSearch },
+];
+
+const researchToolItems: { id: View; label: string; icon: LucideIcon }[] = [
+  { id: 'discovery-queue', label: 'Review Queue', icon: ListTodo },
+  { id: 'evidence', label: 'Evidence Ledger', icon: ShieldCheck },
   { id: 'market-trends', label: 'Market Trends', icon: TrendingUp },
   { id: 'investment-research', label: 'Investment Research', icon: BriefcaseBusiness },
   { id: 'graveyard', label: 'Startup Graveyard', icon: Archive },
@@ -79,9 +82,9 @@ const collectionPaths: Partial<Record<View, string>> = {
 
 const pageMeta: Record<View, { eyebrow: string; title: string; description: string }> = {
   overview: {
-    eyebrow: 'RESEARCH COMMAND CENTRE',
-    title: 'Startup Intelligence Lab',
-    description: 'Discover. Validate. Understand what matters.',
+    eyebrow: 'INVESTMENT INTELLIGENCE',
+    title: 'The signal desk',
+    description: 'A focused view of emerging companies, early traction and the evidence behind each opportunity.',
   },
   'startup-radar': {
     eyebrow: 'CANONICAL COMPANY DATABASE',
@@ -94,9 +97,9 @@ const pageMeta: Record<View, { eyebrow: string; title: string; description: stri
     description: 'Capture promising leads before they are verified and promoted into the startup radar.',
   },
   'public-signals': {
-    eyebrow: 'AUTOMATED PUBLIC RESEARCH INBOX',
-    title: 'Public Signals',
-    description: 'Recent public articles from startup, AI, technology and funding feeds. Review before promoting any company.',
+    eyebrow: 'DISCOVERY INBOX',
+    title: 'Discover',
+    description: 'A curated stream of startup, funding and market signals. Open the source, identify the company and decide what deserves deeper research.',
   },
   'research-reports': {
     eyebrow: 'PERSISTED AI-ASSISTED DILIGENCE',
@@ -217,6 +220,13 @@ function asText(value: unknown): string {
   return String(value);
 }
 
+function formatDate(value: unknown): string {
+  if (!value) return 'Date unavailable';
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [email, setEmail] = useState('');
@@ -225,6 +235,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<Summary>(emptySummary);
   const [startupPreview, setStartupPreview] = useState<RowRecord[]>([]);
+  const [recentSignals, setRecentSignals] = useState<RowRecord[]>([]);
   const [rows, setRows] = useState<RowRecord[]>([]);
   const [search, setSearch] = useState('');
   const [loadingData, setLoadingData] = useState(false);
@@ -268,6 +279,7 @@ export default function App() {
     await supabase?.auth.signOut();
     setSummary(emptySummary);
     setStartupPreview([]);
+    setRecentSignals([]);
     setRows([]);
   }
 
@@ -289,18 +301,20 @@ export default function App() {
     setLoadingData(true);
     setError('');
     try {
-      const [me, stats, startupList] = await Promise.all([
-        apiFetch('/api/me', accessToken),
+      const [stats, startupList, signalList] = await Promise.all([
         apiFetch('/api/dashboard/summary', accessToken),
         apiFetch('/api/startups?limit=6', accessToken),
+        apiFetch('/api/source-items', accessToken),
       ]);
       setSummary(stats);
       setStartupPreview(startupList.items || []);
+      setRecentSignals(signalList.items || []);
       setRows([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to connect to the Startup Intelligence Lab API.');
       setSummary({ ...emptySummary, data_status: 'unavailable' });
       setStartupPreview([]);
+      setRecentSignals([]);
     } finally {
       setLoadingData(false);
     }
@@ -424,10 +438,10 @@ export default function App() {
   }, [rows, search]);
 
   const metrics = [
-    { label: 'Startups tracked', value: summary.startup_count, icon: Building2, note: 'Canonical company records' },
-    { label: 'Public signals', value: summary.public_signal_count, icon: Rss, note: 'Articles awaiting review' },
-    { label: 'AI reports completed', value: summary.completed_report_count, icon: Sparkles, note: `${summary.total_report_count} report attempts recorded` },
-    { label: 'Evidence to verify', value: summary.evidence_review_count, icon: FileSearch, note: 'Unverified claim-level records' },
+    { label: 'Companies tracked', value: summary.startup_count, icon: Building2, note: 'Canonical company profiles' },
+    { label: 'Signals captured', value: summary.public_signal_count, icon: Rss, note: 'Articles in the discovery inbox' },
+    { label: 'Reports completed', value: summary.completed_report_count, icon: Sparkles, note: `${summary.total_report_count} report attempts recorded` },
+    { label: 'Claims to verify', value: summary.evidence_review_count, icon: FileSearch, note: 'Unverified evidence items' },
   ];
 
   const activeReportUsage = activeReport
@@ -481,8 +495,29 @@ export default function App() {
   return <main className="shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><BrainCircuit size={22}/></div><div><b>STARTUP</b><span>INTELLIGENCE LAB</span></div></div>
-      <nav>{navItems.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); }}><Icon size={17}/>{label}</button>)}</nav>
-      <div className="side-foot">RESEARCH WORKSPACE<br/><span>Evidence before conviction.</span><small>{session.user.email}</small></div>
+      <div className="nav-section-label">WORKSPACE</div>
+      <nav className="primary-nav">
+        {primaryNavItems.map(({ id, label, icon: Icon }) => (
+          <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); setActiveReport(null); }}>
+            <Icon size={17}/><span>{label}</span>{id === 'public-signals' ? <small>{summary.public_signal_count}</small> : null}
+          </button>
+        ))}
+      </nav>
+      <details className="tool-nav" open={researchToolItems.some(item => item.id === activeView)}>
+        <summary><span>Research tools</span><ChevronDown size={15}/></summary>
+        <nav>
+          {researchToolItems.map(({ id, label, icon: Icon }) => (
+            <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); setActiveReport(null); }}>
+              <Icon size={16}/><span>{label}</span>
+            </button>
+          ))}
+        </nav>
+      </details>
+      <div className="side-foot">
+        <span className="side-principle"><ShieldCheck size={14}/> Evidence before conviction</span>
+        <small>{session.user.email}</small>
+        <button className="side-signout" type="button" onClick={signOut}><LogOut size={14}/> Sign out</button>
+      </div>
     </aside>
 
     <section className="content">
@@ -491,40 +526,81 @@ export default function App() {
         <div className="header-actions">
           <div className={summary.data_status === 'connected' ? 'status live' : 'status'}><i/>{summary.data_status === 'connected' ? 'Database connected' : 'Workspace'}</div>
           <button className="icon-btn" onClick={() => activeView === 'overview' ? loadOverview(session.access_token) : loadCollection(activeView, session.access_token)} title="Refresh data"><RefreshCw size={16}/></button>
-          <button className="icon-btn" onClick={signOut} title="Sign out"><LogOut size={16}/></button>
+
         </div>
       </header>
 
       {error && <div className="inline-alert"><CircleAlert size={17}/><span>{error}</span></div>}
 
       {activeView === 'overview' && <>
-        <div className="hero"><div><span className="pill">EARLY-STAGE • INDIA</span><h2>Find the signal<br/>behind the startup noise.</h2><p>An evidence-first view of emerging companies, founders, markets and investment signals.</p></div><div className="hero-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="core"><BrainCircuit size={44}/></div><span className="dot d1"/><span className="dot d2"/><span className="dot d3"/></div></div>
-        <div className="section-head"><div><p className="eyebrow">YOUR PIPELINE</p><h3>Research overview</h3></div><span className="muted">Live Supabase metrics</span></div>
-        <div className="metrics">{metrics.map(({label,value,icon:Icon,note})=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={18}/></div><strong>{(value || 0).toLocaleString('en-IN')}</strong><small>{note}</small></article>)}</div>
-        <div className="section-head"><div><p className="eyebrow">RECENT CANONICAL RECORDS</p><h3>Startup Radar</h3></div><button className="text-action" onClick={() => setActiveView('startup-radar')}>Open full radar <ArrowUpRight size={13}/></button></div>
-        <div className="table-panel">
-          <div className="table-head"><span>Company</span><span>Sector / Stage</span><span>Mandate fit</span><span>Confidence</span><span>Score</span></div>
-          {loadingData && <div className="empty-state">Loading startup records…</div>}
-          {!loadingData && startupPreview.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No startups found</b><span>Review the API connection or import status.</span></div>}
-          {startupPreview.map(row => <div className="table-row" key={String(row.id)}>
-            <div><b>{asText(row.name)}</b><small>{String(row.website || row.id || '').slice(0,40)}</small></div>
-            <div>{asText(row.sector)}<small>{asText(row.stage)}</small></div>
-            <div>{asText(row.mandate_fit)}</div>
-            <div>{asText(row.research_confidence)}</div>
-            <div>{row.score == null ? '—' : Number(row.score).toFixed(1)}<small>{asText(row.score_category)}</small></div>
-          </div>)}
-        </div>
-        <div className="lower">
-          <article className="panel"><p className="eyebrow">RESEARCH PRINCIPLE</p><h3>Evidence-led conviction</h3><p>Every material claim should be traceable to a source, retrieval date and confidence level. Conflicting evidence stays visible.</p><div className="principle"><ShieldCheck size={18}/><span>No evidence, no score.</span></div></article>
-          <article className="panel"><p className="eyebrow">DISCOVERY QUEUE</p><h3>{summary.queue_count} companies waiting</h3><p>Potential startups enter the queue before a full research profile is created and scored.</p><div className="principle"><ArrowUpRight size={18}/><span>Review before promotion to radar</span></div></article>
-        </div>
+        <section className="command-hero">
+          <div className="command-copy">
+            <span className="hero-kicker"><span/> INDIA · EARLY-STAGE · EVIDENCE-FIRST</span>
+            <h2>Find the companies<br/>worth a closer look.</h2>
+            <p>One workspace to spot emerging startups, understand the signal and decide what deserves deeper diligence.</p>
+            <div className="hero-actions">
+              <button className="primary-btn hero-primary" type="button" onClick={() => setActiveView('public-signals')}>Explore new signals <ArrowRight size={16}/></button>
+              <button className="quiet-btn" type="button" onClick={() => setActiveView('startup-radar')}>View startup radar <ArrowUpRight size={14}/></button>
+            </div>
+          </div>
+          <div className="journey-panel">
+            <p className="eyebrow">FROM SIGNAL TO CONVICTION</p>
+            <div className="journey-step"><span>01</span><div><b>Discover</b><small>Find an emerging company or market signal.</small></div><Rss size={17}/></div>
+            <div className="journey-step"><span>02</span><div><b>Investigate</b><small>Review founders, product, traction and sources.</small></div><FileSearch size={17}/></div>
+            <div className="journey-step"><span>03</span><div><b>Prioritise</b><small>Keep only opportunities worth a closer look.</small></div><TrendingUp size={17}/></div>
+          </div>
+        </section>
+
+        <section className="stats-section">
+          <div className="section-heading-row"><div><p className="eyebrow">THE RESEARCH UNIVERSE</p><h3>At a glance</h3></div><span className="live-note"><i/> Live workspace data</span></div>
+          <div className="metrics">{metrics.map(({label,value,icon:Icon,note})=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={18}/></div><strong>{(value || 0).toLocaleString('en-IN')}</strong><small>{note}</small></article>)}</div>
+        </section>
+
+        <section className="home-grid">
+          <article className="home-panel signals-panel">
+            <div className="panel-heading">
+              <div><p className="eyebrow">WHAT'S HAPPENING NOW</p><h3>Latest signals</h3><p className="panel-subtitle">Recent articles entering the discovery inbox.</p></div>
+              <button className="text-action" type="button" onClick={() => setActiveView('public-signals')}>View all <ArrowUpRight size={14}/></button>
+            </div>
+            <div className="latest-signal-list">
+              {loadingData && <div className="home-empty">Loading latest signals…</div>}
+              {!loadingData && recentSignals.length === 0 && <div className="home-empty">No public signals available yet.</div>}
+              {recentSignals.slice(0,5).map((signal,index) => (
+                <div className="latest-signal" key={String(signal.id || index)}>
+                  <div className="signal-date"><b>{formatDate(signal.published_at).split(' ')[0]}</b><small>{formatDate(signal.published_at).split(' ').slice(1).join(' ')}</small></div>
+                  <div className="signal-details"><div className="signal-source">{asText(signal.source_name)} <span>·</span> Public signal</div><b>{asText(signal.article_title)}</b></div>
+                  <a className="signal-open" href={String(signal.article_url || '#')} target="_blank" rel="noreferrer" aria-label="Open original article"><ArrowUpRight size={15}/></a>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="home-panel radar-panel">
+            <div className="panel-heading">
+              <div><p className="eyebrow">COMPANY UNIVERSE</p><h3>Startup Radar</h3><p className="panel-subtitle">Canonical companies tracked in the workspace.</p></div>
+              <button className="text-action" type="button" onClick={() => setActiveView('startup-radar')}>Open radar <ArrowUpRight size={14}/></button>
+            </div>
+            <div className="radar-list">
+              {loadingData && <div className="home-empty">Loading companies…</div>}
+              {!loadingData && startupPreview.length === 0 && <div className="home-empty">No canonical companies yet.</div>}
+              {startupPreview.slice(0,5).map((company,index) => (
+                <div className="radar-company" key={String(company.id || index)}>
+                  <span className="company-monogram">{String(company.name || '?').trim().slice(0,1).toUpperCase()}</span>
+                  <div className="radar-company-info"><b>{asText(company.name)}</b><small>{asText(company.sector)}{company.stage ? ' · ' + asText(company.stage) : ''}</small></div>
+                  <span className="confidence-tag">{asText(company.research_confidence)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="panel-bottom-note"><ShieldCheck size={14}/> Claims stay traceable. Scores wait for sufficient evidence.</div>
+          </article>
+        </section>
       </>}
 
       {activeView !== 'overview' && <>
         <div className="collection-toolbar">
-          <div><p className="eyebrow">WORKSPACE MODULE</p><h3>{pageCount.toLocaleString('en-IN')} records</h3></div>
+          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'WORKSPACE MODULE'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : 'records'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Scan the headlines. Open the source. Research only the companies that merit attention.' : 'Search and review the records in this workspace module.'}</p></div>
           <div className="collection-actions">
-            <div className="search-form"><Search size={15}/><input aria-label="Filter current records" placeholder="Filter current records…" value={search} onChange={e => setSearch(e.target.value)}/><button type="button" onClick={() => setSearch('')}>Clear</button></div>
+            <div className="search-form"><Search size={15}/><input aria-label="Filter current records" placeholder={activeView === 'public-signals' ? 'Search companies, articles or publishers…' : 'Filter current records…'} value={search} onChange={e => setSearch(e.target.value)}/>{search && <button type="button" onClick={() => setSearch('')}>Clear</button>}</div>
             {activeView === 'discovery-queue' && <button className="primary-compact" onClick={() => setShowLeadForm(v => !v)}><Plus size={15}/> Add lead</button>}
           </div>
         </div>
@@ -590,20 +666,46 @@ export default function App() {
           </p>
         </section>}
 
-        <div className="table-panel module-table">
-          <div className="table-head" style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
-            {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
+        {activeView === 'public-signals' ? (
+          <section className="signal-feed" aria-label="Public startup signals">
+            {loadingData && <div className="feed-empty">Loading the discovery inbox…</div>}
+            {!loadingData && filteredRows.length === 0 && <div className="feed-empty"><Rss size={24}/><b>No matching signals</b><span>Try a different search or clear the filter.</span></div>}
+            {!loadingData && filteredRows.map((row,index) => (
+              <article className="signal-card" key={String(row.id || index)}>
+                <div className="signal-card-main">
+                  <div className="signal-card-meta"><span className="publisher-label">{asText(row.source_name)}</span><span>·</span><span>{formatDate(row.published_at)}</span><span className="signal-status">{asText(row.status || 'New')}</span></div>
+                  <h3>{asText(row.article_title)}</h3>
+                  {row.article_snippet ? <p>{asText(row.article_snippet)}</p> : <p className="signal-muted">Open the original article to review the full signal.</p>}
+                  <div className="signal-card-actions">
+                    {typeof row.article_url === 'string' && row.article_url.startsWith('http') ? <a className="source-link" href={row.article_url} target="_blank" rel="noreferrer">Read original source <ArrowUpRight size={13}/></a> : null}
+                    <span className="signal-review-note">Unverified · Review before promotion</span>
+                  </div>
+                </div>
+                <div className="signal-card-cta">
+                  <span>COMPANY SCREENING</span>
+                  <button className="primary-compact research-action" type="button" onClick={() => researchSignal(row)} disabled={researchingSignalId === String(row.id)}>
+                    <Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Researching…' : 'Research with AI'}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </section>
+        ) : (
+          <div className="table-panel module-table">
+            <div className="table-head" style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+              {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
+            </div>
+            {loadingData && <div className="empty-state">Loading records…</div>}
+            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
+            {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+              {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' || col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => col.key === 'research_action' ? researchSignal(row) : openSavedResearchReport(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Opening…' : col.key === 'research_action' ? 'Research with AI' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
+            </div>)}
           </div>
-          {loadingData && <div className="empty-state">Loading records…</div>}
-          {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
-          {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
-            {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' || col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => col.key === 'research_action' ? researchSignal(row) : openSavedResearchReport(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Opening…' : col.key === 'research_action' ? 'Research with AI' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
-          </div>)}
-        </div>
+        )}
         <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : activeView === 'research-reports' ? 'Saved reports remain drafts until human review. Open a report to inspect its analysis and citations.' : 'Records are loaded from the Supabase database.'}</p>
       </>}
 
-      <footer>STARTUP INTELLIGENCE LAB <span>VERSION 0.3.0 • RESEARCH MODULES</span></footer>
+      <footer>STARTUP INTELLIGENCE LAB <span>PRIVATE RESEARCH WORKSPACE · EVIDENCE BEFORE CONVICTION</span></footer>
     </section>
   </main>;
 }
