@@ -239,7 +239,7 @@ Deno.serve(async (req: Request) => {
   const articleUrl = normaliseUrl(String(sourceItem.article_url ?? ""));
   if (!articleUrl) return json({ detail: "The signal does not contain a valid public article URL." }, 400);
 
-  const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-4-hydrogen";
+  const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-helium";
   const { data: reportRow, error: insertError } = await admin
     .from("startup_research_reports")
     .insert({
