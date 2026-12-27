@@ -63,7 +63,7 @@ function safeInteger(value: string | null, fallback: number, min: number, max: n
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const url = new URL(req.url);
@@ -194,7 +194,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const auth = await requireMember(req);
-  if ("error" in auth) return auth.error;
+  if ("error" in auth) return auth.error ?? response({ detail: "Unable to verify workspace access." }, 500);
 
   if (req.method === "GET" && path === "/api/me") {
     return response({ email: auth.member.email, role: auth.member.role });
