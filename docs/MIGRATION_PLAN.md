@@ -19,10 +19,10 @@ Airtable base: Startup Intelligence Lab (appWfxLvX0m0yMxxP). It remains unchange
 
 ## Completed archival and normalization
 
-1. All 92 records were copied into airtable_raw_records using original Airtable table IDs, record IDs, creation times, field IDs and the complete cell payload.
-2. The batch is recorded in airtable_import_batches with ID 2402e501-3964-414c-8601-fb3e4ee6e205.
+1. All 92 records were copied into `airtable_raw_records` using original Airtable table IDs, record IDs, creation times, field IDs and the complete cell payload.
+2. The batch is recorded in `airtable_import_batches` with ID `2402e501-3964-414c-8601-fb3e4ee6e205`.
 3. A normalized first pass created the target rows listed above.
-4. airtable_record_crosswalk contains 92/92 original records: 75 mapped directly and 17 duplicate Startup Radar rows linked to canonical startups. There are zero raw-only records in this batch.
+4. `airtable_record_crosswalk` contains 92/92 original records: 75 mapped directly and 17 duplicate Startup Radar rows linked to canonical startups. There are zero raw-only records in this batch.
 5. Every original raw payload remains available for audit and future reprocessing.
 
 ## Data-quality protections
@@ -31,14 +31,21 @@ Airtable base: Startup Intelligence Lab (appWfxLvX0m0yMxxP). It remains unchange
 - The legacy Research Confidence field was corrupted and was not mapped. Only Research Confidence (Clean) was used.
 - Evidence and Source URLs were parsed for URLs into evidence records, but all original text (including risk notes mixed into the field) remains in raw staging.
 - Imported evidence rows are marked Unverified; migration does not imply that sources were re-checked or company metrics independently confirmed.
-- Historical Airtable scores were preserved with their breakdown text, but evidence_complete=false until reassessed against current evidence.
-- Four additional source records (YourStory, Business Standard, ET Entrepreneur and The Hindu BusinessLine) were added for the public collector; Business Standard was marked inactive after its feeds returned HTTP 403. The active collector uses the existing Inc42 record plus YourStory, ET Entrepreneur and The Hindu BusinessLine. These are operational sources, not original Airtable records.
+- Historical Airtable scores were preserved with their breakdown text, but `evidence_complete=false` until reassessed.
+- Business Standard feeds were disabled after HTTP 403 responses. The broad Hindu BusinessLine RSS feed was deactivated because it produced off-topic finance/market noise.
+- The active collector's six feeds are Inc42, YourStory, Entrackr, ET Entrepreneur AI, ET Entrepreneur Startups and ET Entrepreneur Funding. These are operational sources, not original Airtable records.
 
 ## Public signal collector
 
-The Supabase daily-discovery Edge Function was smoke-tested successfully. It fetched 164 article entries from six RSS feeds, and the first run wrote 126 deduplicated article records to source_items. A second run completed with zero new inserts because those article URLs were already present. The collector does not automatically create or score startup records.
+The daily-discovery Edge Function parses RSS and Atom, applies a 14-day recency filter, deduplicates article URLs and uses a keyword relevance/noise gate before inserting signals into `source_items`. It does not automatically create startup profiles, promote companies or assign scores.
 
-A daily Supabase Cron job named startup-intelligence-daily-discovery is active at 03:30 UTC (09:00 Asia/Kolkata). The run log is stored in research_runs.
+The latest recorded smoke test completed all six active feeds without feed errors, parsed 154 entries and inserted 41 new signals. The database contained 170 total public signal records at the 27 December 2026 snapshot. The counts describe that test run and database snapshot, not a guarantee of the next run's volume.
+
+A daily Supabase Cron job named `startup-intelligence-daily-discovery` is active at 03:30 UTC (09:00 Asia/Kolkata). Run logs are stored in `research_runs`.
+
+## Current parallel operating state
+
+The original Airtable remains unchanged. The Supabase database contains the full raw archive and normalized records plus newer independently researched profiles and public signals. No Airtable automation was disabled, and no formal cutover has been performed.
 
 ## Remaining migration-quality work
 
