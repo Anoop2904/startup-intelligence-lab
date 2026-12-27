@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
     return response({ items: data ?? [], total: (data ?? []).length });
   }
 
-  const researchReportMatch = path.match(/^\\/api\\/research-reports\\/([0-9a-f-]{36})$/i);
+  const researchReportMatch = path.match(/^\/api\/research-reports\/([0-9a-f-]{36})$/i);
   if (req.method === "GET" && researchReportMatch) {
     const { data, error } = await admin
       .from("startup_research_reports")
