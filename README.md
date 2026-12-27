@@ -56,10 +56,10 @@ The deployed `startup-research` Edge Function:
 
 1. Validates the Supabase Auth bearer session and active administrator allowlist.
 2. Loads the selected public signal and attempts to extract its public article text.
-3. Calls the Gemini Interactions API with Google Search grounding.
-4. Requests a structured VC research brief covering identity, founders, product, customers, business model, traction, funding, competitors, market, thesis, risks, diligence questions, mandate fit and confidence.
-5. Builds a source list from provider-returned URL citations and Google Search result steps.
-6. Retains evidence URLs only when they match a URL returned by the research provider; unsupported URLs are marked Unverified.
+3. Calls the Gemini Interactions API without Google Search grounding, avoiding the Gemini 3+ free-tier Search grounding restriction.
+4. Requests a structured, article-led first-pass brief using only the selected public article and extracted text.
+5. Uses the selected article URL as the source citation; it does not invent additional source URLs or claim to have searched the live web.
+6. Marks unsupported claims Unverified and reduces confidence when independent sources are not available.
 7. Saves the report as a draft in `startup_research_reports` for human review.
 
 ### AI configuration
