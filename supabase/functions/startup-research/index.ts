@@ -435,7 +435,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
       : {};
     const inputTokens = Number(rawUsage.input_tokens ?? 0);
     const outputTokens = Number(rawUsage.output_tokens ?? 0);
-    const searchCostUsd = extracted.searchCalls * 0.01;
+    // OpenAI bills per web_search_call; a single call may perform search or
+    // source-opening actions. Count every tool call for cost estimation.
+    const billableWebSearchCalls = extracted.webToolCalls;
+    const searchCostUsd = billableWebSearchCalls * 0.01;
     const inputCostUsd = inputTokens * 0.10 / 1_000_000;
     const outputCostUsd = outputTokens * 0.50 / 1_000_000;
     const estimatedCostUsd = Number((searchCostUsd + inputCostUsd + outputCostUsd).toFixed(8));
@@ -443,7 +446,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       input_tokens: inputTokens,
       output_tokens: outputTokens,
       total_tokens: Number(rawUsage.total_tokens ?? inputTokens + outputTokens),
-      web_search_calls: extracted.searchCalls,
+      web_search_calls: billableWebSearchCalls,
+      web_search_actions: extracted.searchCalls,
       web_tool_calls: extracted.webToolCalls,
       estimated_cost_usd: estimatedCostUsd,
       pricing_basis: "gpt-6-luna standard input/output rates plus $0.01 per web search action; estimate, not an invoice"
