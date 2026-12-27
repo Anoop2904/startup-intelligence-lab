@@ -304,7 +304,7 @@ export default function App() {
   const metrics = [
     { label: 'Companies tracked', value: summary.startup_count, icon: Building2, note: 'Canonical company profiles' },
     { label: 'Signals captured', value: summary.public_signal_count, icon: Rss, note: 'Articles in the discovery inbox' },
-    { label: 'Reports completed', value: summary.completed_report_count, icon: Sparkles, note: `${summary.total_report_count} report attempts recorded` },
+    { label: 'Reports completed', value: summary.completed_report_count, icon: Sparkles, note: 'Published screening reports' },
     { label: 'Claims to verify', value: summary.evidence_review_count, icon: FileSearch, note: 'Unverified evidence items' },
   ];
 
