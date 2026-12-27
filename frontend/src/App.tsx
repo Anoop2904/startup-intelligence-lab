@@ -389,6 +389,29 @@ export default function App() {
     }
   }
 
+  async function openSavedResearchReport(row: RowRecord) {
+    if (!session?.access_token) return;
+    const reportId = String(row.id ?? '');
+    if (!reportId) return;
+    setResearchingSignalId(reportId);
+    setError('');
+    try {
+      const data = await apiFetch('/api/research-reports/' + encodeURIComponent(reportId), session.access_token);
+      setActiveReport({
+        id: data.id,
+        status: data.status,
+        model: data.model,
+        report: data.report,
+        citations: data.citations,
+        note: data.note,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to open saved research report.');
+    } finally {
+      setResearchingSignalId(null);
+    }
+  }
+
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return rows;
@@ -507,7 +530,7 @@ export default function App() {
           <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Saving lead…' : 'Save to discovery queue'}</button>
         </form>}
 
-        {activeView === 'public-signals' && activeReport && <section className="research-report">
+        {(activeView === 'public-signals' || activeView === 'research-reports') && activeReport && <section className="research-report">
           <div className="research-report-head">
             <div>
               <p className="eyebrow">AI-ASSISTED DRAFT DILIGENCE</p>
@@ -554,10 +577,10 @@ export default function App() {
           {loadingData && <div className="empty-state">Loading records…</div>}
           {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
           {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
-            {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' ? <button className="primary-compact research-action" type="button" onClick={() => researchSignal(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Researching…' : 'Research with AI'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
+            {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' || col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => col.key === 'research_action' ? researchSignal(row) : openSavedResearchReport(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Opening…' : col.key === 'research_action' ? 'Research with AI' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
           </div>)}
         </div>
-        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : 'Records are loaded from the Supabase database.'}</p>
+        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : activeView === 'research-reports' ? 'Saved reports remain drafts until human review. Open a report to inspect its analysis and citations.' : 'Records are loaded from the Supabase database.'}</p>
       </>}
 
       <footer>STARTUP INTELLIGENCE LAB <span>VERSION 0.3.0 • RESEARCH MODULES</span></footer>
