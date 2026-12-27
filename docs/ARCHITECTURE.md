@@ -69,17 +69,17 @@ It does not extract private social-network data, create canonical company record
 
 ## Gemini research workflow
 
-The `startup-research` function expects the Edge Function secret `GEMINI_API_KEY`; it optionally reads `GEMINI_MODEL` and otherwise defaults to `gemini-4-hydrogen`.
+The `startup-research` function expects the Edge Function secret `GEMINI_API_KEY`; it optionally reads `GEMINI_MODEL` and otherwise defaults to `gemini-3.8-flash`.
 
 1. Validate the caller's Supabase session and `app_members` allowlist.
 2. Fetch the selected public signal and extract limited article context from its public URL.
-3. Call the Gemini Interactions API with the `google_search` tool.
-4. Request a JSON-schema-constrained diligence brief.
-5. Build the citation allowlist only from provider-returned URL citation annotations and Google Search result steps, in addition to the original article URL.
-6. Keep an evidence URL only if it matches that allowlist; unsupported model-suggested URLs are stripped and marked `Unverified`.
-7. Save the report as a draft in `startup_research_reports`; a human reviews claims before promotion or scoring.
+3. Call the Gemini Interactions API without Google Search grounding. This avoids the free-tier Search grounding restriction documented by Google developer support for Gemini 3 and newer models.
+4. Request a JSON-schema-constrained first-pass brief using only the selected public article and extracted text.
+5. Use the original article URL as the source citation; the model must not invent external URLs.
+6. Mark unsupported claims `Unverified`; reduce confidence when independent sources are unavailable.
+7. Save the report as a draft in `startup_research_reports`; a human must add independent primary/secondary sources and review claims before promotion or scoring.
 
-The function was deployed with Gemini integration on 27 December 2026. Provider-key availability and a successful live report still require end-to-end verification. A deployed function is not proof that AI research is operational.
+This is an article-led first-pass screening workflow, not autonomous live-web diligence. It uses a free-tier-compatible request pattern where the Gemini Developer API project is eligible for free-tier generation. A deployed function is not proof that AI research is operational.
 
 ## Airtable migration state
 
