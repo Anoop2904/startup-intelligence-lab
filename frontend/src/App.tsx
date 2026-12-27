@@ -533,26 +533,67 @@ export default function App() {
       {error && <div className="inline-alert"><CircleAlert size={17}/><span>{error}</span></div>}
 
       {activeView === 'overview' && <>
-        <div className="hero"><div><span className="pill">EARLY-STAGE • INDIA</span><h2>Find the signal<br/>behind the startup noise.</h2><p>An evidence-first view of emerging companies, founders, markets and investment signals.</p></div><div className="hero-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="core"><BrainCircuit size={44}/></div><span className="dot d1"/><span className="dot d2"/><span className="dot d3"/></div></div>
-        <div className="section-head"><div><p className="eyebrow">YOUR PIPELINE</p><h3>Research overview</h3></div><span className="muted">Live Supabase metrics</span></div>
-        <div className="metrics">{metrics.map(({label,value,icon:Icon,note})=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={18}/></div><strong>{(value || 0).toLocaleString('en-IN')}</strong><small>{note}</small></article>)}</div>
-        <div className="section-head"><div><p className="eyebrow">RECENT CANONICAL RECORDS</p><h3>Startup Radar</h3></div><button className="text-action" onClick={() => setActiveView('startup-radar')}>Open full radar <ArrowUpRight size={13}/></button></div>
-        <div className="table-panel">
-          <div className="table-head"><span>Company</span><span>Sector / Stage</span><span>Mandate fit</span><span>Confidence</span><span>Score</span></div>
-          {loadingData && <div className="empty-state">Loading startup records…</div>}
-          {!loadingData && startupPreview.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No startups found</b><span>Review the API connection or import status.</span></div>}
-          {startupPreview.map(row => <div className="table-row" key={String(row.id)}>
-            <div><b>{asText(row.name)}</b><small>{String(row.website || row.id || '').slice(0,40)}</small></div>
-            <div>{asText(row.sector)}<small>{asText(row.stage)}</small></div>
-            <div>{asText(row.mandate_fit)}</div>
-            <div>{asText(row.research_confidence)}</div>
-            <div>{row.score == null ? '—' : Number(row.score).toFixed(1)}<small>{asText(row.score_category)}</small></div>
-          </div>)}
-        </div>
-        <div className="lower">
-          <article className="panel"><p className="eyebrow">RESEARCH PRINCIPLE</p><h3>Evidence-led conviction</h3><p>Every material claim should be traceable to a source, retrieval date and confidence level. Conflicting evidence stays visible.</p><div className="principle"><ShieldCheck size={18}/><span>No evidence, no score.</span></div></article>
-          <article className="panel"><p className="eyebrow">DISCOVERY QUEUE</p><h3>{summary.queue_count} companies waiting</h3><p>Potential startups enter the queue before a full research profile is created and scored.</p><div className="principle"><ArrowUpRight size={18}/><span>Review before promotion to radar</span></div></article>
-        </div>
+        <section className="command-hero">
+          <div className="command-copy">
+            <span className="hero-kicker"><span/> INDIA · EARLY-STAGE · EVIDENCE-FIRST</span>
+            <h2>Find the companies<br/>worth a closer look.</h2>
+            <p>One workspace to spot emerging startups, understand the signal and decide what deserves deeper diligence.</p>
+            <div className="hero-actions">
+              <button className="primary-btn hero-primary" type="button" onClick={() => setActiveView('public-signals')}>Explore new signals <ArrowRight size={16}/></button>
+              <button className="quiet-btn" type="button" onClick={() => setActiveView('startup-radar')}>View startup radar <ArrowUpRight size={14}/></button>
+            </div>
+          </div>
+          <div className="journey-panel">
+            <p className="eyebrow">FROM SIGNAL TO CONVICTION</p>
+            <div className="journey-step"><span>01</span><div><b>Discover</b><small>Find an emerging company or market signal.</small></div><Rss size={17}/></div>
+            <div className="journey-step"><span>02</span><div><b>Investigate</b><small>Review founders, product, traction and sources.</small></div><FileSearch size={17}/></div>
+            <div className="journey-step"><span>03</span><div><b>Prioritise</b><small>Keep only opportunities worth a closer look.</small></div><TrendingUp size={17}/></div>
+          </div>
+        </section>
+
+        <section className="stats-section">
+          <div className="section-heading-row"><div><p className="eyebrow">THE RESEARCH UNIVERSE</p><h3>At a glance</h3></div><span className="live-note"><i/> Live workspace data</span></div>
+          <div className="metrics">{metrics.map(({label,value,icon:Icon,note})=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={18}/></div><strong>{(value || 0).toLocaleString('en-IN')}</strong><small>{note}</small></article>)}</div>
+        </section>
+
+        <section className="home-grid">
+          <article className="home-panel signals-panel">
+            <div className="panel-heading">
+              <div><p className="eyebrow">WHAT'S HAPPENING NOW</p><h3>Latest signals</h3><p className="panel-subtitle">Recent articles entering the discovery inbox.</p></div>
+              <button className="text-action" type="button" onClick={() => setActiveView('public-signals')}>View all <ArrowUpRight size={14}/></button>
+            </div>
+            <div className="latest-signal-list">
+              {loadingData && <div className="home-empty">Loading latest signals…</div>}
+              {!loadingData && recentSignals.length === 0 && <div className="home-empty">No public signals available yet.</div>}
+              {recentSignals.slice(0,5).map((signal,index) => (
+                <div className="latest-signal" key={String(signal.id || index)}>
+                  <div className="signal-date"><b>{formatDate(signal.published_at).split(' ')[0]}</b><small>{formatDate(signal.published_at).split(' ').slice(1).join(' ')}</small></div>
+                  <div className="signal-details"><div className="signal-source">{asText(signal.source_name)} <span>·</span> Public signal</div><b>{asText(signal.article_title)}</b></div>
+                  <a className="signal-open" href={String(signal.article_url || '#')} target="_blank" rel="noreferrer" aria-label="Open original article"><ArrowUpRight size={15}/></a>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="home-panel radar-panel">
+            <div className="panel-heading">
+              <div><p className="eyebrow">COMPANY UNIVERSE</p><h3>Startup Radar</h3><p className="panel-subtitle">Canonical companies tracked in the workspace.</p></div>
+              <button className="text-action" type="button" onClick={() => setActiveView('startup-radar')}>Open radar <ArrowUpRight size={14}/></button>
+            </div>
+            <div className="radar-list">
+              {loadingData && <div className="home-empty">Loading companies…</div>}
+              {!loadingData && startupPreview.length === 0 && <div className="home-empty">No canonical companies yet.</div>}
+              {startupPreview.slice(0,5).map((company,index) => (
+                <div className="radar-company" key={String(company.id || index)}>
+                  <span className="company-monogram">{String(company.name || '?').trim().slice(0,1).toUpperCase()}</span>
+                  <div className="radar-company-info"><b>{asText(company.name)}</b><small>{asText(company.sector)}{company.stage ? ' · ' + asText(company.stage) : ''}</small></div>
+                  <span className="confidence-tag">{asText(company.research_confidence)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="panel-bottom-note"><ShieldCheck size={14}/> Claims stay traceable. Scores wait for sufficient evidence.</div>
+          </article>
+        </section>
       </>}
 
       {activeView !== 'overview' && <>
