@@ -438,10 +438,10 @@ export default function App() {
   }, [rows, search]);
 
   const metrics = [
-    { label: 'Startups tracked', value: summary.startup_count, icon: Building2, note: 'Canonical company records' },
-    { label: 'Public signals', value: summary.public_signal_count, icon: Rss, note: 'Articles awaiting review' },
-    { label: 'AI reports completed', value: summary.completed_report_count, icon: Sparkles, note: `${summary.total_report_count} report attempts recorded` },
-    { label: 'Evidence to verify', value: summary.evidence_review_count, icon: FileSearch, note: 'Unverified claim-level records' },
+    { label: 'Companies tracked', value: summary.startup_count, icon: Building2, note: 'Canonical company profiles' },
+    { label: 'Signals captured', value: summary.public_signal_count, icon: Rss, note: 'Articles in the discovery inbox' },
+    { label: 'Reports completed', value: summary.completed_report_count, icon: Sparkles, note: `${summary.total_report_count} report attempts recorded` },
+    { label: 'Claims to verify', value: summary.evidence_review_count, icon: FileSearch, note: 'Unverified evidence items' },
   ];
 
   const activeReportUsage = activeReport
