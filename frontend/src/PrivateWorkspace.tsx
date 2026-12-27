@@ -484,7 +484,7 @@ export default function PrivateWorkspace() {
       </form>
       {notice && <p className="auth-notice">{notice}</p>}
       {error && <p className="auth-error">{error}</p>}
-      <p className="auth-foot">Only approved workspace members can access research data.</p>
+      <p className="auth-foot">Private owner console · Approved workspace members only. Use the main site URL for the public recruiter demo.</p>
     </section></main>;
   }
 
