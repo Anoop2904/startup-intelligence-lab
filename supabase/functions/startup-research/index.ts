@@ -214,7 +214,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return json({ detail: "Method not allowed." }, 405);
 
   const auth = await requireMember(req);
-  if ("error" in auth) return auth.error;
+  if ("error" in auth) return auth.error ?? json({ detail: "Unable to verify workspace access." }, 500);
 
   const apiKey = Deno.env.get("OPENAI_API_KEY") ?? "";
   if (!apiKey) {
