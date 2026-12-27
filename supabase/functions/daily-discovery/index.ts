@@ -81,7 +81,8 @@ function decodeXml(value: string): string {
 
 function elementText(xml: string, tag: string): string {
   const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = xml.match(new RegExp(\`<\${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)</\${escaped}>\`, "i"));
+  const pattern = "<" + escaped + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + escaped + ">"; 
+  const match = xml.match(new RegExp(pattern, "i"));
   if (!match) return "";
   return decodeXml(match[1]).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
