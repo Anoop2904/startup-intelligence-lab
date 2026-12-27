@@ -130,6 +130,38 @@ Deno.serve(async (req: Request) => {
   }
 
 
+  if (req.method === "GET" && path === "/api/research-reports") {
+    const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
+    const { data, error } = await admin
+      .from("startup_research_reports")
+      .select("id,source_item_id,startup_id,company_name,status,model,created_at,updated_at")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) {
+      console.error("Research report list failed:", error.message);
+      return response({ detail: "Unable to load saved research reports." }, 503);
+    }
+    return response({ items: data ?? [], total: (data ?? []).length });
+  }
+
+  const researchReportMatch = path.match(/^\\/api\\/research-reports\\/([0-9a-f-]{36})$/i);
+  if (req.method === "GET" && researchReportMatch) {
+    const { data, error } = await admin
+      .from("startup_research_reports")
+      .select("id,source_item_id,startup_id,company_name,status,model,report,citations,source_context,error_summary,created_at,updated_at")
+      .eq("id", researchReportMatch[1])
+      .maybeSingle();
+    if (error) {
+      console.error("Research report detail failed:", error.message);
+      return response({ detail: "Unable to load saved research report." }, 503);
+    }
+    if (!data) return response({ detail: "Research report not found." }, 404);
+    return response({
+      ...data,
+      note: "Saved AI-assisted diligence draft. Review all material claims before relying on them or promoting the company."
+    });
+  }
+
   const collectionRoutes: Record<string, { table: string; order: string }> = {
     "/api/discovery-queue": { table: "discovery_queue", order: "discovered_at" },
     "/api/evidence": { table: "evidence", order: "retrieved_at" },
