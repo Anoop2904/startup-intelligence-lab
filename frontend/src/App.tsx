@@ -2,10 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Activity, Archive, ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
-  Building2, ChartNoAxesCombined, ChevronDown, CircleAlert, Database, FileSearch, Globe2,
-  Layers3, ListTodo, RefreshCw, Search, ShieldCheck,
-  TrendingUp, Rss, Sparkles, X
+  Activity, ArrowRight, ArrowUpRight, BrainCircuit, Building2, CircleAlert,
+  FileSearch, Layers3, RefreshCw, Search, ShieldCheck, TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
 
 type View =
@@ -429,7 +427,7 @@ export default function App() {
 
       {activeView !== 'overview' && <>
         <div className="collection-toolbar">
-          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'PUBLIC RESEARCH'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : activeView === 'startup-radar' ? 'companies' : 'reports'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Scan the headlines and open the original sources. This public preview does not trigger paid AI research.' : activeView === 'startup-radar' ? 'A curated view of company profiles currently tracked in the research universe.' : 'Completed research reports only. Open a report to inspect its thesis, evidence and citations.'}</p></div>
+          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'PUBLIC RESEARCH'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : activeView === 'startup-radar' ? 'companies' : 'reports'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Review source signals and completed screening reports. Public access is read-only.' : activeView === 'startup-radar' ? 'A curated view of company profiles currently tracked in the research universe.' : 'Completed research reports only. Open a report to inspect its thesis, evidence and citations.'}</p></div>
           <div className="collection-actions">
             <div className="search-form"><Search size={15}/><input aria-label="Filter current records" placeholder={activeView === 'public-signals' ? 'Search companies, articles or publishers…' : 'Filter current records…'} value={search} onChange={e => setSearch(e.target.value)}/>{search && <button type="button" onClick={() => setSearch('')}>Clear</button>}</div>
           </div>
@@ -513,13 +511,13 @@ export default function App() {
               {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
             </div>
             {loadingData && <div className="empty-state">Loading records…</div>}
-            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
+            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'research-reports' ? 'No completed screening reports have been published to this demo yet.' : 'Records will appear here as the research universe grows.'}</span></div>}
             {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
               {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => openSavedResearchReport(row)} disabled={openingReportId === String(row.id)}><FileSearch size={14}/>{openingReportId === String(row.id) ? 'Opening…' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
             </div>)}
           </div>
         )}
-        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : activeView === 'research-reports' ? 'Saved reports remain drafts until human review. Open a report to inspect its analysis and citations.' : 'Records are loaded from the Supabase database.'}</p>
+        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Public discovery feed. Open the original publisher source to review each unverified signal.' : activeView === 'research-reports' ? 'Completed screening reports only. Open a report to inspect its analysis, evidence and citations.' : 'Records are loaded from the Supabase database.'}</p>
       </>}
 
       <footer>STARTUP INTELLIGENCE LAB <span>PUBLIC DEMO · READ-ONLY · EVIDENCE BEFORE CONVICTION</span></footer>
