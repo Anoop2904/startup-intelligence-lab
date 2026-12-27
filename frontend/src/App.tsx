@@ -526,7 +526,7 @@ export default function App() {
         <div className="header-actions">
           <div className={summary.data_status === 'connected' ? 'status live' : 'status'}><i/>{summary.data_status === 'connected' ? 'Database connected' : 'Workspace'}</div>
           <button className="icon-btn" onClick={() => activeView === 'overview' ? loadOverview(session.access_token) : loadCollection(activeView, session.access_token)} title="Refresh data"><RefreshCw size={16}/></button>
-          <button className="icon-btn" onClick={signOut} title="Sign out"><LogOut size={16}/></button>
+
         </div>
       </header>
 
@@ -705,7 +705,7 @@ export default function App() {
         <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : activeView === 'research-reports' ? 'Saved reports remain drafts until human review. Open a report to inspect its analysis and citations.' : 'Records are loaded from the Supabase database.'}</p>
       </>}
 
-      <footer>STARTUP INTELLIGENCE LAB <span>VERSION 0.3.0 • RESEARCH MODULES</span></footer>
+      <footer>STARTUP INTELLIGENCE LAB <span>PRIVATE RESEARCH WORKSPACE · EVIDENCE BEFORE CONVICTION</span></footer>
     </section>
   </main>;
 }
