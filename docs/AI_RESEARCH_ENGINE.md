@@ -23,7 +23,7 @@ Set the following server-side secret in the Supabase project:
 
 Optional:
 
-- `OPENAI_MODEL`: model identifier. Defaults to `gpt-6.3-astra`.
+- `OPENAI_MODEL`: model identifier. Defaults to `gpt-6.2-sol`; override with `gpt-6.3-astra` for higher-effort research.
 
 Add these under the Supabase project's Edge Function secrets. Never put the API key in a `VITE_*` variable, frontend source, GitHub commit, or browser storage. API usage is billed by the API account separately from a ChatGPT subscription.
 
