@@ -209,7 +209,7 @@ async function getArticleContext(url: string) {
   }
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ detail: "Method not allowed." }, 405);
 
@@ -244,6 +244,9 @@ Deno.serve(async (req: Request) => {
   if (sourceError || !sourceItem) {
     return json({ detail: "The selected public signal could not be found." }, 404);
   }
+
+  const articleUrl = normaliseUrl(String(sourceItem.article_url ?? ""));
+  if (!articleUrl) return json({ detail: "The signal does not contain a valid public article URL." }, 400);
 
   // Supabase can terminate an Edge Function at its wall-clock limit. Reconcile
   // old running rows before creating another attempt so the UI never shows
