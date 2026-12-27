@@ -2,43 +2,47 @@
 
 ## What it does
 
-The Public Signals inbox is the input queue. A workspace member can select **Research with AI** on an individual signal to produce a draft company diligence brief.
+The Public Signals inbox is the input queue. A workspace member can select **Research with AI** on an individual signal to create a structured, article-led first-pass screening brief.
 
-Workflow:
+## Workflow
 
-1. Load the selected public signal from `source_items`.
-2. Optionally extract readable text from its public article URL.
-3. Use the OpenAI Responses API with the hosted `web_search` tool to independently research the company.
-4. Request a strict structured output covering company identity, product, customer, business model, distribution, traction, funding, competitors, market context, investment thesis, risks and diligence questions.
-5. Collect URL citation annotations returned by web search. Claim-level source URLs that do not match the source article or returned citation URLs are downgraded to **Unverified**.
-6. Persist the result in `startup_research_reports` and render it in the Public Signals workspace.
-
-The engine does not automatically promote a company into Startup Radar or assign an investment score. Human review remains required.
+1. Validate the Supabase session and workspace allowlist.
+2. Load the selected public signal from `source_items`.
+3. Attempt to extract readable text from its public article URL, with a 12-second fetch timeout.
+4. Call the Gemini Interactions API without Google Search grounding.
+5. Request a JSON-schema-constrained brief covering company identity, product, customer, business model, distribution, traction signals, funding, competitors, market context, investment thesis, risks and diligence questions.
+6. Use the selected article as the source reference. Do not invent additional source URLs or claim that independent web research has been performed.
+7. Mark unsupported claims **Unverified** and reduce confidence where independent corroboration is unavailable.
+8. Save the result as a draft in `startup_research_reports`.
 
 ## Required configuration
 
-Set the following server-side secret in the Supabase project:
+Set the following server-side secret in Supabase Edge Function Secrets:
 
-- `OPENAI_API_KEY`: an OpenAI API key with access to the Responses API and web search.
+- `GEMINI_API_KEY`
 
 Optional:
 
-- `OPENAI_MODEL`: model identifier. Defaults to `gpt-6.2-sol`; override with `gpt-6.3-astra` for higher-effort research.
+- `GEMINI_MODEL`: defaults to `gemini-3.8-flash`.
 
-Add these under the Supabase project's Edge Function secrets. Never put the API key in a `VITE_*` variable, frontend source, GitHub commit, or browser storage. API usage is billed by the API account separately from a ChatGPT subscription.
+The current research function uses a 55-second model-request timeout and a compact output budget so it can save a clear success/failure state before the Supabase Edge Function execution limit. Running reports older than five minutes are reconciled as failed on the next report-list or research request. A second request for the same source is rejected while a recent request is still running.
+
+Never put the Gemini key in a `VITE_*` variable, frontend source, GitHub commit, Vercel frontend environment or browser storage. The Gemini Developer API has its own quota and billing configuration; a Google AI Pro app subscription does not by itself guarantee unlimited API usage. Eligible Google AI Pro subscribers may be able to claim the monthly developer credit through the Google Developer Program Benefits page.
 
 ## Use
 
 1. Sign in to Startup Intelligence Lab.
 2. Open **Public Signals**.
-3. Pick a relevant article and click **Research with AI**.
-4. Review the generated draft, especially company identity, traction, funding, evidence citations and diligence questions.
-5. Keep unsupported claims marked Unverified. Do not treat an AI-generated thesis as an investment recommendation.
+3. Pick a relevant startup article and click **Research with AI**.
+4. Review company identity, product wedge, traction and funding claims, source attribution, risks and diligence questions.
+5. Open the original source and independently verify material claims before promoting a company into Startup Radar or assigning an investment score.
 
 ## Current MVP boundaries
 
 - One public signal is researched per invocation.
-- Web search is used for independent, current corroboration.
-- Reports are saved as drafts; promotion and scoring remain manual.
-- The current source inbox includes general startup, technology and funding articles. It can include large companies or stories that are not investable startups. The identity classifier is expected to flag these rather than silently treating every article as an early-stage company.
+- No Google Search grounding or autonomous live-web diligence is used in the current cost-conscious path.
+- Article extraction may fail or return incomplete text. In that case, the model receives only the publisher, article title and RSS snippet and must treat unsupported facts as unknown.
+- A linked article is not independent corroboration. A publisher repeating a company or investor announcement is not proof that a claim is independently verified.
+- Reports remain drafts. Promotion and investment scoring remain manual.
+- The source inbox can contain large companies, funding roundups or articles unrelated to an investable startup. The model should flag ambiguous or non-company signals rather than force a startup profile.
 - This is an analyst-assistance workflow, not autonomous investment approval.
