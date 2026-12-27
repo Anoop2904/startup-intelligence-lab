@@ -495,8 +495,29 @@ export default function App() {
   return <main className="shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><BrainCircuit size={22}/></div><div><b>STARTUP</b><span>INTELLIGENCE LAB</span></div></div>
-      <nav>{navItems.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); }}><Icon size={17}/>{label}</button>)}</nav>
-      <div className="side-foot">RESEARCH WORKSPACE<br/><span>Evidence before conviction.</span><small>{session.user.email}</small></div>
+      <div className="nav-section-label">WORKSPACE</div>
+      <nav className="primary-nav">
+        {primaryNavItems.map(({ id, label, icon: Icon }) => (
+          <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); setActiveReport(null); }}>
+            <Icon size={17}/><span>{label}</span>{id === 'public-signals' ? <small>{summary.public_signal_count}</small> : null}
+          </button>
+        ))}
+      </nav>
+      <details className="tool-nav" open={researchToolItems.some(item => item.id === activeView)}>
+        <summary><span>Research tools</span><ChevronDown size={15}/></summary>
+        <nav>
+          {researchToolItems.map(({ id, label, icon: Icon }) => (
+            <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); setActiveReport(null); }}>
+              <Icon size={16}/><span>{label}</span>
+            </button>
+          ))}
+        </nav>
+      </details>
+      <div className="side-foot">
+        <span className="side-principle"><ShieldCheck size={14}/> Evidence before conviction</span>
+        <small>{session.user.email}</small>
+        <button className="side-signout" type="button" onClick={signOut}><LogOut size={14}/> Sign out</button>
+      </div>
     </aside>
 
     <section className="content">
