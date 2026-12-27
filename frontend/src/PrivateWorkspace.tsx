@@ -1,0 +1,711 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import type { LucideIcon } from 'lucide-react';
+import {
+  Activity, Archive, ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
+  Building2, ChartNoAxesCombined, ChevronDown, CircleAlert, Database, FileSearch, Globe2,
+  Layers3, ListTodo, LogOut, Mail, Plus, RefreshCw, Search, ShieldCheck,
+  TrendingUp, Rss, Sparkles, X
+} from 'lucide-react';
+import { supabase, supabaseConfigured, supabasePublishableKey } from './lib/supabase';
+
+type View =
+  | 'overview'
+  | 'startup-radar'
+  | 'discovery-queue'
+  | 'evidence'
+  | 'public-signals'
+  | 'market-trends'
+  | 'investment-research'
+  | 'graveyard'
+  | 'sources'
+  | 'operating-manual'
+  | 'research-reports';
+
+type Summary = {
+  startup_count: number;
+  public_signal_count: number;
+  completed_report_count: number;
+  total_report_count: number;
+  evidence_review_count: number;
+  queue_count: number;
+  data_status: string;
+};
+
+type RowRecord = Record<string, unknown>;
+type ColumnSpec = { label: string; key: string; wide?: boolean };
+
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://cxpmavjuqetrycdiskaj.supabase.co';
+const API_BASE = SUPABASE_URL.endsWith('/') ? SUPABASE_URL.slice(0, -1) : SUPABASE_URL;
+const API = import.meta.env.VITE_API_BASE_URL || `${API_BASE}/functions/v1/startup-api`;
+
+const emptySummary: Summary = {
+  startup_count: 0,
+  public_signal_count: 0,
+  completed_report_count: 0,
+  total_report_count: 0,
+  evidence_review_count: 0,
+  queue_count: 0,
+  data_status: 'loading',
+};
+
+const primaryNavItems: { id: View; label: string; icon: LucideIcon }[] = [
+  { id: 'overview', label: 'Overview', icon: Activity },
+  { id: 'public-signals', label: 'Discover', icon: Rss },
+  { id: 'startup-radar', label: 'Startup Radar', icon: Building2 },
+  { id: 'research-reports', label: 'Research Reports', icon: FileSearch },
+];
+
+const researchToolItems: { id: View; label: string; icon: LucideIcon }[] = [
+  { id: 'discovery-queue', label: 'Review Queue', icon: ListTodo },
+  { id: 'evidence', label: 'Evidence Ledger', icon: ShieldCheck },
+  { id: 'market-trends', label: 'Market Trends', icon: TrendingUp },
+  { id: 'investment-research', label: 'Investment Research', icon: BriefcaseBusiness },
+  { id: 'graveyard', label: 'Startup Graveyard', icon: Archive },
+  { id: 'sources', label: 'Source Registry', icon: Globe2 },
+  { id: 'operating-manual', label: 'Operating Manual', icon: BookOpen },
+];
+
+const collectionPaths: Partial<Record<View, string>> = {
+  'startup-radar': '/api/startups?limit=100',
+  'discovery-queue': '/api/discovery-queue',
+  evidence: '/api/evidence',
+  'public-signals': '/api/source-items',
+  'research-reports': '/api/research-reports',
+  'market-trends': '/api/market-trends',
+  'investment-research': '/api/investment-research',
+  graveyard: '/api/graveyard',
+  sources: '/api/sources',
+  'operating-manual': '/api/operating-manual',
+};
+
+const pageMeta: Record<View, { eyebrow: string; title: string; description: string }> = {
+  overview: {
+    eyebrow: 'INVESTMENT INTELLIGENCE',
+    title: 'The signal desk',
+    description: 'A focused view of emerging companies, early traction and the evidence behind each opportunity.',
+  },
+  'startup-radar': {
+    eyebrow: 'CANONICAL COMPANY DATABASE',
+    title: 'Startup Radar',
+    description: 'Screened startups, founder context, traction signals and current research confidence.',
+  },
+  'discovery-queue': {
+    eyebrow: 'INCOMING PUBLIC SIGNALS',
+    title: 'Discovery Queue',
+    description: 'Capture promising leads before they are verified and promoted into the startup radar.',
+  },
+  'public-signals': {
+    eyebrow: 'DISCOVERY INBOX',
+    title: 'Discover',
+    description: 'A curated stream of startup, funding and market signals. Open the source, identify the company and decide what deserves deeper research.',
+  },
+  'research-reports': {
+    eyebrow: 'PERSISTED AI-ASSISTED DILIGENCE',
+    title: 'Research Reports',
+    description: 'Saved company research drafts, source citations, confidence levels and open diligence questions.',
+  },
+  evidence: {
+    eyebrow: 'CLAIM-LEVEL PROVENANCE',
+    title: 'Evidence Ledger',
+    description: 'Trace research claims back to source URLs, retrieval dates and confidence levels.',
+  },
+  'market-trends': {
+    eyebrow: 'SECTOR AND MARKET SIGNALS',
+    title: 'Market Trends',
+    description: 'Track emerging customer behaviour, market shifts and whitespace opportunities.',
+  },
+  'investment-research': {
+    eyebrow: 'DILIGENCE WORKSPACE',
+    title: 'Investment Research',
+    description: 'Investment theses, bull and bear cases, competitive context and diligence questions.',
+  },
+  graveyard: {
+    eyebrow: 'FAILURE AND PIVOT DATABASE',
+    title: 'Startup Graveyard',
+    description: 'Learn from shutdowns, pivots and documented execution or market failures.',
+  },
+  sources: {
+    eyebrow: 'RESEARCH SOURCE CATALOGUE',
+    title: 'Source Registry',
+    description: 'Public source coverage, access constraints, reliability tiers and review cadence.',
+  },
+  'operating-manual': {
+    eyebrow: 'SYSTEM GOVERNANCE',
+    title: 'Operating Manual',
+    description: 'Research scope, evidence standards, deduplication rules and scoring methodology.',
+  },
+};
+
+const columns: Partial<Record<View, ColumnSpec[]>> = {
+  'startup-radar': [
+    { label: 'Company', key: 'name', wide: true },
+    { label: 'Sector', key: 'sector' },
+    { label: 'Stage', key: 'stage' },
+    { label: 'Mandate fit', key: 'mandate_fit' },
+    { label: 'Confidence', key: 'research_confidence' },
+    { label: 'Score', key: 'score' },
+  ],
+  'discovery-queue': [
+    { label: 'Lead', key: 'company_name', wide: true },
+    { label: 'Signal source', key: 'discovery_source' },
+    { label: 'Sector hypothesis', key: 'sector_hypothesis' },
+    { label: 'Verification', key: 'verification_status' },
+    { label: 'Discovered', key: 'discovered_at' },
+  ],
+  'public-signals': [
+    { label: 'Article', key: 'article_title', wide: true },
+    { label: 'Publisher', key: 'source_name' },
+    { label: 'Published', key: 'published_at' },
+    { label: 'Status', key: 'status' },
+    { label: 'Article link', key: 'article_url' },
+    { label: 'AI research', key: 'research_action' },
+  ],
+  'research-reports': [
+    { label: 'Company / opportunity', key: 'company_name', wide: true },
+    { label: 'Report status', key: 'status' },
+    { label: 'Model', key: 'model' },
+    { label: 'Created', key: 'created_at' },
+    { label: 'Open report', key: 'open_report' },
+  ],
+  evidence: [
+    { label: 'Research claim', key: 'claim', wide: true },
+    { label: 'Source URL', key: 'source_url' },
+    { label: 'Source type', key: 'source_type' },
+    { label: 'Confidence', key: 'confidence' },
+    { label: 'Company reported', key: 'company_reported' },
+  ],
+  'market-trends': [
+    { label: 'Trend', key: 'title', wide: true },
+    { label: 'Sector', key: 'sector' },
+    { label: 'Geography', key: 'geography' },
+    { label: 'Signal strength', key: 'signal_strength' },
+    { label: 'Source', key: 'source_url' },
+  ],
+  'investment-research': [
+    { label: 'Research brief', key: 'title', wide: true },
+    { label: 'Company / opportunity', key: 'company_or_opportunity' },
+    { label: 'Research type', key: 'research_type' },
+    { label: 'Status', key: 'status' },
+    { label: 'Updated', key: 'updated_at' },
+  ],
+  graveyard: [
+    { label: 'Company', key: 'company_name', wide: true },
+    { label: 'Sector', key: 'sector' },
+    { label: 'Outcome', key: 'outcome' },
+    { label: 'Shutdown / pivot', key: 'shutdown_or_pivot_year' },
+    { label: 'Website', key: 'website' },
+  ],
+  sources: [
+    { label: 'Source', key: 'name', wide: true },
+    { label: 'Type', key: 'source_type' },
+    { label: 'Reliability', key: 'reliability_tier' },
+    { label: 'Refresh', key: 'refresh_cadence' },
+    { label: 'Active', key: 'active' },
+  ],
+  'operating-manual': [
+    { label: 'Protocol', key: 'rule_title', wide: true },
+    { label: 'Section', key: 'section' },
+    { label: 'Status', key: 'status' },
+    { label: 'Priority', key: 'priority' },
+    { label: 'Version', key: 'version' },
+  ],
+};
+
+function asText(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+function formatDate(value: unknown): string {
+  if (!value) return 'Date unavailable';
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+}
+
+export default function PrivateWorkspace() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [email, setEmail] = useState('');
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [summary, setSummary] = useState<Summary>(emptySummary);
+  const [startupPreview, setStartupPreview] = useState<RowRecord[]>([]);
+  const [recentSignals, setRecentSignals] = useState<RowRecord[]>([]);
+  const [rows, setRows] = useState<RowRecord[]>([]);
+  const [search, setSearch] = useState('');
+  const [loadingData, setLoadingData] = useState(false);
+  const [activeView, setActiveView] = useState<View>('overview');
+  const [showLeadForm, setShowLeadForm] = useState(false);
+  const [leadName, setLeadName] = useState('');
+  const [leadUrl, setLeadUrl] = useState('');
+  const [leadSource, setLeadSource] = useState('');
+  const [leadSignal, setLeadSignal] = useState('');
+  const [researchingSignalId, setResearchingSignalId] = useState<string | null>(null);
+  const [activeReport, setActiveReport] = useState<RowRecord | null>(null);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  async function sendMagicLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    const { error: authError } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        emailRedirectTo: window.location.origin + '/?workspace=private',
+        shouldCreateUser: true,
+      },
+    });
+    setBusy(false);
+    if (authError) setError(authError.message);
+    else setNotice('A secure sign-in link has been sent to your email. Open it in this browser to continue.');
+  }
+
+  async function signOut() {
+    await supabase?.auth.signOut();
+    setSummary(emptySummary);
+    setStartupPreview([]);
+    setRecentSignals([]);
+    setRows([]);
+  }
+
+  async function apiFetch(path: string, accessToken: string, init?: RequestInit) {
+    const response = await fetch(`${API}${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        apikey: supabasePublishableKey,
+        ...(init?.headers || {}),
+      },
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.detail || 'The request could not be completed.');
+    return payload;
+  }
+
+  async function loadOverview(accessToken: string) {
+    setLoadingData(true);
+    setError('');
+    try {
+      const [stats, startupList, signalList] = await Promise.all([
+        apiFetch('/api/dashboard/summary', accessToken),
+        apiFetch('/api/startups?limit=6', accessToken),
+        apiFetch('/api/source-items', accessToken),
+      ]);
+      setSummary(stats);
+      setStartupPreview(startupList.items || []);
+      setRecentSignals(signalList.items || []);
+      setRows([]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to connect to the Startup Intelligence Lab API.');
+      setSummary({ ...emptySummary, data_status: 'unavailable' });
+      setStartupPreview([]);
+      setRecentSignals([]);
+    } finally {
+      setLoadingData(false);
+    }
+  }
+
+  async function loadCollection(view: View, accessToken: string) {
+    const path = collectionPaths[view];
+    if (!path) return;
+    setLoadingData(true);
+    setError('');
+    try {
+      const payload = await apiFetch(path, accessToken);
+      setRows(payload.items || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load this research module.');
+      setRows([]);
+    } finally {
+      setLoadingData(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!session?.access_token) return;
+    if (activeView === 'overview') loadOverview(session.access_token);
+    else loadCollection(activeView, session.access_token);
+    // Search is a local filter over the already loaded records.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.access_token, activeView]);
+
+  async function createLead(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session?.access_token) return;
+    if (!leadName.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      await apiFetch('/api/discovery-queue', session.access_token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          company_name: leadName.trim(),
+          discovery_url: leadUrl.trim() || null,
+          discovery_source: leadSource.trim() || null,
+          discovery_signal: leadSignal.trim() || null,
+          verification_status: 'Unverified',
+        }),
+      });
+      setLeadName('');
+      setLeadUrl('');
+      setLeadSource('');
+      setLeadSignal('');
+      setShowLeadForm(false);
+      await loadCollection('discovery-queue', session.access_token);
+      const stats = await apiFetch('/api/dashboard/summary', session.access_token);
+      setSummary(stats);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to add the discovery lead.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+
+  async function researchSignal(row: RowRecord) {
+    if (!supabase || !session?.access_token) return;
+    const sourceItemId = String(row.id ?? '');
+    if (!sourceItemId) return;
+    setResearchingSignalId(sourceItemId);
+    setActiveReport(null);
+    setError('');
+    try {
+      const { data, error: invocationError } = await supabase.functions.invoke('startup-research', { body: { source_item_id: sourceItemId } });
+      if (invocationError) {
+        let detail = invocationError.message;
+        const httpError = invocationError as unknown as { context?: Response };
+        if (httpError.context) {
+          const body = await httpError.context.json().catch(() => null) as RowRecord | null;
+          if (body?.detail) detail = String(body.detail);
+        }
+        throw new Error(detail);
+      }
+      if (!data?.report) throw new Error(data?.detail || 'The research engine returned an empty report.');
+      setActiveReport(data as RowRecord);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to research this public signal.');
+    } finally {
+      setResearchingSignalId(null);
+    }
+  }
+
+  async function openSavedResearchReport(row: RowRecord) {
+    if (!session?.access_token) return;
+    const reportId = String(row.id ?? '');
+    if (!reportId) return;
+    setResearchingSignalId(reportId);
+    setError('');
+    try {
+      const data = await apiFetch('/api/research-reports/' + encodeURIComponent(reportId), session.access_token);
+      setActiveReport({
+        id: data.id,
+        status: data.status,
+        provider: data.source_context?.provider || "OpenAI",
+        model: data.model,
+        report: data.report,
+        citations: data.citations,
+        source_context: data.source_context,
+        error_summary: data.error_summary,
+        note: data.note,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to open saved research report.');
+    } finally {
+      setResearchingSignalId(null);
+    }
+  }
+
+  const filteredRows = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return rows;
+    return rows.filter(row => JSON.stringify(row).toLowerCase().includes(query));
+  }, [rows, search]);
+
+  const metrics = [
+    { label: 'Companies tracked', value: summary.startup_count, icon: Building2, note: 'Canonical company profiles' },
+    { label: 'Signals captured', value: summary.public_signal_count, icon: Rss, note: 'Articles in the discovery inbox' },
+    { label: 'Reports completed', value: summary.completed_report_count, icon: Sparkles, note: `${summary.total_report_count} report attempts recorded` },
+    { label: 'Claims to verify', value: summary.evidence_review_count, icon: FileSearch, note: 'Unverified evidence items' },
+  ];
+
+  const activeReportUsage = activeReport
+    ? ((activeReport.usage as RowRecord | undefined)
+      ?? (((activeReport.source_context as RowRecord | undefined)?.usage as RowRecord | undefined) ?? undefined))
+    : undefined;
+
+  function renderValue(row: RowRecord, key: string): ReactNode {
+    const value = row[key];
+    if (value === null || value === undefined || value === '') return <span className="cell-muted">—</span>;
+    if (typeof value === 'string' && /^https?:\/\//i.test(value)) {
+      return <a className="source-link" href={value} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={12}/></a>;
+    }
+    if (typeof value === 'boolean') return <span className={value ? 'table-tag good' : 'table-tag'}>{value ? 'Yes' : 'No'}</span>;
+    if (typeof value === 'object') return <span>{JSON.stringify(value)}</span>;
+    if (key === 'research_confidence' || key === 'confidence' || key === 'verification_status' || key === 'status' || key === 'mandate_fit') {
+      return <span className="table-tag">{String(value)}</span>;
+    }
+    return <span>{String(value)}</span>;
+  }
+
+  if (!supabaseConfigured || !supabase) {
+    return <main className="auth-shell"><section className="auth-card">
+      <div className="brand-mark"><BrainCircuit size={24}/></div>
+      <p className="eyebrow">STARTUP INTELLIGENCE LAB</p><h1>Connect your workspace</h1>
+      <p className="auth-copy">The Supabase project configuration is missing from this frontend build.</p>
+      <div className="auth-error">Missing browser-safe Supabase configuration.</div>
+    </section></main>;
+  }
+
+  if (!session) {
+    return <main className="auth-shell"><section className="auth-card">
+      <div className="brand-mark"><BrainCircuit size={24}/></div>
+      <p className="eyebrow">PRIVATE RESEARCH WORKSPACE</p><h1>Welcome back.</h1>
+      <p className="auth-copy">Sign in with a secure, passwordless link to access your startup intelligence workspace.</p>
+      <form className="login-form" onSubmit={sendMagicLink}>
+        <label htmlFor="email">Approved workspace email</label>
+        <div className="email-input"><Mail size={17}/><input id="email" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)}/></div>
+        <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Sending link…' : 'Send secure sign-in link'}</button>
+      </form>
+      {notice && <p className="auth-notice">{notice}</p>}
+      {error && <p className="auth-error">{error}</p>}
+      <p className="auth-foot">Only approved workspace members can access research data.</p>
+    </section></main>;
+  }
+
+  const page = pageMeta[activeView];
+  const currentColumns = columns[activeView] || [];
+  const pageCount = activeView === 'overview' ? startupPreview.length : filteredRows.length;
+
+  return <main className="shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-mark"><BrainCircuit size={22}/></div><div><b>STARTUP</b><span>INTELLIGENCE LAB</span></div></div>
+      <div className="nav-section-label">WORKSPACE</div>
+      <nav className="primary-nav">
+        {primaryNavItems.map(({ id, label, icon: Icon }) => (
+          <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); setActiveReport(null); }}>
+            <Icon size={17}/><span>{label}</span>{id === 'public-signals' ? <small>{summary.public_signal_count}</small> : null}
+          </button>
+        ))}
+      </nav>
+      <details className="tool-nav" open={researchToolItems.some(item => item.id === activeView)}>
+        <summary><span>Research tools</span><ChevronDown size={15}/></summary>
+        <nav>
+          {researchToolItems.map(({ id, label, icon: Icon }) => (
+            <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); setActiveReport(null); }}>
+              <Icon size={16}/><span>{label}</span>
+            </button>
+          ))}
+        </nav>
+      </details>
+      <div className="side-foot">
+        <span className="side-principle"><ShieldCheck size={14}/> Evidence before conviction</span>
+        <small>{session.user.email}</small>
+        <button className="side-signout" type="button" onClick={signOut}><LogOut size={14}/> Sign out</button>
+      </div>
+    </aside>
+
+    <section className="content">
+      <header>
+        <div><p className="eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p className="sub">{page.description}</p></div>
+        <div className="header-actions">
+          <div className={summary.data_status === 'connected' ? 'status live' : 'status'}><i/>{summary.data_status === 'connected' ? 'Database connected' : 'Workspace'}</div>
+          <button className="icon-btn" onClick={() => activeView === 'overview' ? loadOverview(session.access_token) : loadCollection(activeView, session.access_token)} title="Refresh data"><RefreshCw size={16}/></button>
+
+        </div>
+      </header>
+
+      {error && <div className="inline-alert"><CircleAlert size={17}/><span>{error}</span></div>}
+
+      {activeView === 'overview' && <>
+        <section className="command-hero">
+          <div className="command-copy">
+            <span className="hero-kicker"><span/> INDIA · EARLY-STAGE · EVIDENCE-FIRST</span>
+            <h2>Find the companies<br/>worth a closer look.</h2>
+            <p>One workspace to spot emerging startups, understand the signal and decide what deserves deeper diligence.</p>
+            <div className="hero-actions">
+              <button className="primary-btn hero-primary" type="button" onClick={() => setActiveView('public-signals')}>Explore new signals <ArrowRight size={16}/></button>
+              <button className="quiet-btn" type="button" onClick={() => setActiveView('startup-radar')}>View startup radar <ArrowUpRight size={14}/></button>
+            </div>
+          </div>
+          <div className="journey-panel">
+            <p className="eyebrow">FROM SIGNAL TO CONVICTION</p>
+            <div className="journey-step"><span>01</span><div><b>Discover</b><small>Find an emerging company or market signal.</small></div><Rss size={17}/></div>
+            <div className="journey-step"><span>02</span><div><b>Investigate</b><small>Review founders, product, traction and sources.</small></div><FileSearch size={17}/></div>
+            <div className="journey-step"><span>03</span><div><b>Prioritise</b><small>Keep only opportunities worth a closer look.</small></div><TrendingUp size={17}/></div>
+          </div>
+        </section>
+
+        <section className="stats-section">
+          <div className="section-heading-row"><div><p className="eyebrow">THE RESEARCH UNIVERSE</p><h3>At a glance</h3></div><span className="live-note"><i/> Live workspace data</span></div>
+          <div className="metrics">{metrics.map(({label,value,icon:Icon,note})=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={18}/></div><strong>{(value || 0).toLocaleString('en-IN')}</strong><small>{note}</small></article>)}</div>
+        </section>
+
+        <section className="home-grid">
+          <article className="home-panel signals-panel">
+            <div className="panel-heading">
+              <div><p className="eyebrow">WHAT'S HAPPENING NOW</p><h3>Latest signals</h3><p className="panel-subtitle">Recent articles entering the discovery inbox.</p></div>
+              <button className="text-action" type="button" onClick={() => setActiveView('public-signals')}>View all <ArrowUpRight size={14}/></button>
+            </div>
+            <div className="latest-signal-list">
+              {loadingData && <div className="home-empty">Loading latest signals…</div>}
+              {!loadingData && recentSignals.length === 0 && <div className="home-empty">No public signals available yet.</div>}
+              {recentSignals.slice(0,5).map((signal,index) => (
+                <div className="latest-signal" key={String(signal.id || index)}>
+                  <div className="signal-date"><b>{formatDate(signal.published_at).split(' ')[0]}</b><small>{formatDate(signal.published_at).split(' ').slice(1).join(' ')}</small></div>
+                  <div className="signal-details"><div className="signal-source">{asText(signal.source_name)} <span>·</span> Public signal</div><b>{asText(signal.article_title)}</b></div>
+                  <a className="signal-open" href={String(signal.article_url || '#')} target="_blank" rel="noreferrer" aria-label="Open original article"><ArrowUpRight size={15}/></a>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="home-panel radar-panel">
+            <div className="panel-heading">
+              <div><p className="eyebrow">COMPANY UNIVERSE</p><h3>Startup Radar</h3><p className="panel-subtitle">Canonical companies tracked in the workspace.</p></div>
+              <button className="text-action" type="button" onClick={() => setActiveView('startup-radar')}>Open radar <ArrowUpRight size={14}/></button>
+            </div>
+            <div className="radar-list">
+              {loadingData && <div className="home-empty">Loading companies…</div>}
+              {!loadingData && startupPreview.length === 0 && <div className="home-empty">No canonical companies yet.</div>}
+              {startupPreview.slice(0,5).map((company,index) => (
+                <div className="radar-company" key={String(company.id || index)}>
+                  <span className="company-monogram">{String(company.name || '?').trim().slice(0,1).toUpperCase()}</span>
+                  <div className="radar-company-info"><b>{asText(company.name)}</b><small>{asText(company.sector)}{company.stage ? ' · ' + asText(company.stage) : ''}</small></div>
+                  <span className="confidence-tag">{asText(company.research_confidence)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="panel-bottom-note"><ShieldCheck size={14}/> Claims stay traceable. Scores wait for sufficient evidence.</div>
+          </article>
+        </section>
+      </>}
+
+      {activeView !== 'overview' && <>
+        <div className="collection-toolbar">
+          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'WORKSPACE MODULE'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : 'records'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Scan the headlines. Open the source. Research only the companies that merit attention.' : 'Search and review the records in this workspace module.'}</p></div>
+          <div className="collection-actions">
+            <div className="search-form"><Search size={15}/><input aria-label="Filter current records" placeholder={activeView === 'public-signals' ? 'Search companies, articles or publishers…' : 'Filter current records…'} value={search} onChange={e => setSearch(e.target.value)}/>{search && <button type="button" onClick={() => setSearch('')}>Clear</button>}</div>
+            {activeView === 'discovery-queue' && <button className="primary-compact" onClick={() => setShowLeadForm(v => !v)}><Plus size={15}/> Add lead</button>}
+          </div>
+        </div>
+
+        {activeView === 'discovery-queue' && showLeadForm && <form className="lead-form" onSubmit={createLead}>
+          <div className="lead-form-title"><div><p className="eyebrow">NEW PUBLIC LEAD</p><h3>Add to discovery queue</h3></div><button className="icon-btn" type="button" onClick={() => setShowLeadForm(false)}><X size={16}/></button></div>
+          <div className="lead-fields">
+            <label>Company name<input required value={leadName} onChange={e => setLeadName(e.target.value)} placeholder="e.g. Acme AI"/></label>
+            <label>Discovery URL<input type="url" value={leadUrl} onChange={e => setLeadUrl(e.target.value)} placeholder="https://…"/></label>
+            <label>Source<input value={leadSource} onChange={e => setLeadSource(e.target.value)} placeholder="Company blog, funding article…"/></label>
+            <label className="wide-field">Discovery signal<textarea value={leadSignal} onChange={e => setLeadSignal(e.target.value)} placeholder="What public signal makes this startup worth verifying?"/></label>
+          </div>
+          <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Saving lead…' : 'Save to discovery queue'}</button>
+        </form>}
+
+        {(activeView === 'public-signals' || activeView === 'research-reports') && activeReport && <section className="research-report">
+          <div className="research-report-head">
+            <div>
+              <p className="eyebrow">AI-ASSISTED DRAFT DILIGENCE</p>
+              <h3>{asText((activeReport.report as RowRecord).company_name)}</h3>
+              <p>{asText((activeReport.report as RowRecord).description)}</p>
+            </div>
+            <button className="icon-btn" type="button" onClick={() => setActiveReport(null)} title="Close report"><X size={16}/></button>
+          </div>
+          {activeReport.status === 'failed' && <div className="inline-alert"><CircleAlert size={17}/><span>{asText(activeReport.error_summary || 'This research attempt failed. Retry from Public Signals.')}</span></div>}
+          <div className="research-tags">
+            <span>{asText((activeReport.report as RowRecord).sector)}</span>
+            <span>{asText((activeReport.report as RowRecord).mandate_fit)}</span>
+            <span>Confidence: {asText((activeReport.report as RowRecord).research_confidence)}</span>
+            <span>Identity: {asText((activeReport.report as RowRecord).company_identity_status)}</span>
+          </div>
+          <div className="research-grid">
+            <article><h4>Investment thesis</h4><p>{asText((activeReport.report as RowRecord).investment_thesis)}</p></article>
+            <article><h4>Product and problem</h4><p>{asText((activeReport.report as RowRecord).product_and_problem)}</p></article>
+            <article><h4>Market opportunity</h4><p>{asText((activeReport.report as RowRecord).market_opportunity)}</p></article>
+            <article><h4>Business model</h4><p>{asText((activeReport.report as RowRecord).business_model)}</p></article>
+            <article><h4>Traction signals</h4><p>{asText((activeReport.report as RowRecord).traction_summary)}</p></article>
+            <article><h4>Funding context</h4><p>{asText((activeReport.report as RowRecord).funding_summary)}</p></article>
+            <article><h4>Competitive landscape</h4><p>{asText((activeReport.report as RowRecord).competitive_landscape)}</p></article>
+            <article><h4>Key risks</h4><p>{Array.isArray((activeReport.report as RowRecord).key_risks) ? ((activeReport.report as RowRecord).key_risks as string[]).join(' • ') : 'Not established'}</p></article>
+            <article><h4>Diligence questions</h4><p>{Array.isArray((activeReport.report as RowRecord).diligence_questions) ? ((activeReport.report as RowRecord).diligence_questions as string[]).join(' • ') : 'Not established'}</p></article>
+          </div>
+          <div className="research-evidence">
+            <h4>Sources returned by live web research</h4>
+            {(() => {
+              const sourceContext = activeReport.source_context as RowRecord | undefined;
+              return typeof sourceContext?.article_url === 'string' && sourceContext.article_url.startsWith('http')
+                ? <p><a href={sourceContext.article_url} target="_blank" rel="noreferrer">Original discovery signal: {asText(sourceContext.article_title)} <ArrowUpRight size={12}/></a></p>
+                : null;
+            })()}
+            <div className="citation-list">
+              {Array.isArray(activeReport.citations) && (activeReport.citations as RowRecord[]).map((item,index) => <a key={index} href={String(item.url)} target="_blank" rel="noreferrer">{asText(item.title)} <ArrowUpRight size={12}/></a>)}
+            </div>
+            <h4>Claim-level evidence</h4>
+            {Array.isArray((activeReport.report as RowRecord).evidence) && ((activeReport.report as RowRecord).evidence as RowRecord[]).map((item,index) => <div className="evidence-item" key={index}>
+              <p>{asText(item.claim)}</p><small>{item.company_reported ? 'Company-reported' : 'Third-party sourced'} · {asText(item.confidence)}</small>
+              {typeof item.source_url === 'string' && item.source_url.startsWith('http') ? <a href={item.source_url} target="_blank" rel="noreferrer">{asText(item.source_title)} <ArrowUpRight size={12}/></a> : <span className="table-tag">Unverified source</span>}
+            </div>)}
+          </div>
+          <p className="research-disclaimer">
+            {asText(activeReport.note)} · Provider: {asText(activeReport.provider || 'OpenAI')} · Model: {asText(activeReport.model)}
+            {activeReportUsage && <> · Web searches: {asText(activeReportUsage.web_search_calls)} · Tokens: {Number(activeReportUsage.total_tokens || 0).toLocaleString('en-IN')} · Estimated API usage: ${Number(activeReportUsage.estimated_cost_usd || 0).toFixed(5)}</>}
+          </p>
+        </section>}
+
+        {activeView === 'public-signals' ? (
+          <section className="signal-feed" aria-label="Public startup signals">
+            {loadingData && <div className="feed-empty">Loading the discovery inbox…</div>}
+            {!loadingData && filteredRows.length === 0 && <div className="feed-empty"><Rss size={24}/><b>No matching signals</b><span>Try a different search or clear the filter.</span></div>}
+            {!loadingData && filteredRows.map((row,index) => (
+              <article className="signal-card" key={String(row.id || index)}>
+                <div className="signal-card-main">
+                  <div className="signal-card-meta"><span className="publisher-label">{asText(row.source_name)}</span><span>·</span><span>{formatDate(row.published_at)}</span><span className="signal-status">{asText(row.status || 'New')}</span></div>
+                  <h3>{asText(row.article_title)}</h3>
+                  {row.article_snippet ? <p>{asText(row.article_snippet)}</p> : <p className="signal-muted">Open the original article to review the full signal.</p>}
+                  <div className="signal-card-actions">
+                    {typeof row.article_url === 'string' && row.article_url.startsWith('http') ? <a className="source-link" href={row.article_url} target="_blank" rel="noreferrer">Read original source <ArrowUpRight size={13}/></a> : null}
+                    <span className="signal-review-note">Unverified · Review before promotion</span>
+                  </div>
+                </div>
+                <div className="signal-card-cta">
+                  <span>COMPANY SCREENING</span>
+                  <button className="primary-compact research-action" type="button" onClick={() => researchSignal(row)} disabled={researchingSignalId === String(row.id)}>
+                    <Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Researching…' : 'Research with AI'}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </section>
+        ) : (
+          <div className="table-panel module-table">
+            <div className="table-head" style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+              {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
+            </div>
+            {loadingData && <div className="empty-state">Loading records…</div>}
+            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
+            {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+              {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' || col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => col.key === 'research_action' ? researchSignal(row) : openSavedResearchReport(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Opening…' : col.key === 'research_action' ? 'Research with AI' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
+            </div>)}
+          </div>
+        )}
+        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : activeView === 'research-reports' ? 'Saved reports remain drafts until human review. Open a report to inspect its analysis and citations.' : 'Records are loaded from the Supabase database.'}</p>
+      </>}
+
+      <footer>STARTUP INTELLIGENCE LAB <span>PRIVATE RESEARCH WORKSPACE · EVIDENCE BEFORE CONVICTION</span></footer>
+    </section>
+  </main>;
+}
