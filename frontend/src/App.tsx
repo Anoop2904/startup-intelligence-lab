@@ -598,9 +598,9 @@ export default function App() {
 
       {activeView !== 'overview' && <>
         <div className="collection-toolbar">
-          <div><p className="eyebrow">WORKSPACE MODULE</p><h3>{pageCount.toLocaleString('en-IN')} records</h3></div>
+          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'WORKSPACE MODULE'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : 'records'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Scan the headlines. Open the source. Research only the companies that merit attention.' : 'Search and review the records in this workspace module.'}</p></div>
           <div className="collection-actions">
-            <div className="search-form"><Search size={15}/><input aria-label="Filter current records" placeholder="Filter current records…" value={search} onChange={e => setSearch(e.target.value)}/><button type="button" onClick={() => setSearch('')}>Clear</button></div>
+            <div className="search-form"><Search size={15}/><input aria-label="Filter current records" placeholder={activeView === 'public-signals' ? 'Search companies, articles or publishers…' : 'Filter current records…'} value={search} onChange={e => setSearch(e.target.value)}/>{search && <button type="button" onClick={() => setSearch('')}>Clear</button>}</div>
             {activeView === 'discovery-queue' && <button className="primary-compact" onClick={() => setShowLeadForm(v => !v)}><Plus size={15}/> Add lead</button>}
           </div>
         </div>
@@ -666,16 +666,42 @@ export default function App() {
           </p>
         </section>}
 
-        <div className="table-panel module-table">
-          <div className="table-head" style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
-            {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
+        {activeView === 'public-signals' ? (
+          <section className="signal-feed" aria-label="Public startup signals">
+            {loadingData && <div className="feed-empty">Loading the discovery inbox…</div>}
+            {!loadingData && filteredRows.length === 0 && <div className="feed-empty"><Rss size={24}/><b>No matching signals</b><span>Try a different search or clear the filter.</span></div>}
+            {!loadingData && filteredRows.map((row,index) => (
+              <article className="signal-card" key={String(row.id || index)}>
+                <div className="signal-card-main">
+                  <div className="signal-card-meta"><span className="publisher-label">{asText(row.source_name)}</span><span>·</span><span>{formatDate(row.published_at)}</span><span className="signal-status">{asText(row.status || 'New')}</span></div>
+                  <h3>{asText(row.article_title)}</h3>
+                  {row.article_snippet ? <p>{asText(row.article_snippet)}</p> : <p className="signal-muted">Open the original article to review the full signal.</p>}
+                  <div className="signal-card-actions">
+                    {typeof row.article_url === 'string' && row.article_url.startsWith('http') ? <a className="source-link" href={row.article_url} target="_blank" rel="noreferrer">Read original source <ArrowUpRight size={13}/></a> : null}
+                    <span className="signal-review-note">Unverified · Review before promotion</span>
+                  </div>
+                </div>
+                <div className="signal-card-cta">
+                  <span>COMPANY SCREENING</span>
+                  <button className="primary-compact research-action" type="button" onClick={() => researchSignal(row)} disabled={researchingSignalId === String(row.id)}>
+                    <Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Researching…' : 'Research with AI'}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </section>
+        ) : (
+          <div className="table-panel module-table">
+            <div className="table-head" style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+              {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
+            </div>
+            {loadingData && <div className="empty-state">Loading records…</div>}
+            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
+            {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+              {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' || col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => col.key === 'research_action' ? researchSignal(row) : openSavedResearchReport(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Opening…' : col.key === 'research_action' ? 'Research with AI' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
+            </div>)}
           </div>
-          {loadingData && <div className="empty-state">Loading records…</div>}
-          {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
-          {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
-            {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' || col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => col.key === 'research_action' ? researchSignal(row) : openSavedResearchReport(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Opening…' : col.key === 'research_action' ? 'Research with AI' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
-          </div>)}
-        </div>
+        )}
         <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : activeView === 'research-reports' ? 'Saved reports remain drafts until human review. Open a report to inspect its analysis and citations.' : 'Records are loaded from the Supabase database.'}</p>
       </>}
 
