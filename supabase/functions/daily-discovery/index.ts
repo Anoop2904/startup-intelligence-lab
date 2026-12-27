@@ -81,7 +81,7 @@ function decodeXml(value: string): string {
 
 function elementText(xml: string, tag: string): string {
   const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = xml.match(new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)</${escaped}>`, "i"));
+  const match = xml.match(new RegExp(`<${escaped}(?:\s[^>]*)?>([\s\\S]*?)</${escaped}>`, "i"));
   if (!match) return "";
   return decodeXml(match[1]).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -101,13 +101,13 @@ const feeds = [
 ];
 
 const EXCLUDED_SIGNAL_PATTERN =
-  /\\b(mutual funds?|stock markets?|share prices?|sensex|nifty|equity funds?|portfolio returns?|personal finance|tax planning|tax bill|tds rates?|f\\s*&\\s*o|futures? and options|commodity prices?|market outlook|technical analysis|sip returns?|fixed deposits?)\\b/i;
+  /\b(mutual funds?|stock markets?|share prices?|sensex|nifty|equity funds?|portfolio returns?|personal finance|tax planning|tax bill|tds rates?|f\s*&\s*o|futures? and options|commodity prices?|market outlook|technical analysis|sip returns?|fixed deposits?)\b/i;
 
 const RELEVANT_SIGNAL_PATTERN =
-  /\\b(start[- ]?ups?|founders?|entrepreneurs?|funding|raises?|raised|seed round|series [a-h]|venture capital|artificial intelligence|\\bai\\b|saas|deep[- ]tech|fintech|healthtech|climatetech|space[- ]tech|robotics|semiconductors?|enterprise tech|b2b|product launch|accelerator|incubator|dpiit|revenue growth|acquisition|acquires|venture debt)\\b/i;
+  /\b(start[- ]?ups?|founders?|entrepreneurs?|funding|raises?|raised|seed round|series [a-h]|venture capital|artificial intelligence|\bai\b|saas|deep[- ]tech|fintech|healthtech|climatetech|space[- ]tech|robotics|semiconductors?|enterprise tech|b2b|product launch|accelerator|incubator|dpiit|revenue growth|acquisition|acquires|venture debt)\b/i;
 
 function isLikelyStartupSignal(item: { title: string; description: string; searchQuery: string }) {
-  const text = (item.title + " " + item.description).replace(/\\s+/g, " ").trim();
+  const text = (item.title + " " + item.description).replace(/\s+/g, " ").trim();
   if (EXCLUDED_SIGNAL_PATTERN.test(text)) return false;
   if (item.searchQuery === "ET Entrepreneur Funding") return RELEVANT_SIGNAL_PATTERN.test(text);
   return RELEVANT_SIGNAL_PATTERN.test(text);
