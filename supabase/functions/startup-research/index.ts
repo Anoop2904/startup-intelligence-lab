@@ -378,7 +378,7 @@ Deno.serve(async (req: Request) => {
       report,
       citations,
       evidence_count: Array.isArray(report.evidence) ? report.evidence.length : 0,
-      note: "Research is saved as a draft. Review every material claim before promoting the company into Startup Radar or assigning an investment score."
+      note: "Article-led first-pass research draft based only on the selected public article and extracted text; no live Search grounding was used. Verify material claims against additional primary and independent sources before promoting the company into Startup Radar or assigning an investment score."
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown research error.";
