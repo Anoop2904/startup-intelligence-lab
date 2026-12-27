@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+
+const PrivateWorkspace = lazy(() => import('./PrivateWorkspace'));
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity, ArrowRight, ArrowUpRight, BrainCircuit, Building2, CircleAlert,
@@ -209,7 +211,7 @@ function formatDate(value: unknown): string {
   return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 }
 
-export default function App() {
+function PublicWorkspace() {
   const [error, setError] = useState('');
   const [summary, setSummary] = useState<Summary>(emptySummary);
   const [startupPreview, setStartupPreview] = useState<RowRecord[]>([]);
@@ -523,4 +525,19 @@ export default function App() {
       <footer>STARTUP INTELLIGENCE LAB <span>PUBLIC DEMO · READ-ONLY · EVIDENCE BEFORE CONVICTION</span></footer>
     </section>
   </main>;
+}
+
+
+export default function App() {
+  const isPrivateWorkspace = new URLSearchParams(window.location.search).get('workspace') === 'private';
+
+  if (isPrivateWorkspace) {
+    return (
+      <Suspense fallback={<main className="auth-shell"><section className="auth-card"><p className="eyebrow">PRIVATE WORKSPACE</p><h1>Loading owner tools…</h1></section></main>}>
+        <PrivateWorkspace />
+      </Suspense>
+    );
+  }
+
+  return <PublicWorkspace />;
 }

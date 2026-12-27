@@ -105,6 +105,8 @@ The production frontend is designed to open directly from the Vercel link. Recru
 
 Paid AI research, writes, lead creation, workspace membership details and operating/admin modules remain protected. This prevents a public visitor from consuming OpenAI credits or changing research records. A public demo visit does not send an authentication email.
 
+The owner-only workspace is available at `https://startup-intelligence-lab.vercel.app/?workspace=private`. This route loads the existing passwordless sign-in and private research controls only when explicitly opened. Do not send the private route to recruiters.
+
 ## Local development
 
 ### Backend (optional local API)
