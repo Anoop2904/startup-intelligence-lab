@@ -40,7 +40,7 @@ The production project currently contains 18 public tables.
 
 ## Public viewer and private operations
 
-The recruiter-facing frontend opens directly from the Vercel URL. It does not request an email, create an account or send an OTP. The public interface exposes only Overview, Discover, Startup Radar and Research Reports.
+The recruiter-facing frontend opens directly from the Vercel URL. It does not request an email, create an account or send an OTP. The public interface exposes only Overview, Discover, Startup Radar and Research Reports. The original protected workspace is retained as a lazily loaded owner-only route at `/?workspace=private`; the public default route never loads its auth client or email form.
 
 The public `/api/public/*` routes are explicitly allowlisted, GET-only projections:
 1. `/api/public/overview` returns aggregate counts and a small public company/signal preview.
