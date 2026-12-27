@@ -84,9 +84,9 @@ Last inspected Edge Function versions:
 
 | Function | Version | Purpose |
 |---|---:|---|
-| `startup-api` | 6 | Authenticated application API and research report reads |
-| `daily-discovery` | 8 | Scheduled public-signal collection |
-| `startup-research` | 10 | OpenAI live-web research and evidence-backed report saving |
+| `startup-api` | 9 | Public read-only demo API plus authenticated private operations |
+| `daily-discovery` | 10 | Scheduled public-signal collection |
+| `startup-research` | 13 | Protected OpenAI live-web research and evidence-backed report saving |
 
 All three functions were active at the last inspection. The Edge Function gateway has JWT verification disabled. `startup-api` exposes a small, explicit public GET-only route set before its member check; all private routes and `startup-research` continue to validate authenticated workspace membership.
 
