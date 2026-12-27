@@ -1,0 +1,37 @@
+# Startup Intelligence Lab
+
+> Startup Intelligence Lab is an evidence-first workspace for discovering emerging Indian startups, reviewing public signals, inspecting company profiles and prioritising opportunities for deeper investment research.
+
+## Public pages
+
+- Interactive public demo: https://startup-intelligence-lab.vercel.app/
+- Static product overview: https://startup-intelligence-lab.vercel.app/review/
+
+## Product workflow
+
+1. Discover public startup, funding, technology and market signals.
+2. Resolve a signal to the relevant company and connect it to a tracked company profile.
+3. Review product, founder, traction, funding and market claims with source references and confidence labels.
+4. Prioritise companies for deeper human diligence.
+
+## Public workspace
+
+- Overview: product purpose, current workspace metrics, recent signals and tracked companies.
+- Discover: public article feed with original publisher links.
+- Startup Radar: tracked company profiles and screening context.
+- Research Reports: completed reports only.
+
+## Current public snapshot
+
+As of 28 December 2026, the workspace contains 34 tracked company profiles and 170 public signals. No AI research reports have been published in the shared demo snapshot yet. Live AI report generation remains restricted to the private owner workspace until API billing is enabled and reports have completed review.
+
+## Evidence principles
+
+- Distinguish company-reported statements from third-party reporting and unverified claims.
+- Keep material claims traceable to source references.
+- Treat automated research as analyst assistance, not autonomous investment approval.
+- Public access is read-only and cannot trigger paid AI research or alter records.
+
+## Access
+
+The public demo requires no sign-in or email verification.
