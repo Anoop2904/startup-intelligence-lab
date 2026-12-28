@@ -516,11 +516,15 @@ a { color: var(--accent); }
   .sil-drawer-action-row .sil-button { flex: 1 1 30%; }
 }
 @media print {
+  @page { margin: 14mm; }
   body { background: white !important; }
-  .sil-sidebar, .sil-topbar, .sil-alert, .sil-overlay, .sil-modal-overlay, .sil-toast,
+  .sil-sidebar, .sil-topbar, .sil-alert, .sil-modal-overlay, .sil-toast,
   .sil-drawer-action-row, .sil-rationale-field, .sil-analyst-editor-entry, .sil-editor-panel { display: none !important; }
   .sil-app { display: block; background: white; }
   .sil-main { width: 100%; }
   .sil-page { max-width: none; padding: 0; }
+  .sil-overlay { position: static; display: block; overflow: visible; background: white; backdrop-filter: none; }
+  .sil-company-drawer { width: 100%; height: auto; overflow: visible; padding: 0; box-shadow: none; background: white; }
+  .sil-drawer-header, .sil-company-summary, .sil-profile-grid section, .sil-score-breakdown { break-inside: avoid; }
   .sil-week-card, .sil-graveyard-card, .sil-shortlist-card { break-inside: avoid; }
 }
