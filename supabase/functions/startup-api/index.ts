@@ -71,7 +71,7 @@ async function hashPublicClient(req: Request): Promise<string> {
   return Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
-async function checkPublicActionQuota(req: Request, action: "research" | "lead", clientLimit: number, globalLimit: number) {
+async function checkPublicActionQuota(req: Request, action: "research" | "lead" | "decision", clientLimit: number, globalLimit: number) {
   const clientHash = await hashPublicClient(req);
   return await admin.rpc("consume_public_action_quota", {
     p_client_hash: clientHash,
@@ -79,6 +79,18 @@ async function checkPublicActionQuota(req: Request, action: "research" | "lead",
     p_client_limit: clientLimit,
     p_global_limit: globalLimit,
   });
+}
+
+async function hashWorkspaceActor(req: Request): Promise<string | null> {
+  const workspaceId = req.headers.get("x-workspace-id") ?? "";
+  if (!/^[0-9a-f-]{36}$/i.test(workspaceId)) return null;
+  const forwarded = req.headers.get("cf-connecting-ip")
+    ?? req.headers.get("x-real-ip")
+    ?? req.headers.get("x-forwarded-for")?.split(",")[0]
+    ?? "unknown";
+  const material = (forwarded.trim() || "unknown") + "|" + workspaceId + "|" + SERVICE_ROLE_KEY;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(material));
+  return Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
 function safeInteger(value: string | null, fallback: number, min: number, max: number) {
@@ -381,7 +393,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       admin.from("startups")
         .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,updated_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,funding_stage_verified,research_stage,score_breakdown_text,evidence_count,evidence_quality,last_researched,last_verified")
         .eq("id", startupId).maybeSingle(),
-      admin.from("founders").select("id,name,role,profile_url").eq("startup_id", startupId),
+      admin.from("founders").select("id,name,role,profile_url,public_email,contact_url,contact_source_url,contact_confidence,contact_verified_at").eq("startup_id", startupId),
       admin.from("evidence").select("id,claim,source_url,source_type,company_reported,retrieved_at,confidence,notes").eq("startup_id", startupId).order("retrieved_at", { ascending: false }).limit(50),
       admin.from("startup_scores").select("id,total,category,breakdown,evidence_complete,scored_at").eq("startup_id", startupId).order("scored_at", { ascending: false }).limit(10),
     ]);
@@ -549,6 +561,71 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return response({ detail: "Unable to add this lead to the discovery queue." }, 400);
     }
     return response({ item: data }, 201);
+  }
+
+  // Partner shortlist is personal to this browser workspace. Recruiters and
+  // the owner use the same product, but anonymous visitors do not overwrite
+  // another person's recommendations.
+  if (req.method === "GET" && path === "/api/startup-decisions") {
+    const actorHash = await hashWorkspaceActor(req);
+    if (!actorHash) return response({ detail: "A workspace ID is required. Refresh the page and try again." }, 400);
+    const { data, error } = await admin.from("startup_decisions")
+      .select("id,startup_id,decision,rationale,created_at,updated_at,startups(id,name,website,sector,stage,headquarters,mandate_fit,research_confidence)")
+      .eq("actor_hash", actorHash)
+      .order("updated_at", { ascending: false })
+      .limit(100);
+    if (error) {
+      console.error("Partner shortlist lookup failed:", error.message);
+      return response({ detail: "Unable to load this workspace's partner shortlist." }, 503);
+    }
+    return response({ items: data ?? [], total: data?.length ?? 0 });
+  }
+
+  if (req.method === "POST" && path === "/api/startup-decisions") {
+    let body: Record<string, unknown>;
+    try { body = await req.json(); }
+    catch { return response({ detail: "Send a valid JSON request body." }, 400); }
+
+    const startupId = String(body.startup_id ?? "");
+    const decision = String(body.decision ?? "");
+    const rationale = typeof body.rationale === "string" ? body.rationale.trim().slice(0, 1200) : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(startupId)) {
+      return response({ detail: "A valid company profile is required." }, 422);
+    }
+    if (!["watchlist", "recommended_for_diligence", "passed", "removed"].includes(decision)) {
+      return response({ detail: "Choose Watchlist, Recommend for partner review, Pass or Remove." }, 422);
+    }
+    const actorHash = await hashWorkspaceActor(req);
+    if (!actorHash) return response({ detail: "A workspace ID is required. Refresh the page and try again." }, 400);
+
+    let quota;
+    try { quota = await checkPublicActionQuota(req, "decision", 25, 500); }
+    catch { return response({ detail: "Unable to verify shortlist update usage." }, 503); }
+    if (quota.error) return response({ detail: "Shortlist updates are temporarily unavailable." }, 503);
+    const quotaRow = Array.isArray(quota.data) ? quota.data[0] : null;
+    if (!quotaRow?.allowed) return response({ detail: "This browser or the public workspace has reached today's shortlist update limit." }, 429);
+
+    if (decision === "removed") {
+      const { error } = await admin.from("startup_decisions")
+        .delete().eq("startup_id", startupId).eq("actor_hash", actorHash);
+      if (error) return response({ detail: "Unable to remove this company from the shortlist." }, 400);
+      return response({ removed: true, startup_id: startupId });
+    }
+
+    const { data, error } = await admin.from("startup_decisions").upsert({
+      startup_id: startupId,
+      actor_hash: actorHash,
+      decision,
+      rationale: rationale || null,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "startup_id,actor_hash" })
+      .select("id,startup_id,decision,rationale,created_at,updated_at")
+      .single();
+    if (error || !data) {
+      console.error("Partner shortlist update failed:", error?.message);
+      return response({ detail: "Unable to save this shortlist decision." }, 400);
+    }
+    return response({ item: data }, 200);
   }
 
   const auth = await requireMember(req);
