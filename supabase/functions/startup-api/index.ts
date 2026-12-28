@@ -156,7 +156,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const startupId = publicStartupMatch[1];
       const [startupResult, evidenceResult] = await Promise.all([
         admin.from("startups")
-          .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,evidence_count,evidence_quality,last_researched,last_verified")
+          .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,evidence_count,evidence_quality,last_researched,last_verified")
           .eq("id", startupId)
           .maybeSingle(),
         admin.from("evidence")
