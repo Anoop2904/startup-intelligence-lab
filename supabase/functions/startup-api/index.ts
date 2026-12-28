@@ -63,6 +63,41 @@ function safeInteger(value: string | null, fallback: number, min: number, max: n
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 }
 
+type PublicStartupRow = Record<string, unknown> & { id: string };
+
+async function addPublicScoreReadiness(rows: PublicStartupRow[]) {
+  const ids = rows.map((row) => row.id).filter(Boolean);
+  if (ids.length === 0) return { items: rows, error: null };
+
+  const { data, error } = await admin
+    .from("startup_scores")
+    .select("startup_id,total,evidence_complete,scored_at")
+    .in("startup_id", ids)
+    .order("scored_at", { ascending: false });
+
+  if (error) return { items: [], error };
+
+  const latestByStartup = new Map<string, Record<string, unknown>>();
+  for (const score of data ?? []) {
+    const id = String(score.startup_id ?? "");
+    if (id && !latestByStartup.has(id)) latestByStartup.set(id, score as Record<string, unknown>);
+  }
+
+  return {
+    items: rows.map((row) => {
+      const latest = latestByStartup.get(row.id);
+      const evidenceComplete = latest?.evidence_complete === true;
+      return {
+        ...row,
+        score_status: !latest ? "Not scored yet" : evidenceComplete ? "Evidence complete" : "Evidence incomplete",
+        public_score: evidenceComplete ? Number(latest?.total ?? 0) : null,
+        score_updated_at: latest?.scored_at ?? null,
+      };
+    }),
+    error: null,
+  };
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -76,37 +111,71 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (req.method !== "GET") return response({ detail: "The public demo is read-only." }, 405);
 
     if (path === "/api/public/overview") {
-      const [all, publicSignals, completedReports, evidenceToVerify, startupRows, signalRows] = await Promise.all([
+      const [all, publicSignals, completedReports, consumerAi, incompleteScores, startupRows, signalRows] = await Promise.all([
         admin.from("startups").select("id", { count: "exact", head: true }),
         admin.from("source_items").select("id", { count: "exact", head: true }),
         admin.from("startup_research_reports").select("id", { count: "exact", head: true }).eq("status", "completed"),
-        admin.from("evidence").select("id", { count: "exact", head: true }).eq("confidence", "Unverified"),
+        admin.from("startups").select("id", { count: "exact", head: true }).eq("sector", "Consumer + AI"),
+        admin.from("startup_scores").select("id", { count: "exact", head: true }).eq("evidence_complete", false),
         admin.from("startups")
           .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at")
+          .eq("sector", "Consumer + AI")
           .order("created_at", { ascending: false })
           .limit(5),
         admin.from("source_items")
-          .select("id,source_name,article_title,article_url,article_snippet,published_at,discovered_at,status")
-          .order("discovered_at", { ascending: false })
+          .select("id,source_name,article_title,article_url,article_snippet,published_at,discovered_at")
+          .order("published_at", { ascending: false, nullsFirst: false })
           .limit(5),
       ]);
-      const failed = [all, publicSignals, completedReports, evidenceToVerify, startupRows, signalRows].find((r) => r.error)?.error;
+      const failed = [all, publicSignals, completedReports, consumerAi, incompleteScores, startupRows, signalRows].find((r) => r.error)?.error;
       if (failed) {
         console.error("Public overview query failed:", failed.message);
         return response({ detail: "Unable to load the public research overview." }, 503);
+      }
+      const enriched = await addPublicScoreReadiness((startupRows.data ?? []) as PublicStartupRow[]);
+      if (enriched.error) {
+        console.error("Public score-readiness query failed:", enriched.error.message);
+        return response({ detail: "Unable to load company screening status." }, 503);
       }
       return response({
         summary: {
           startup_count: all.count ?? 0,
           public_signal_count: publicSignals.count ?? 0,
           completed_report_count: completedReports.count ?? 0,
-          total_report_count: completedReports.count ?? 0,
-          evidence_review_count: evidenceToVerify.count ?? 0,
-          queue_count: 0,
+          consumer_ai_count: consumerAi.count ?? 0,
+          incomplete_score_count: incompleteScores.count ?? 0,
           data_status: "connected",
         },
-        startups: startupRows.data ?? [],
+        startups: enriched.items,
         signals: signalRows.data ?? [],
+      });
+    }
+
+    const publicStartupMatch = path.match(/^\/api\/public\/startups\/([0-9a-f-]{36})$/i);
+    if (publicStartupMatch) {
+      const startupId = publicStartupMatch[1];
+      const [startupResult, evidenceResult] = await Promise.all([
+        admin.from("startups")
+          .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,evidence_count,evidence_quality,last_researched,last_verified")
+          .eq("id", startupId)
+          .maybeSingle(),
+        admin.from("evidence")
+          .select("claim,source_url,source_type,company_reported,retrieved_at,confidence")
+          .eq("startup_id", startupId)
+          .order("retrieved_at", { ascending: false })
+          .limit(25),
+      ]);
+      if (startupResult.error || evidenceResult.error) {
+        console.error("Public startup detail query failed:", startupResult.error?.message ?? evidenceResult.error?.message);
+        return response({ detail: "Unable to load this company profile." }, 503);
+      }
+      if (!startupResult.data) return response({ detail: "Company profile not found." }, 404);
+      const enriched = await addPublicScoreReadiness([startupResult.data as PublicStartupRow]);
+      if (enriched.error) return response({ detail: "Unable to load company screening status." }, 503);
+      return response({
+        ...enriched.items[0],
+        evidence: evidenceResult.data ?? [],
+        read_only: true,
       });
     }
 
@@ -115,7 +184,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const offset = safeInteger(url.searchParams.get("offset"), 0, 0, 1_000_000);
       const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
       let query = admin.from("startups").select(
-        "id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at",
+        "id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,evidence_count,evidence_quality,last_researched,last_verified",
         { count: "exact" },
       );
       if (q) query = query.ilike("name", `%${q}%`);
@@ -126,11 +195,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
         console.error("Public startup list failed:", error.message);
         return response({ detail: "Unable to load public startup records." }, 503);
       }
-      return response({ items: data ?? [], total: count ?? 0, limit, offset, read_only: true });
+      const enriched = await addPublicScoreReadiness((data ?? []) as PublicStartupRow[]);
+      if (enriched.error) {
+        console.error("Public score-readiness query failed:", enriched.error.message);
+        return response({ detail: "Unable to load company screening status." }, 503);
+      }
+      return response({ items: enriched.items, total: count ?? 0, limit, offset, read_only: true });
     }
 
     if (path === "/api/public/source-items") {
-      const limit = safeInteger(url.searchParams.get("limit"), 100, 1, 100);
+      const limit = safeInteger(url.searchParams.get("limit"), 200, 1, 250);
       const { data, error, count } = await admin.from("source_items")
         .select("id,source_name,source_type,article_title,article_url,article_snippet,published_at,discovered_at,status", { count: "exact" })
         .order("discovered_at", { ascending: false })
@@ -145,7 +219,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (path === "/api/public/research-reports") {
       const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
       const { data, error, count } = await admin.from("startup_research_reports")
-        .select("id,source_item_id,company_name,status,model,created_at", { count: "exact" })
+        .select("id,company_name,status,report,citations,created_at", { count: "exact" })
         .eq("status", "completed")
         .order("created_at", { ascending: false })
         .limit(limit);
@@ -153,7 +227,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
         console.error("Public research report list failed:", error.message);
         return response({ detail: "Unable to load published research reports." }, 503);
       }
-      return response({ items: data ?? [], total: count ?? 0, read_only: true });
+      const items = (data ?? []).map((item) => {
+        const report = item.report && typeof item.report === "object"
+          ? item.report as Record<string, unknown>
+          : {};
+        return {
+          id: item.id,
+          company_name: item.company_name || report.company_name || "Company research",
+          status: "completed",
+          created_at: item.created_at,
+          citation_count: Array.isArray(item.citations) ? item.citations.length : 0,
+        };
+      });
+      return response({ items, total: count ?? 0, read_only: true });
     }
 
     const publicReportMatch = path.match(/^\/api\/public\/research-reports\/([0-9a-f-]{36})$/i);
@@ -171,11 +257,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const context = data.source_context && typeof data.source_context === "object"
         ? data.source_context as Record<string, unknown>
         : {};
+      const report = data.report && typeof data.report === "object"
+        ? data.report as Record<string, unknown>
+        : {};
       return response({
         id: data.id,
-        company_name: data.company_name,
+        company_name: data.company_name || report.company_name || "Company research",
         status: "completed",
-        report: data.report,
+        report,
         citations: data.citations,
         source_context: {
           publisher: context.publisher ?? null,
