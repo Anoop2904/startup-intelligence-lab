@@ -436,7 +436,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
     const { data, error, count } = await admin.from("startup_research_reports")
       .select("id,source_item_id,startup_id,company_name,status,report,source_context,created_at")
-      .eq("status", "completed")
+      .in("status", ["completed", "running", "failed"])
       .order("created_at", { ascending: false })
       .limit(limit);
     if (error) {
@@ -450,9 +450,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const context = item.source_context && typeof item.source_context === "object"
         ? item.source_context as Record<string, unknown>
         : {};
-      const humanReviewed = report.human_reviewed === true
+      const humanReviewed = item.status === "completed" && (
+        report.human_reviewed === true
         || report.analyst_reviewed === true
-        || context.review_status === "human_reviewed";
+        || context.review_status === "human_reviewed"
+      );
       return {
         id: item.id,
         source_item_id: item.source_item_id,
