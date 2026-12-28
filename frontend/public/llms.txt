@@ -57,3 +57,40 @@ The recruiter can browse these modules and run AI company research without signi
 ## Current data snapshot
 
 The workspace has previously been loaded with 34 company profiles and 172 public signals. Live reports may change this count as recruiters run research through the shared application. Always use the live application metrics for the latest state.
+
+## Inc42-inspired sourcing workflow
+
+The product borrows proven startup-database patterns such as filterable company discovery, saved searches, company snapshots and leadership context, but organises them around an early-stage VC workflow rather than a general-purpose startup directory.
+
+### Startup Radar
+- Search the tracked company universe.
+- Filter by sector, funding stage, mandate fit and research confidence.
+- Sort by company name, stage, confidence or recent addition.
+- Save and reapply personal searches in the browser.
+- Switch between card and dense list views.
+- Open a company profile to inspect product, customer, business model, founder background, traction, competition, risks and claim-level evidence.
+
+### Partner Shortlist
+- Each visitor gets a personal workspace identifier stored in their browser.
+- A company can be marked Watchlist, Recommend for partner review or Passed.
+- Decisions and rationale are stored separately per browser workspace. They do not overwrite the owner's shortlist or another recruiter's decisions.
+- “Recommend for partner review” is a human decision, not an automated AI recommendation or an investment instruction.
+
+### Founder and leadership outreach
+- Company profiles list known founders and their roles.
+- The product can run AI-assisted live web research for a company specifically to find current founders, CEO and relevant business leaders.
+- LinkedIn/profile URLs, published business emails and official company contact pages are accepted only when the exact URL is present in the web-research citation set.
+- Contact details carry a confidence label and supporting source URL.
+- The application never infers email formats, fabricates social URLs or exposes private phone numbers.
+- Users can draft and edit a tailored introduction, copy it, or open a mail draft only when a published business email is available. Messages are never sent automatically.
+
+### AI research endpoints
+- Signal research: POST to `startup-research` with `source_item_id`.
+- Company and founder-contact research: POST to `startup-research` with `startup_id`.
+- Both use the same OpenAI Responses API workflow, live web search, structured outputs and citation validation.
+- Company-level research reports link to the canonical startup record.
+- Founder contact updates are persisted to the existing founders table only after source validation.
+
+### Current founder contact coverage
+
+At the time this workflow was implemented, the database contained 66 founder records and none had a LinkedIn/profile URL. Contact coverage therefore starts as “Not researched”; the product does not fabricate contacts to make the UI look populated.
