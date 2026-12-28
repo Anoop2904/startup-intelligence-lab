@@ -348,14 +348,16 @@ export default function PrivateWorkspace() {
     setLoadingData(true);
     setError('');
     try {
-      const [stats, startupList, signalList] = await Promise.all([
+      const [stats, startupList, signalList, shortlist] = await Promise.all([
         apiFetch('/api/dashboard/summary', accessToken),
         apiFetch('/api/startups?limit=100', accessToken),
         apiFetch('/api/source-items', accessToken),
+        apiFetch('/api/startup-decisions', accessToken),
       ]);
       setSummary(stats);
       setStartupPreview(startupList.items || []);
       setRecentSignals(signalList.items || []);
+      setDecisions(shortlist.items || []);
       setRows([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to connect to the Startup Intelligence Lab API.');
@@ -535,6 +537,42 @@ export default function PrivateWorkspace() {
     } catch {
       setError('Clipboard access was blocked. Select and copy the draft manually.');
     }
+  }
+
+  function saveRadarSearch() {
+    const label = savedSearchName.trim() || `Saved search ${savedSearches.length + 1}`;
+    const next = [{
+      name: label.slice(0, 60),
+      query: search,
+      sector: sectorFilter,
+      stage: stageFilter,
+      fit: fitFilter,
+      confidence: confidenceFilter,
+    }, ...savedSearches.filter(item => item.name !== label)].slice(0, 12);
+    setSavedSearches(next);
+    setSelectedSavedSearch(label);
+    setSavedSearchName('');
+  }
+
+  function applyRadarSearch(name: string) {
+    setSelectedSavedSearch(name);
+    const saved = savedSearches.find(item => item.name === name);
+    if (!saved) return;
+    setSearch(saved.query);
+    setSectorFilter(saved.sector);
+    setStageFilter(saved.stage);
+    setFitFilter(saved.fit);
+    setConfidenceFilter(saved.confidence);
+  }
+
+  function clearRadarFilters() {
+    setSearch('');
+    setSectorFilter('');
+    setStageFilter('');
+    setFitFilter('');
+    setConfidenceFilter('');
+    setSortMode('recent');
+    setSelectedSavedSearch('');
   }
 
   async function researchSignal(row: RowRecord) {
