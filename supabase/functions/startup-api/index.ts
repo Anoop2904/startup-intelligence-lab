@@ -58,6 +58,29 @@ async function requireMember(req: Request) {
   return { user: authData.user, member };
 }
 
+async function hashPublicClient(req: Request): Promise<string> {
+  const forwarded = req.headers.get("cf-connecting-ip")
+    ?? req.headers.get("x-real-ip")
+    ?? req.headers.get("x-forwarded-for")?.split(",")[0]
+    ?? "unknown";
+  const material = forwarded.trim() || "unknown";
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(material + "|" + SERVICE_ROLE_KEY),
+  );
+  return Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+async function checkPublicActionQuota(req: Request, action: "research" | "lead", clientLimit: number, globalLimit: number) {
+  const clientHash = await hashPublicClient(req);
+  return await admin.rpc("consume_public_action_quota", {
+    p_client_hash: clientHash,
+    p_action: action,
+    p_client_limit: clientLimit,
+    p_global_limit: globalLimit,
+  });
+}
+
 function safeInteger(value: string | null, fallback: number, min: number, max: number) {
   const parsed = Number.parseInt(value ?? "", 10);
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
@@ -280,6 +303,252 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     return response({ detail: "Public route not found." }, 404);
+  }
+
+  // Unified recruiter workspace: the full research surface is public to browse.
+  // Every endpoint below uses an explicit column projection. Authenticated owner
+  // writes and destructive operations remain behind requireMember further down.
+  if (req.method === "GET" && path === "/health") {
+    const { error } = await admin.from("startups").select("id", { head: true, count: "exact" });
+    return error ? response({ status: "error" }, 503) : response({ status: "ok", database: "connected" });
+  }
+
+  if (req.method === "GET" && path === "/api/dashboard/summary") {
+    const [all, publicSignals, completedReports, totalReports, evidenceToVerify, queue, consumerAi, incompleteScores] = await Promise.all([
+      admin.from("startups").select("id", { count: "exact", head: true }),
+      admin.from("source_items").select("id", { count: "exact", head: true }),
+      admin.from("startup_research_reports").select("id", { count: "exact", head: true }).eq("status", "completed"),
+      admin.from("startup_research_reports").select("id", { count: "exact", head: true }),
+      admin.from("evidence").select("id", { count: "exact", head: true }).eq("confidence", "Unverified"),
+      admin.from("discovery_queue").select("id", { count: "exact", head: true }).eq("status", "Queued"),
+      admin.from("startups").select("id", { count: "exact", head: true }).eq("sector", "Consumer + AI"),
+      admin.from("startup_scores").select("id", { count: "exact", head: true }).eq("evidence_complete", false),
+    ]);
+    const failed = [all, publicSignals, completedReports, totalReports, evidenceToVerify, queue, consumerAi, incompleteScores].find((item) => item.error)?.error;
+    if (failed) {
+      console.error("Public workspace summary failed:", failed.message);
+      return response({ detail: "Unable to load the workspace summary." }, 503);
+    }
+    return response({
+      startup_count: all.count ?? 0,
+      public_signal_count: publicSignals.count ?? 0,
+      completed_report_count: completedReports.count ?? 0,
+      total_report_count: totalReports.count ?? 0,
+      evidence_review_count: evidenceToVerify.count ?? 0,
+      queue_count: queue.count ?? 0,
+      consumer_ai_count: consumerAi.count ?? 0,
+      incomplete_score_count: incompleteScores.count ?? 0,
+      data_status: "connected",
+      access_mode: "public_interactive",
+    });
+  }
+
+  if (req.method === "GET" && path === "/api/startups") {
+    const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
+    const offset = safeInteger(url.searchParams.get("offset"), 0, 0, 1_000_000);
+    const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
+    let query = admin.from("startups").select(
+      "id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,evidence_count,evidence_quality,last_researched,last_verified,startup_scores(total,category,evidence_complete,scored_at)",
+      { count: "exact" },
+    );
+    if (q) query = query.ilike("name", `%${q}%`);
+    const { data, error, count } = await query
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (error) {
+      console.error("Public startup list failed:", error.message);
+      return response({ detail: "Unable to load startup records." }, 503);
+    }
+    const items = (data ?? []).map((row: Record<string, unknown>) => {
+      const scores = (row.startup_scores as Array<{ total: number | null; category: string | null; evidence_complete: boolean; scored_at: string }> ?? [])
+        .sort((a, b) => b.scored_at.localeCompare(a.scored_at));
+      const latest = scores[0];
+      const { startup_scores: _scores, ...startup } = row;
+      return {
+        ...startup,
+        score: latest?.evidence_complete ? latest.total : null,
+        score_category: latest?.evidence_complete ? latest.category : null,
+        score_status: !latest ? "Not scored yet" : latest.evidence_complete ? "Evidence complete" : "Evidence incomplete",
+      };
+    });
+    return response({ items, total: count ?? 0, limit, offset, read_only: false });
+  }
+
+  const publicStartupIdMatch = path.match(/^\/api\/startups\/([0-9a-f-]{36})$/i);
+  if (req.method === "GET" && publicStartupIdMatch) {
+    const startupId = publicStartupIdMatch[1];
+    const [startupResult, founderResult, evidenceResult, scoresResult] = await Promise.all([
+      admin.from("startups")
+        .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,updated_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,funding_stage_verified,research_stage,score_breakdown_text,evidence_count,evidence_quality,last_researched,last_verified")
+        .eq("id", startupId).maybeSingle(),
+      admin.from("founders").select("id,name,role,profile_url").eq("startup_id", startupId),
+      admin.from("evidence").select("id,claim,source_url,source_type,company_reported,retrieved_at,confidence,notes").eq("startup_id", startupId).order("retrieved_at", { ascending: false }).limit(50),
+      admin.from("startup_scores").select("id,total,category,breakdown,evidence_complete,scored_at").eq("startup_id", startupId).order("scored_at", { ascending: false }).limit(10),
+    ]);
+    const failed = [startupResult, founderResult, evidenceResult, scoresResult].find((item) => item.error)?.error;
+    if (failed) {
+      console.error("Public startup profile failed:", failed.message);
+      return response({ detail: "Unable to load this company profile." }, 503);
+    }
+    if (!startupResult.data) return response({ detail: "Startup not found." }, 404);
+    const scores = (scoresResult.data ?? []).map((item) => ({
+      ...item,
+      total: item.evidence_complete ? item.total : null,
+      category: item.evidence_complete ? item.category : null,
+    }));
+    const latest = scores[0];
+    return response({
+      startup: {
+        ...startupResult.data,
+        score: latest?.total ?? null,
+        score_status: !latest ? "Not scored yet" : latest.evidence_complete ? "Evidence complete" : "Evidence incomplete",
+      },
+      founders: founderResult.data ?? [],
+      evidence: evidenceResult.data ?? [],
+      scores,
+      read_only: true,
+    });
+  }
+
+  if (req.method === "GET" && path === "/api/source-items") {
+    const limit = safeInteger(url.searchParams.get("limit"), 200, 1, 250);
+    const { data, error, count } = await admin.from("source_items")
+      .select("id,source_name,source_type,article_title,article_url,article_snippet,published_at,discovered_at,status", { count: "exact" })
+      .order("discovered_at", { ascending: false })
+      .limit(limit);
+    if (error) return response({ detail: "Unable to load public signals." }, 503);
+    return response({ items: data ?? [], total: count ?? 0 });
+  }
+
+  if (req.method === "GET" && path === "/api/research-reports") {
+    const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
+    const { data, error, count } = await admin.from("startup_research_reports")
+      .select("id,source_item_id,startup_id,company_name,status,model,created_at,updated_at")
+      .in("status", ["completed", "running", "failed"])
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) {
+      console.error("Public research report list failed:", error.message);
+      return response({ detail: "Unable to load research reports." }, 503);
+    }
+    return response({
+      items: (data ?? []).map((item) => ({
+        ...item,
+        error_summary: item.status === "failed" ? "This research attempt did not complete. Retry the source signal." : null,
+      })),
+      total: count ?? 0,
+    });
+  }
+
+  const publicResearchReportMatch = path.match(/^\/api\/research-reports\/([0-9a-f-]{36})$/i);
+  if (req.method === "GET" && publicResearchReportMatch) {
+    const { data, error } = await admin.from("startup_research_reports")
+      .select("id,source_item_id,startup_id,company_name,status,model,report,citations,source_context,created_at,updated_at")
+      .eq("id", publicResearchReportMatch[1])
+      .maybeSingle();
+    if (error) return response({ detail: "Unable to load this research report." }, 503);
+    if (!data) return response({ detail: "Research report not found." }, 404);
+    if (data.status !== "completed") {
+      return response({
+        id: data.id,
+        company_name: data.company_name,
+        status: data.status,
+        error_summary: data.status === "failed" ? "This research attempt did not complete. Retry the source signal." : null,
+        created_at: data.created_at,
+      });
+    }
+    return response({
+      ...data,
+      note: "Live-web, AI-assisted first-pass VC screening draft. Verify material claims against the cited sources before relying on them.",
+    });
+  }
+
+  const publicCollections: Record<string, { table: string; select: string; order: string; ascending?: boolean }> = {
+    "/api/discovery-queue": {
+      table: "discovery_queue",
+      select: "id,company_name,discovery_url,discovery_source,status,discovered_at,discovery_signal,sector_hypothesis,stage_hypothesis,verification_status,verification_notes,canonical_startup_record_id,promoted_to_radar",
+      order: "discovered_at",
+    },
+    "/api/evidence": {
+      table: "evidence",
+      select: "id,startup_id,claim,source_url,source_type,company_reported,retrieved_at,confidence,notes",
+      order: "retrieved_at",
+    },
+    "/api/market-trends": {
+      table: "market_trends",
+      select: "id,title,sector,geography,trend_summary,market_implication,signal_strength,source_id,source_url,observed_at,created_at,consumer_behaviour_signal,supporting_evidence,potential_startup_opportunities,existing_startup_implications,counterarguments_unknowns,confidence",
+      order: "created_at",
+    },
+    "/api/investment-research": {
+      table: "investment_research",
+      select: "id,startup_id,title,research_type,investment_thesis,key_risks,recommendation,status,created_at,updated_at,company_or_opportunity,market_and_market_size,why_now,product_and_customer_insight,business_model_and_distribution,competitive_landscape,relevant_failure_comparisons,bull_case,bear_case_and_risks,key_diligence_questions,evidence_urls",
+      order: "created_at",
+    },
+    "/api/graveyard": {
+      table: "startup_graveyard",
+      select: "id,startup_id,company_name,website,closure_status,reason,shutdown_date,last_known_stage,notes,evidence_urls,recorded_at,founded_year,shutdown_or_pivot_year,outcome,original_product,target_customer,business_model,documented_failure_factors,analytical_hypotheses,market_and_competitive_context,lessons_for_founders_and_investors,evidence_confidence,last_researched,sector",
+      order: "recorded_at",
+    },
+    "/api/sources": {
+      table: "sources",
+      select: "id,name,source_type,base_url,reliability_notes,active,created_at,coverage_and_use,access_method,reliability_tier,refresh_cadence,limitations_notes,last_checked",
+      order: "created_at",
+    },
+    "/api/operating-manual": {
+      table: "operating_manual_rules",
+      select: "id,section,rule_title,rule_text,priority,status,effective_from,updated_at,version",
+      order: "priority",
+      ascending: true,
+    },
+  };
+
+  if (req.method === "GET" && publicCollections[path]) {
+    const config = publicCollections[path];
+    const { data, error } = await admin.from(config.table)
+      .select(config.select)
+      .order(config.order, { ascending: config.ascending ?? false })
+      .limit(150);
+    if (error) {
+      console.error("Public workspace collection failed:", config.table, error.message);
+      return response({ detail: "Unable to load this workspace module." }, 503);
+    }
+    return response({ items: data ?? [], total: (data ?? []).length, read_only: true });
+  }
+
+  if (req.method === "POST" && path === "/api/discovery-queue") {
+    let body: Record<string, unknown>;
+    try {
+      body = await req.json();
+    } catch {
+      return response({ detail: "Send a valid JSON request body." }, 400);
+    }
+    const companyName = typeof body.company_name === "string" ? body.company_name.trim() : "";
+    const discoveryUrl = typeof body.discovery_url === "string" ? body.discovery_url.trim() : "";
+    if (!companyName || companyName.length > 200) return response({ detail: "A company name between 1 and 200 characters is required." }, 422);
+    if (discoveryUrl && !/^https?:\/\//i.test(discoveryUrl)) return response({ detail: "Discovery URL must be an HTTP or HTTPS link." }, 422);
+    let quota;
+    try {
+      quota = await checkPublicActionQuota(req, "lead", 10, 100);
+    } catch {
+      return response({ detail: "Unable to verify public lead-creation usage." }, 503);
+    }
+    if (quota.error) return response({ detail: "Public lead creation is temporarily unavailable." }, 503);
+    const quotaRow = Array.isArray(quota.data) ? quota.data[0] : null;
+    if (!quotaRow?.allowed) return response({ detail: "The public lead-creation limit has been reached for today. Try again tomorrow." }, 429);
+
+    const { data, error } = await admin.from("discovery_queue").insert({
+      company_name: companyName,
+      discovery_url: discoveryUrl || null,
+      discovery_source: typeof body.discovery_source === "string" ? body.discovery_source.slice(0, 200) : null,
+      discovery_signal: typeof body.discovery_signal === "string" ? body.discovery_signal.slice(0, 4000) : null,
+      verification_status: "Unverified",
+      status: "Queued",
+    }).select("id,company_name,discovery_url,discovery_source,status,discovered_at,discovery_signal,sector_hypothesis,stage_hypothesis,verification_status,verification_notes,canonical_startup_record_id,promoted_to_radar").single();
+    if (error || !data) {
+      console.error("Public discovery lead insert failed:", error?.message);
+      return response({ detail: "Unable to add this lead to the discovery queue." }, 400);
+    }
+    return response({ item: data }, 201);
   }
 
   const auth = await requireMember(req);
