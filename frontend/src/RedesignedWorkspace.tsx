@@ -717,27 +717,26 @@ export default function RedesignedWorkspace() {
   }
 
   return <div className="sil-app">
-    <aside className="sil-sidebar">
+    <header className="sil-sidebar sil-app-header">
       <div className="sil-brand">
         <div className="sil-brand-mark"><Activity size={19}/></div>
-        <div><b>Startup Intelligence</b><span>Lab</span></div>
+        <div><b>Startup Intelligence</b><span>Lab · Investor workspace</span></div>
       </div>
-      <div className="sil-nav-label">Workspace</div>
       <nav className="sil-navigation" aria-label="Main navigation">
         {navItems.map(item => {
           const Icon = item.icon;
-          return <button type="button" key={item.id} className={view === item.id ? 'active' : ''} onClick={() => { setView(item.id); setError(''); }}>
+          return <button type="button" key={item.id} className={view === item.id ? 'active' : ''} aria-current={view === item.id ? 'page' : undefined} onClick={() => { setView(item.id); setError(''); }}>
             <Icon size={17}/><span>{item.label}</span>
             {item.id === 'discover' && signals.length > 0 ? <small>{signals.length}</small> : null}
           </button>;
         })}
       </nav>
       <div className="sil-sidebar-bottom">
-        <div className="sil-sidebar-note"><ShieldCheck size={15}/><span>Evidence-led decisions</span></div>
+        <div className="sil-sidebar-note"><ShieldCheck size={15}/><span>Evidence-led</span></div>
         {session ? <button type="button" className="sil-account-button" onClick={signOut}><LogOut size={15}/> Sign out</button>
           : <button type="button" className="sil-account-button" onClick={() => { setSigninOpen(true); setSigninMessage(''); }}><LogIn size={15}/> Analyst sign in</button>}
       </div>
-    </aside>
+    </header>
 
     <div className="sil-main">
       <header className="sil-topbar">
