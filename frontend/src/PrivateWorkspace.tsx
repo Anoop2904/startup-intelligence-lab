@@ -304,6 +304,7 @@ export default function PrivateWorkspace() {
   const [outreachSubject, setOutreachSubject] = useState('');
   const [outreachBody, setOutreachBody] = useState('');
   const [outreachCopied, setOutreachCopied] = useState(false);
+  const [decisionRationale, setDecisionRationale] = useState('');
   const [showLeadForm, setShowLeadForm] = useState(false);
   const [leadName, setLeadName] = useState('');
   const [leadUrl, setLeadUrl] = useState('');
@@ -1044,6 +1045,106 @@ export default function PrivateWorkspace() {
         )}
         <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : activeView === 'research-reports' ? 'Saved reports remain drafts until human review. Open a report to inspect its analysis and citations.' : 'Records are loaded from the Supabase database.'}</p>
       </>}
+
+      {selectedStartup && <div className="drawer-backdrop startup-drawer-backdrop" onClick={() => {setSelectedStartup(null);setStartupDetail(null);setActiveFounder(null);setOutreachBody('');}}>
+        <aside className="company-drawer startup-profile-drawer" role="dialog" aria-modal="true" aria-label="Startup company profile" onClick={e=>e.stopPropagation()}>
+          <div className="drawer-head">
+            <div>
+              <p className="eyebrow">STARTUP PROFILE · INVESTMENT SCREENING</p>
+              <h2>{asText(startupDetailRecord?.name || selectedStartup.name)}</h2>
+              <p>{asText(startupDetailRecord?.description || selectedStartup.description)}</p>
+            </div>
+            <button className="icon-btn" type="button" aria-label="Close company profile" onClick={()=>{setSelectedStartup(null);setStartupDetail(null);setActiveFounder(null);setOutreachBody('');}}><X size={16}/></button>
+          </div>
+          {loadingStartupDetail && <div className="drawer-loading">Loading company, founder and evidence records…</div>}
+          {!loadingStartupDetail && startupDetailRecord && <>
+            <div className="drawer-meta">
+              <span>{asText(startupDetailRecord.sector)}</span>
+              <span>{asText(startupDetailRecord.stage)}</span>
+              <span>{asText(startupDetailRecord.headquarters)}</span>
+              <span>{asText(startupDetailRecord.mandate_fit)} mandate fit</span>
+            </div>
+            <div className="startup-profile-topline">
+              <span><i/> {asText(startupDetailRecord.research_confidence)} research confidence</span>
+              <span>{asText(startupDetailRecord.score_status || 'Not scored yet')}</span>
+              {typeof startupDetailRecord.website === 'string' && startupDetailRecord.website.startsWith('http') ? <a href={startupDetailRecord.website} target="_blank" rel="noreferrer">Company website <ExternalLink size={12}/></a> : null}
+            </div>
+
+            <section className="profile-decision-panel">
+              <div><p className="eyebrow">YOUR INVESTMENT DECISION</p><h3>{selectedDecision?.decision === 'recommended_for_diligence' ? 'Recommended for partner review' : selectedDecision?.decision === 'watchlist' ? 'On your watchlist' : selectedDecision?.decision === 'passed' ? 'Passed for now' : 'Not yet evaluated'}</h3><p>This is your review decision, not an automated investment recommendation. It is saved to your own browser workspace.</p></div>
+              <label className="decision-rationale-field">Investment rationale<textarea rows={3} value={decisionRationale || String(selectedDecision?.rationale || '')} onChange={e=>setDecisionRationale(e.target.value)} placeholder="What makes this company worth a closer look? What needs to be true?"/></label>
+              <div className="profile-decision-actions">
+                <button type="button" className={selectedDecision?.decision === 'watchlist'?'selected':''} onClick={()=>saveStartupDecision(String(startupDetailRecord.id), 'watchlist', decisionRationale || String(selectedDecision?.rationale || ''))} disabled={savingDecision}><Bookmark size={14}/> Watchlist</button>
+                <button type="button" className="recommend-decision" onClick={()=>saveStartupDecision(String(startupDetailRecord.id), 'recommended_for_diligence', decisionRationale || String(selectedDecision?.rationale || ''))} disabled={savingDecision}><CheckCircle2 size={14}/> Recommend for partner review</button>
+                <button type="button" className={selectedDecision?.decision === 'passed'?'selected':''} onClick={()=>saveStartupDecision(String(startupDetailRecord.id), 'passed', decisionRationale || String(selectedDecision?.rationale || ''))} disabled={savingDecision}>Pass</button>
+              </div>
+              {savingDecision && <span className="decision-saving-note">Saving your decision…</span>}
+            </section>
+
+            <div className="drawer-section-grid">
+              <section><h3>Product & problem</h3><p>{asText(startupDetailRecord.product_and_problem || startupDetailRecord.description)}</p></section>
+              <section><h3>Founder background</h3><p>{asText(startupDetailRecord.founder_background)}</p></section>
+              <section><h3>Target customer</h3><p>{asText(startupDetailRecord.target_customer)}</p></section>
+              <section><h3>Business model & distribution</h3><p>{asText(startupDetailRecord.business_model)} · {asText(startupDetailRecord.distribution_strategy)}</p></section>
+              <section><h3>Traction signals</h3><p>{asText(startupDetailRecord.traction_signals)}</p></section>
+              <section><h3>Competitive landscape</h3><p>{asText(startupDetailRecord.competitors)}</p></section>
+              <section><h3>Investment thesis</h3><p>{asText(startupDetailRecord.why_interesting || startupDetailRecord.investment_thesis)}</p></section>
+              <section><h3>Key risks</h3><p>{asText(startupDetailRecord.key_risks || startupDetailRecord.key_investment_risks)}</p></section>
+            </div>
+
+            <section className="founder-contact-section">
+              <div className="founder-section-heading">
+                <div><p className="eyebrow">FOUNDER & LEADERSHIP</p><h3>Who should you speak to?</h3><p>Publicly verifiable professional contact routes only. No guessed emails or private contact details.</p></div>
+                <span className="founder-count">{startupFounders.length} people</span>
+              </div>
+              {startupFounders.length === 0 && <div className="founder-empty">No founder records are linked to this company yet. Run founder research after adding the company to your partner-review shortlist.</div>}
+              {startupFounders.map((founder,index)=>{
+                const profile=typeof founder.profile_url==='string' && founder.profile_url.startsWith('http') ? founder.profile_url : '';
+                const email=typeof founder.public_email==='string' && founder.public_email.includes('@') ? founder.public_email : '';
+                const contact=typeof founder.contact_url==='string' && founder.contact_url.startsWith('http') ? founder.contact_url : '';
+                const source=typeof founder.contact_source_url==='string' && founder.contact_source_url.startsWith('http') ? founder.contact_source_url : '';
+                const confidence=String(founder.contact_confidence || 'Not researched');
+                return <article className="founder-contact-card" key={String(founder.id || index)}>
+                  <span className="founder-avatar">{String(founder.name || '?').trim().slice(0,1).toUpperCase()}</span>
+                  <div className="founder-contact-main">
+                    <b>{asText(founder.name)}</b><small>{asText(founder.role)}</small>
+                    <span className={confidence==='Verified'?'founder-verified':confidence==='Partially verified'?'founder-partial':'founder-not-found'}>{confidence==='Verified'?<CheckCircle2 size={12}/>:<ShieldCheck size={12}/>} {confidence}</span>
+                    <div className="founder-contact-links">
+                      {profile ? <a href={profile} target="_blank" rel="noreferrer"><Linkedin size={13}/> LinkedIn / profile</a> : null}
+                      {email ? <a href={'mailto:'+email}><Mail size={13}/> {email}</a> : null}
+                      {contact ? <a href={contact} target="_blank" rel="noreferrer"><ExternalLink size={13}/> Official contact</a> : null}
+                      {source ? <a href={source} target="_blank" rel="noreferrer" className="contact-source-link">Contact source ↗</a> : null}
+                    </div>
+                  </div>
+                  <button type="button" className="founder-draft-button" onClick={()=>startOutreach(founder)}><MessageSquare size={13}/> Draft outreach</button>
+                </article>;
+              })}
+              {selectedDecision?.decision === 'recommended_for_diligence' ? <div className="founder-research-action">
+                <div><b>Find verified public contacts</b><small>Search current public sources for founders, leadership and published business contact routes. Results are saved to this company profile.</small></div>
+                <button type="button" className="primary-btn" onClick={researchFounderContacts} disabled={founderResearching}>{founderResearching?<><RefreshCw size={14}/> Researching contacts…</>:<><Search size={14}/> Research founder contacts</>}</button>
+              </div> : <div className="founder-unlock-note"><ShieldCheck size={15}/> Mark this company “Recommend for partner review” to unlock the dedicated founder-contact research action.</div>}
+            </section>
+
+            <section className="drawer-evidence">
+              <div className="drawer-section-title"><h3>Evidence & sources</h3><span>{Array.isArray(startupDetail?.evidence)?startupDetail.evidence.length:0} claims on file</span></div>
+              {Array.isArray(startupDetail?.evidence) && startupDetail.evidence.length>0 ? (startupDetail.evidence as RowRecord[]).map((item,index)=><article className="drawer-evidence-item" key={String(item.id||index)}>
+                <p>{asText(item.claim)}</p><div><span>{asText(item.source_type)}</span><span className="evidence-state">{asText(item.confidence)}</span><span>{item.company_reported?'Company reported':'Third-party / public'}</span></div>
+                {typeof item.source_url==='string'&&item.source_url.startsWith('http')?<a href={item.source_url} target="_blank" rel="noreferrer">View source <ExternalLink size={12}/></a>:<span className="drawer-empty">No validated source URL attached.</span>}
+              </article>) : <p className="drawer-empty">No claim-level evidence has been attached to this company yet.</p>}
+            </section>
+
+            {activeFounder && <section className="outreach-composer">
+              <div className="outreach-composer-head"><div><p className="eyebrow">FOUNDER OUTREACH</p><h3>Prepare an introduction</h3><p>Review and personalise this message before sending. Nothing is sent automatically.</p></div><button className="icon-btn" type="button" onClick={()=>setActiveFounder(null)}><X size={15}/></button></div>
+              <label>Subject<input value={outreachSubject} onChange={e=>setOutreachSubject(e.target.value)}/></label>
+              <label>Message<textarea rows={8} value={outreachBody} onChange={e=>setOutreachBody(e.target.value)}/></label>
+              <div className="outreach-composer-actions">
+                <button type="button" className="primary-btn" onClick={copyOutreachDraft}><Copy size={14}/> {outreachCopied?'Copied':'Copy outreach draft'}</button>
+                {typeof activeFounder.public_email==='string'&&activeFounder.public_email.includes('@')?<a className="outreach-mail-link" href={'mailto:'+encodeURIComponent(String(activeFounder.public_email))+'?subject='+encodeURIComponent(outreachSubject)+'&body='+encodeURIComponent(outreachBody)}><Mail size={14}/> Open email draft</a>:typeof activeFounder.contact_url==='string'&&activeFounder.contact_url.startsWith('http')?<a className="outreach-mail-link" href={String(activeFounder.contact_url)} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Open official contact</a>:null}
+              </div>
+            </section>}
+          </>}
+        </aside>
+      </div>}
 
       <footer>STARTUP INTELLIGENCE LAB <span>ONE WORKSPACE · INTERACTIVE RESEARCH · EVIDENCE BEFORE CONVICTION</span></footer>
     </section>
