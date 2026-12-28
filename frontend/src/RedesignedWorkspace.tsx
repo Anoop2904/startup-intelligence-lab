@@ -189,6 +189,7 @@ export default function RedesignedWorkspace() {
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const [query, setQuery] = useState('');
+  const [globalQuery, setGlobalQuery] = useState('');
   const [sectorFilter, setSectorFilter] = useState('Consumer + AI');
   const [stageFilter, setStageFilter] = useState('');
   const [cityFilter, setCityFilter] = useState('');
@@ -497,11 +498,31 @@ export default function RedesignedWorkspace() {
     setSelectedSavedView(name);
     const found = savedViews.find(item => item.name === name);
     if (!found) return;
+    setTrackedOnly(false);
     setQuery(found.query);
     setSectorFilter(found.sector);
     setStageFilter(found.stage);
     setCityFilter(found.city);
     setNextStepFilter(found.nextStep);
+  }
+
+  function removeSavedView(name: string) {
+    setSavedViews(current => current.filter(item => item.name !== name));
+    if (selectedSavedView === name) setSelectedSavedView('');
+    setToast('Saved view removed.');
+  }
+
+  function submitGlobalSearch() {
+    const value = globalQuery.trim();
+    if (!value) return;
+    setQuery(value);
+    setTrackedOnly(false);
+    setSectorFilter('');
+    setStageFilter('');
+    setCityFilter('');
+    setNextStepFilter('');
+    setSelectedSavedView('');
+    setView('radar');
   }
 
   function clearRadarFilters() {
@@ -721,11 +742,15 @@ export default function RedesignedWorkspace() {
     <div className="sil-main">
       <header className="sil-topbar">
         <div className="sil-breadcrumb">India <span>/</span> Consumer AI <span>/</span> {navItems.find(item => item.id === view)?.label || 'Workspace'}</div>
+        <form className="sil-global-search" onSubmit={event => { event.preventDefault(); submitGlobalSearch(); }}>
+          <Search size={15}/>
+          <input aria-label="Search all companies" value={globalQuery} onChange={event => setGlobalQuery(event.target.value)} placeholder="Search companies…" />
+          <kbd>↵</kbd>
+        </form>
         <div className="sil-topbar-actions">
           <span className="sil-data-counts">
-            {Number(summary.startup_count || companies.length) > 0 ? Number(summary.startup_count || companies.length).toLocaleString('en-IN') + ' companies' : ''}
-            {Number(summary.startup_count || companies.length) > 0 && Number(summary.public_signal_count || signals.length) > 0 ? ' · ' : ''}
-            {Number(summary.public_signal_count || signals.length) > 0 ? Number(summary.public_signal_count || signals.length).toLocaleString('en-IN') + ' signals' : ''}
+            {Number(summary.startup_count || companies.length).toLocaleString('en-IN')} companies
+            {' · '}{Number(summary.public_signal_count || signals.length).toLocaleString('en-IN')} signals
           </span>
           <button type="button" className="sil-icon-button" title="Refresh workspace" onClick={() => loadWorkspace(false)} disabled={refreshing}><RefreshCw size={16} className={refreshing ? 'sil-spin' : ''}/></button>
         </div>
@@ -746,7 +771,7 @@ export default function RedesignedWorkspace() {
               { label: 'Meet', value: pipeline.meet, tone: 'meet' },
               { label: 'Watch', value: pipeline.watch, tone: 'watch' },
               { label: 'Pass', value: pipeline.pass, tone: 'pass' },
-            ].filter(item => item.value > 0).map(item => <div className="sil-pipeline-item" key={item.label}><span>{item.label}</span><b className={'tone-' + item.tone}>{item.value.toLocaleString('en-IN')}</b></div>)}
+            ].map(item => <div className="sil-pipeline-item" key={item.label}><span>{item.label}</span><b className={'tone-' + item.tone}>{item.value.toLocaleString('en-IN')}</b></div>)}
           </section>
           <section className="sil-section">
             <div className="sil-section-heading"><div><h2>Companies to discuss</h2><p>Only reports marked as human-reviewed appear here.</p></div><span className="sil-section-count">{weekCards.length} of 3</span></div>
@@ -867,7 +892,8 @@ export default function RedesignedWorkspace() {
               <label>Sort by<select value={sortMode} onChange={event => setSortMode(event.target.value)}><option value="score">Fit score</option><option value="recent">Last signal</option><option value="name">Company name</option><option value="confidence">Confidence</option></select></label>
             </div>
             <div className="sil-saved-views">
-              <div><Bookmark size={14}/><select aria-label="Saved views" value={selectedSavedView} onChange={event => applyRadarView(event.target.value)}><option value="">Saved views</option>{savedViews.map((item, index) => <option value={item.name} key={item.name + index}>{item.name}</option>)}</select></div>
+              <div><Bookmark size={14}/><select aria-label="Saved views" value={selectedSavedView} onChange={event => applyRadarView(event.target.value)}><option value="">Saved views ({savedViews.length})</option>{savedViews.map((item, index) => <option value={item.name} key={item.name + index}>{item.name}</option>)}</select></div>
+              {selectedSavedView && <button type="button" className="sil-saved-view-remove" onClick={() => removeSavedView(selectedSavedView)} aria-label={'Delete saved view ' + selectedSavedView} title="Delete saved view"><X size={13}/></button>}
               <input value={savedViewName} onChange={event => setSavedViewName(event.target.value)} placeholder="Name this view"/>
               <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={saveRadarView}><Bookmark size={13}/> Save view</button>
               <button type="button" className="sil-button sil-button-quiet sil-button-small" onClick={clearRadarFilters}>Clear filters</button>
@@ -877,7 +903,20 @@ export default function RedesignedWorkspace() {
           <div className="sil-table-summary"><span><b>{filteredCompanies.length.toLocaleString('en-IN')}</b> companies</span><span>{companies.length.toLocaleString('en-IN')} in the tracked universe</span><span><Filter size={13}/> Filters update the list instantly</span></div>
           {loading && <div className="sil-empty">Loading company profiles…</div>}
           {!loading && filteredCompanies.length === 0 && <div className="sil-empty-card"><div><b>No companies match these filters</b><p>Clear a filter or change the default Consumer AI view to explore the wider company universe.</p></div><button type="button" className="sil-button sil-button-secondary" onClick={clearRadarFilters}>Clear filters</button></div>}
-          <div className="sil-radar-table-wrap">
+          {!loading && filteredCompanies.length > 0 && <div className="sil-radar-table-wrap">
+            <div className="sil-radar-mobile-list">
+              {filteredCompanies.map(company => {
+                const decision = decisionsByStartup.get(String(company.id));
+                const signal = latestSignalFor(company);
+                const tracked = trackedStartupIds.includes(String(company.id));
+                return <button type="button" className="sil-radar-mobile-card" key={'mobile-' + String(company.id)} onClick={() => openCompany(company)}>
+                  <div className="sil-radar-mobile-title"><span className="sil-company-avatar">{String(company.name || '?').trim().slice(0, 1).toUpperCase()}</span><span><b>{valueOf(company.name)}</b><small>{valueOf(company.description)}</small></span><ArrowUpRight size={15}/></div>
+                  <div className="sil-radar-mobile-meta"><span>{valueOf(company.sector)}</span><span>{valueOf(company.stage)}</span>{tracked && <span className="sil-tracked-label">Tracked</span>}</div>
+                  <div className="sil-radar-mobile-stats"><span><small>Mandate fit</small><b>{valueOf(company.mandate_fit, 'Not known yet')}</b></span><span><small>Confidence</small><b>{valueOf(company.research_confidence)}</b></span><span><small>Next step</small><b><span className={'sil-decision-pill ' + humanDecision(decision?.decision).toLowerCase()}>{humanDecision(decision?.decision)}</span></b></span></div>
+                  <div className="sil-radar-mobile-signal">{signal ? 'Latest signal · ' + formatDate(signal.published_at || signal.discovered_at) : 'No recent signal found'}</div>
+                </button>;
+              })}
+            </div>
             <table className="sil-radar-table">
               <thead><tr><th>Company</th><th>Sector</th><th>Stage</th><th>Fit</th><th>Confidence</th><th>Next step</th><th>Last signal</th></tr></thead>
               <tbody>
@@ -897,7 +936,7 @@ export default function RedesignedWorkspace() {
                 })}
               </tbody>
             </table>
-          </div>
+          </div>}
         </>}
 
         {view === 'shortlist' && <>
@@ -986,7 +1025,7 @@ export default function RedesignedWorkspace() {
             <div className="sil-score-breakdown">
               {scoreRows.map((line, index) => <div className="sil-score-line" key={String(line.key || index)}>
                 <div><b>{valueOf(line.label)}</b><span>{valueOf(line.evidence_note)}</span><small>{valueOf(line.source_status, 'Unverified')} · {formatDate(line.source_date)}</small>{typeof line.source_url === 'string' && line.source_url.startsWith('http') ? <a href={line.source_url} target="_blank" rel="noreferrer">Evidence source <ArrowUpRight size={12}/></a> : <small>Source not known yet</small>}</div>
-                <strong>{line.score === null || line.score === undefined ? '—' : String(line.score) + ' / ' + String(line.weight)}</strong>
+                <div className="sil-score-line-value"><strong>{line.score === null || line.score === undefined ? '—' : String(line.score) + ' / ' + String(line.weight)}</strong><span className="sil-score-bar"><i style={{ width: (line.score === null || line.score === undefined ? 0 : Math.max(0, Math.min(100, Number(line.score) / Number(line.weight || 1) * 100))) + '%' }}/></span></div>
               </div>)}
             </div>
           </section>}
