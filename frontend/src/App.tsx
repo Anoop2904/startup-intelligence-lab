@@ -4,8 +4,9 @@ import type { ReactNode } from 'react';
 const PrivateWorkspace = lazy(() => import('./PrivateWorkspace'));
 import type { LucideIcon } from 'lucide-react';
 import {
-  Activity, ArrowRight, ArrowUpRight, BrainCircuit, Building2, CircleAlert,
-  FileSearch, Layers3, RefreshCw, Search, ShieldCheck, TrendingUp, Rss, Sparkles, X
+  Activity, ArrowRight, ArrowUpRight, BrainCircuit, Building2, CalendarDays, CircleAlert,
+  ChevronDown, ExternalLink, FileSearch, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal,
+  TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
 
 type View =
@@ -25,9 +26,8 @@ type Summary = {
   startup_count: number;
   public_signal_count: number;
   completed_report_count: number;
-  total_report_count: number;
-  evidence_review_count: number;
-  queue_count: number;
+  consumer_ai_count: number;
+  incomplete_score_count: number;
   data_status: string;
 };
 
@@ -43,9 +43,8 @@ const emptySummary: Summary = {
   startup_count: 0,
   public_signal_count: 0,
   completed_report_count: 0,
-  total_report_count: 0,
-  evidence_review_count: 0,
-  queue_count: 0,
+  consumer_ai_count: 0,
+  incomplete_score_count: 0,
   data_status: 'loading',
 };
 
@@ -60,20 +59,20 @@ const publicViews: View[] = ['overview', 'public-signals', 'startup-radar', 'res
 
 const collectionPaths: Partial<Record<View, string>> = {
   'startup-radar': '/api/public/startups?limit=100',
-  'public-signals': '/api/public/source-items?limit=100',
+  'public-signals': '/api/public/source-items?limit=250',
   'research-reports': '/api/public/research-reports?limit=50',
 };
 
 const pageMeta: Record<View, { eyebrow: string; title: string; description: string }> = {
   overview: {
-    eyebrow: 'INVESTMENT INTELLIGENCE',
-    title: 'The signal desk',
-    description: 'A focused view of emerging companies, early traction and the evidence behind each opportunity.',
+    eyebrow: 'WEEKLY INVESTMENT BRIEF · INDIA',
+    title: 'This week',
+    description: 'A focused view of the public signals and emerging companies worth investigating next.',
   },
   'startup-radar': {
-    eyebrow: 'CANONICAL COMPANY DATABASE',
+    eyebrow: 'COMPANY UNIVERSE',
     title: 'Startup Radar',
-    description: 'Screened startups, founder context, traction signals and current research confidence.',
+    description: 'Explore tracked companies, compare screening readiness and open the underlying company context.',
   },
   'discovery-queue': {
     eyebrow: 'INCOMING PUBLIC SIGNALS',
@@ -86,9 +85,9 @@ const pageMeta: Record<View, { eyebrow: string; title: string; description: stri
     description: 'A curated stream of startup, funding and market signals. Open the source, identify the company and decide what deserves deeper research.',
   },
   'research-reports': {
-    eyebrow: 'PERSISTED AI-ASSISTED DILIGENCE',
+    eyebrow: 'PUBLISHED SCREENING',
     title: 'Research Reports',
-    description: 'Saved company research drafts, source citations, confidence levels and open diligence questions.',
+    description: 'Completed screening reports, their investment thesis, source references and open diligence questions.',
   },
   evidence: {
     eyebrow: 'CLAIM-LEVEL PROVENANCE',
@@ -127,8 +126,7 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
     { label: 'Company', key: 'name', wide: true },
     { label: 'Sector', key: 'sector' },
     { label: 'Stage', key: 'stage' },
-    { label: 'Headquarters', key: 'headquarters' },
-    { label: 'Mandate fit', key: 'mandate_fit' },
+    { label: 'Score readiness', key: 'score_status' },
     { label: 'Confidence', key: 'research_confidence' },
   ],
   'discovery-queue': [
@@ -147,11 +145,10 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
     { label: 'AI research', key: 'research_action' },
   ],
   'research-reports': [
-    { label: 'Company / opportunity', key: 'company_name', wide: true },
-    { label: 'Report status', key: 'status' },
-    { label: 'Model', key: 'model' },
-    { label: 'Created', key: 'created_at' },
-    { label: 'Open report', key: 'open_report' },
+    { label: 'Company', key: 'company_name', wide: true },
+    { label: 'Published', key: 'created_at' },
+    { label: 'Sources', key: 'citation_count' },
+    { label: 'Review', key: 'open_report' },
   ],
   evidence: [
     { label: 'Research claim', key: 'claim', wide: true },
@@ -198,7 +195,7 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
 };
 
 function asText(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—';
+  if (value === null || value === undefined || value === '') return 'Unknown';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
@@ -222,6 +219,12 @@ function PublicWorkspace() {
   const [activeView, setActiveView] = useState<View>('overview');
   const [openingReportId, setOpeningReportId] = useState<string | null>(null);
   const [activeReport, setActiveReport] = useState<RowRecord | null>(null);
+  const [sectorFilter, setSectorFilter] = useState('Consumer + AI');
+  const [stageFilter, setStageFilter] = useState('All stages');
+  const [confidenceSort, setConfidenceSort] = useState('Highest confidence');
+  const [selectedCompany, setSelectedCompany] = useState<RowRecord | null>(null);
+  const [companyDetail, setCompanyDetail] = useState<RowRecord | null>(null);
+  const [loadingCompany, setLoadingCompany] = useState(false);
 
   async function publicApiFetch(path: string) {
     const response = await fetch(`${API}${path}`, {
@@ -275,6 +278,23 @@ function PublicWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeView]);
 
+  async function openCompany(row: RowRecord) {
+    const companyId = String(row.id ?? '');
+    if (!companyId) return;
+    setSelectedCompany(row);
+    setCompanyDetail(null);
+    setLoadingCompany(true);
+    setError('');
+    try {
+      const detail = await publicApiFetch('/api/public/startups/' + encodeURIComponent(companyId));
+      setCompanyDetail(detail as RowRecord);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load the company profile.');
+    } finally {
+      setLoadingCompany(false);
+    }
+  }
+
   async function openSavedResearchReport(row: RowRecord) {
     const reportId = String(row.id ?? '');
     if (!reportId) return;
@@ -303,21 +323,42 @@ function PublicWorkspace() {
     return rows.filter(row => JSON.stringify(row).toLowerCase().includes(query));
   }, [rows, search]);
 
-  const metrics = [
-    { label: 'Companies tracked', value: summary.startup_count, icon: Building2, note: 'Canonical company profiles' },
-    { label: 'Signals captured', value: summary.public_signal_count, icon: Rss, note: 'Articles in the discovery inbox' },
-    { label: 'Reports completed', value: summary.completed_report_count, icon: Sparkles, note: 'Published screening reports' },
-    { label: 'Claims to verify', value: summary.evidence_review_count, icon: FileSearch, note: 'Unverified evidence items' },
-  ];
+  const radarRows = useMemo(() => {
+    const filtered = filteredRows.filter(row => {
+      const sectorMatch = sectorFilter === 'All sectors' || String(row.sector || 'Unknown') === sectorFilter;
+      const stageMatch = stageFilter === 'All stages' || String(row.stage || 'Unknown') === stageFilter;
+      return sectorMatch && stageMatch;
+    });
+    const confidenceRank: Record<string, number> = { High: 0, Medium: 1, Low: 2, Insufficient: 3, Unknown: 4 };
+    return [...filtered].sort((a, b) => {
+      if (confidenceSort === 'Name A–Z') return String(a.name || '').localeCompare(String(b.name || ''));
+      return (confidenceRank[String(a.research_confidence || 'Unknown')] ?? 4)
+        - (confidenceRank[String(b.research_confidence || 'Unknown')] ?? 4);
+    });
+  }, [filteredRows, sectorFilter, stageFilter, confidenceSort]);
 
-  const activeReportUsage = activeReport
-    ? ((activeReport.usage as RowRecord | undefined)
-      ?? (((activeReport.source_context as RowRecord | undefined)?.usage as RowRecord | undefined) ?? undefined))
-    : undefined;
+  const radarSectors = useMemo(() => [...new Set(rows.map(row => String(row.sector || 'Unknown')))].sort(), [rows]);
+  const radarStages = useMemo(() => [...new Set(rows.map(row => String(row.stage || 'Unknown')))].sort(), [rows]);
+
+  const metrics = [
+    { label: 'Companies tracked', value: summary.startup_count, icon: Building2, note: 'Company profiles in the radar' },
+    { label: 'Consumer + AI', value: summary.consumer_ai_count, icon: Sparkles, note: 'Profiles tagged in this focus area' },
+    { label: 'Public signals', value: summary.public_signal_count, icon: Rss, note: 'Publisher articles captured' },
+    { label: 'Research reports', value: summary.completed_report_count, icon: FileSearch, note: 'Completed reports published' },
+  ];
 
   function renderValue(row: RowRecord, key: string): ReactNode {
     const value = row[key];
-    if (value === null || value === undefined || value === '') return <span className="cell-muted">—</span>;
+    if (key === 'score_status') {
+      const label = String(value || 'Not scored yet');
+      const variant = label === 'Evidence complete' ? 'status-ready' : label === 'Evidence incomplete' ? 'status-pending' : 'status-neutral';
+      return <span className={`decision-tag ${variant}`}>{label}</span>;
+    }
+    if (key === 'created_at' || key === 'published_at' || key === 'last_researched' || key === 'last_verified') {
+      return <span>{value ? formatDate(value) : 'Unknown'}</span>;
+    }
+    if (key === 'citation_count') return <span>{Number(value || 0).toLocaleString('en-IN')} sources</span>;
+    if (value === null || value === undefined || value === '') return <span className="cell-muted">Unknown</span>;
     if (typeof value === 'string' && /^https?:\/\//i.test(value)) {
       return <a className="source-link" href={value} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={12}/></a>;
     }
@@ -331,9 +372,10 @@ function PublicWorkspace() {
 
   const page = pageMeta[activeView];
   const currentColumns = columns[activeView] || [];
-  const pageCount = activeView === 'overview' ? startupPreview.length : filteredRows.length;
+  const visibleRows = activeView === 'startup-radar' ? radarRows : filteredRows;
+  const pageCount = activeView === 'overview' ? startupPreview.length : visibleRows.length;
 
-  return <main className="shell">
+  return <main className="shell public-view">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><BrainCircuit size={22}/></div><div><b>STARTUP</b><span>INTELLIGENCE LAB</span></div></div>
       <div className="nav-section-label">WORKSPACE</div>
@@ -354,97 +396,104 @@ function PublicWorkspace() {
       <header>
         <div><p className="eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p className="sub">{page.description}</p></div>
         <div className="header-actions">
-          <div className={summary.data_status === 'connected' ? 'status live' : 'status'}><i/>{summary.data_status === 'connected' ? 'Public demo · Read-only' : 'Connecting to demo'}</div>
+          <div className="header-updated"><CalendarDays size={14}/> {formatDate(new Date())}</div>
           <button className="icon-btn" onClick={() => activeView === 'overview' ? loadOverview() : loadCollection(activeView)} title="Refresh data"><RefreshCw size={16}/></button>
 
         </div>
       </header>
 
-      <div className="public-access-note"><ShieldCheck size={14}/><span>Open access · No sign-in required · Read-only preview</span></div>
       {error && <div className="inline-alert"><CircleAlert size={17}/><span>{error}</span></div>}
 
       {activeView === 'overview' && <>
-        <section className="command-hero">
-          <div className="command-copy">
-            <span className="hero-kicker"><span/> INDIA · EARLY-STAGE · EVIDENCE-FIRST</span>
-            <h2>Find the companies<br/>worth a closer look.</h2>
-            <p>One workspace to spot emerging startups, understand the signal and decide what deserves deeper diligence.</p>
-            <div className="hero-actions">
-              <button className="primary-btn hero-primary" type="button" onClick={() => setActiveView('public-signals')}>Explore new signals <ArrowRight size={16}/></button>
-              <button className="quiet-btn" type="button" onClick={() => setActiveView('startup-radar')}>View startup radar <ArrowUpRight size={14}/></button>
+        <section className="weekly-brief">
+          <div className="weekly-copy">
+            <p className="eyebrow">WEEKLY INVESTMENT BRIEF · INDIA</p>
+            <h2>Indian consumer AI founders worth a closer look.</h2>
+            <p>Track the companies entering the market, understand the signals around them and separate what is known from what still needs diligence.</p>
+            <div className="weekly-actions">
+              <button className="primary-btn" type="button" onClick={() => { setActiveView('startup-radar'); setSectorFilter('Consumer + AI'); }}>Explore consumer AI <ArrowRight size={16}/></button>
+              <button className="quiet-btn" type="button" onClick={() => setActiveView('public-signals')}>Review public signals <ArrowUpRight size={14}/></button>
             </div>
           </div>
-          <div className="journey-panel">
-            <p className="eyebrow">FROM SIGNAL TO CONVICTION</p>
-            <div className="journey-step"><span>01</span><div><b>Discover</b><small>Find an emerging company or market signal.</small></div><Rss size={17}/></div>
-            <div className="journey-step"><span>02</span><div><b>Investigate</b><small>Review founders, product, traction and sources.</small></div><FileSearch size={17}/></div>
-            <div className="journey-step"><span>03</span><div><b>Prioritise</b><small>Keep only opportunities worth a closer look.</small></div><TrendingUp size={17}/></div>
-          </div>
+          <aside className="meeting-gate">
+            <span className="gate-label"><ShieldCheck size={15}/> MEETING SHORTLIST</span>
+            <h3>No reviewed recommendations yet</h3>
+            <p>Companies appear here only after research is completed and the evidence is reviewed. An early article is a lead — not a meeting recommendation.</p>
+            <div className="gate-foot"><span>{summary.completed_report_count} completed reports published</span><span>{summary.incomplete_score_count} legacy scores held back</span></div>
+          </aside>
         </section>
 
-        <section className="stats-section">
-          <div className="section-heading-row"><div><p className="eyebrow">THE RESEARCH UNIVERSE</p><h3>At a glance</h3></div><span className="live-note"><i/> Live workspace data</span></div>
-          <div className="metrics">{metrics.map(({label,value,icon:Icon,note})=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={18}/></div><strong>{(value || 0).toLocaleString('en-IN')}</strong><small>{note}</small></article>)}</div>
+        <section className="metrics-section">
+          <div className="section-heading-row"><div><p className="eyebrow">THE COVERAGE</p><h3>Research universe at a glance</h3></div><span className="live-note"><i/> Updated {formatDate(new Date())}</span></div>
+          <div className="metrics">{metrics.map(({label,value,icon:Icon,note})=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={18}/></div><strong>{Number(value || 0).toLocaleString('en-IN')}</strong><small>{note}</small></article>)}</div>
         </section>
 
         <section className="home-grid">
           <article className="home-panel signals-panel">
             <div className="panel-heading">
-              <div><p className="eyebrow">WHAT'S HAPPENING NOW</p><h3>Latest signals</h3><p className="panel-subtitle">Recent articles entering the discovery inbox.</p></div>
-              <button className="text-action" type="button" onClick={() => setActiveView('public-signals')}>View all <ArrowUpRight size={14}/></button>
+              <div><p className="eyebrow">NEW INFORMATION</p><h3>Latest market signals</h3><p className="panel-subtitle">Recent reporting from startup and business publishers. These are leads, not recommendations.</p></div>
+              <button className="text-action" type="button" onClick={() => setActiveView('public-signals')}>All signals <ArrowUpRight size={14}/></button>
             </div>
             <div className="latest-signal-list">
-              {loadingData && <div className="home-empty">Loading latest signals…</div>}
-              {!loadingData && recentSignals.length === 0 && <div className="home-empty">No public signals available yet.</div>}
-              {recentSignals.slice(0,5).map((signal,index) => (
+              {loadingData && <div className="home-empty">Loading recent signals…</div>}
+              {!loadingData && recentSignals.length === 0 && <div className="home-empty">No recent public signals are available.</div>}
+              {recentSignals.slice(0,3).map((signal,index) => (
                 <div className="latest-signal" key={String(signal.id || index)}>
                   <div className="signal-date"><b>{formatDate(signal.published_at).split(' ')[0]}</b><small>{formatDate(signal.published_at).split(' ').slice(1).join(' ')}</small></div>
-                  <div className="signal-details"><div className="signal-source">{asText(signal.source_name)} <span>·</span> Public signal</div><b>{asText(signal.article_title)}</b></div>
-                  <a className="signal-open" href={String(signal.article_url || '#')} target="_blank" rel="noreferrer" aria-label="Open original article"><ArrowUpRight size={15}/></a>
+                  <div className="signal-details"><div className="signal-source">{asText(signal.source_name)} <span>·</span> {formatDate(signal.published_at)}</div><b>{asText(signal.article_title)}</b><small>{asText(signal.article_snippet)}</small></div>
+                  {typeof signal.article_url === 'string' && signal.article_url.startsWith('http') ? <a className="signal-open" href={signal.article_url} target="_blank" rel="noreferrer" aria-label="Open original article"><ExternalLink size={15}/></a> : null}
                 </div>
               ))}
             </div>
           </article>
 
-          <article className="home-panel radar-panel">
+          <article className="home-panel focus-panel">
             <div className="panel-heading">
-              <div><p className="eyebrow">COMPANY UNIVERSE</p><h3>Startup Radar</h3><p className="panel-subtitle">Canonical companies tracked in the workspace.</p></div>
-              <button className="text-action" type="button" onClick={() => setActiveView('startup-radar')}>Open radar <ArrowUpRight size={14}/></button>
+              <div><p className="eyebrow">FOCUS AREA</p><h3>Consumer + AI</h3><p className="panel-subtitle">{summary.consumer_ai_count} company profiles currently carry this sector tag.</p></div>
+              <button className="text-action" type="button" onClick={() => { setActiveView('startup-radar'); setSectorFilter('Consumer + AI'); }}>Open focus <ArrowUpRight size={14}/></button>
             </div>
-            <div className="radar-list">
-              {loadingData && <div className="home-empty">Loading companies…</div>}
-              {!loadingData && startupPreview.length === 0 && <div className="home-empty">No canonical companies yet.</div>}
-              {startupPreview.slice(0,5).map((company,index) => (
-                <div className="radar-company" key={String(company.id || index)}>
-                  <span className="company-monogram">{String(company.name || '?').trim().slice(0,1).toUpperCase()}</span>
-                  <div className="radar-company-info"><b>{asText(company.name)}</b><small>{asText(company.sector)}{company.stage ? ' · ' + asText(company.stage) : ''}</small></div>
-                  <span className="confidence-tag">{asText(company.research_confidence)}</span>
-                </div>
-              ))}
-            </div>
-            <div className="panel-bottom-note"><ShieldCheck size={14}/> Claims stay traceable. Scores wait for sufficient evidence.</div>
+            {startupPreview.filter(company => company.sector === 'Consumer + AI').map((company,index) => (
+              <button className="focus-company" key={String(company.id || index)} type="button" onClick={() => { setActiveView('startup-radar'); setSectorFilter('Consumer + AI'); }}>
+                <span className="company-monogram">{String(company.name || '?').trim().slice(0,1).toUpperCase()}</span>
+                <span className="focus-company-copy"><b>{asText(company.name)}</b><small>{asText(company.stage)} · {asText(company.research_confidence)} confidence</small></span>
+                <ArrowRight size={16}/>
+              </button>
+            ))}
+            {startupPreview.filter(company => company.sector === 'Consumer + AI').length === 0 && <p className="focus-empty">Consumer + AI profiles will appear here as they are added to the tracked universe.</p>}
+            <div className="focus-foot"><ShieldCheck size={15}/> No company is ranked until its evidence is sufficient.</div>
           </article>
+        </section>
+        <section className="screening-principle">
+          <div><p className="eyebrow">THE SCREENING RULE</p><h3>Signals create leads. Evidence earns conviction.</h3><p>Historical score records with incomplete evidence are withheld from the public score view. Missing information is shown as unknown, not assumed.</p></div>
+          <div className="screening-stats"><b>{summary.incomplete_score_count}</b><span>historical scores withheld</span></div>
         </section>
       </>}
 
       {activeView !== 'overview' && <>
         <div className="collection-toolbar">
-          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'PUBLIC RESEARCH'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : activeView === 'startup-radar' ? 'companies' : 'reports'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Review source signals and completed screening reports. Public access is read-only.' : activeView === 'startup-radar' ? 'A curated view of company profiles currently tracked in the research universe.' : 'Completed research reports only. Open a report to inspect its thesis, evidence and citations.'}</p></div>
+          <div><p className="eyebrow">{activeView === 'public-signals' ? 'PUBLIC DISCOVERY' : activeView === 'startup-radar' ? 'COMPANY PROFILES' : 'PUBLISHED RESEARCH'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : activeView === 'startup-radar' ? 'companies' : 'reports'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Browse recent articles from public publishers. Each item is a lead to inspect, not an investment recommendation.' : activeView === 'startup-radar' ? 'Filter the company universe, compare screening readiness and open a profile to inspect what is known.' : 'Completed reports only. Open a report to review its thesis, risks and source references.'}</p></div>
           <div className="collection-actions">
-            <div className="search-form"><Search size={15}/><input aria-label="Filter current records" placeholder={activeView === 'public-signals' ? 'Search companies, articles or publishers…' : 'Filter current records…'} value={search} onChange={e => setSearch(e.target.value)}/>{search && <button type="button" onClick={() => setSearch('')}>Clear</button>}</div>
+            <div className="search-form"><Search size={15}/><input aria-label="Search this view" placeholder={activeView === 'public-signals' ? 'Search headlines or publishers…' : 'Search company or sector…'} value={search} onChange={e => setSearch(e.target.value)}/>{search && <button type="button" onClick={() => setSearch('')}>Clear</button>}</div>
           </div>
         </div>
+        {activeView === 'startup-radar' && (
+          <section className="radar-controls">
+            <div className="filter-control"><label htmlFor="sector-filter">Sector</label><select id="sector-filter" value={sectorFilter} onChange={e => setSectorFilter(e.target.value)}><option>All sectors</option>{radarSectors.map(sector => <option key={sector}>{sector}</option>)}</select></div>
+            <div className="filter-control"><label htmlFor="stage-filter">Stage</label><select id="stage-filter" value={stageFilter} onChange={e => setStageFilter(e.target.value)}><option>All stages</option>{radarStages.map(stage => <option key={stage}>{stage}</option>)}</select></div>
+            <div className="filter-control"><label htmlFor="confidence-sort">Sort by</label><select id="confidence-sort" value={confidenceSort} onChange={e => setConfidenceSort(e.target.value)}><option>Highest confidence</option><option>Name A–Z</option></select></div>
+            <div className="radar-filter-note"><SlidersHorizontal size={15}/><span>Scores are shown only when evidence is complete.</span></div>
+          </section>
+        )}
 
-        {(activeView === 'public-signals' || activeView === 'research-reports') && activeReport && <section className="research-report">
+        {activeView === 'research-reports' && activeReport && <section className="research-report">
           <div className="research-report-head">
             <div>
-              <p className="eyebrow">AI-ASSISTED DRAFT DILIGENCE</p>
-              <h3>{asText((activeReport.report as RowRecord).company_name)}</h3>
+              <p className="eyebrow">COMPLETED SCREENING REPORT</p>
+              <h3>{asText(activeReport.company_name || (activeReport.report as RowRecord).company_name)}</h3>
               <p>{asText((activeReport.report as RowRecord).description)}</p>
             </div>
             <button className="icon-btn" type="button" onClick={() => setActiveReport(null)} title="Close report"><X size={16}/></button>
           </div>
-          {activeReport.status === 'failed' && <div className="inline-alert"><CircleAlert size={17}/><span>{asText(activeReport.error_summary || 'This research attempt failed. Retry from Public Signals.')}</span></div>}
           <div className="research-tags">
             <span>{asText((activeReport.report as RowRecord).sector)}</span>
             <span>{asText((activeReport.report as RowRecord).mandate_fit)}</span>
@@ -479,10 +528,7 @@ function PublicWorkspace() {
               {typeof item.source_url === 'string' && item.source_url.startsWith('http') ? <a href={item.source_url} target="_blank" rel="noreferrer">{asText(item.source_title)} <ArrowUpRight size={12}/></a> : <span className="table-tag">Unverified source</span>}
             </div>)}
           </div>
-          <p className="research-disclaimer">
-            {asText(activeReport.note)} · Provider: {asText(activeReport.provider || 'OpenAI')} · Model: {asText(activeReport.model)}
-            {activeReportUsage && <> · Web searches: {asText(activeReportUsage.web_search_calls)} · Tokens: {Number(activeReportUsage.total_tokens || 0).toLocaleString('en-IN')} · Estimated API usage: ${Number(activeReportUsage.estimated_cost_usd || 0).toFixed(5)}</>}
-          </p>
+          <p className="research-disclaimer">{asText(activeReport.note)}</p>
         </section>}
 
         {activeView === 'public-signals' ? (
@@ -492,16 +538,16 @@ function PublicWorkspace() {
             {!loadingData && filteredRows.map((row,index) => (
               <article className="signal-card" key={String(row.id || index)}>
                 <div className="signal-card-main">
-                  <div className="signal-card-meta"><span className="publisher-label">{asText(row.source_name)}</span><span>·</span><span>{formatDate(row.published_at)}</span><span className="signal-status">{asText(row.status || 'New')}</span></div>
+                  <div className="signal-card-meta"><span className="publisher-label">{asText(row.source_name)}</span><span>·</span><span>{formatDate(row.published_at)}</span></div>
                   <h3>{asText(row.article_title)}</h3>
                   {row.article_snippet ? <p>{asText(row.article_snippet)}</p> : <p className="signal-muted">Open the original article to review the full signal.</p>}
                   <div className="signal-card-actions">
                     {typeof row.article_url === 'string' && row.article_url.startsWith('http') ? <a className="source-link" href={row.article_url} target="_blank" rel="noreferrer">Read original source <ArrowUpRight size={13}/></a> : null}
-                    <span className="signal-review-note">Unverified · Review before promotion</span>
+                    <span className="signal-review-note">Public source · Not yet screened</span>
                   </div>
                 </div>
                 <div className="signal-card-cta">
-                  <span>PUBLIC DISCOVERY</span>
+                  <span>ORIGINAL SOURCE</span>
                   {typeof row.article_url === 'string' && row.article_url.startsWith('http') ? <a className="primary-compact" href={row.article_url} target="_blank" rel="noreferrer">Open article <ArrowUpRight size={13}/></a> : <span className="signal-review-note">Source unavailable</span>}
                 </div>
               </article>
@@ -509,21 +555,79 @@ function PublicWorkspace() {
           </section>
         ) : (
           <div className="table-panel module-table">
+            {activeView === 'startup-radar' && <div className="radar-table-intro"><span>{visibleRows.length} profiles shown</span><span>Click a company to open its screening profile</span></div>}
             <div className="table-head" style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
               {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
             </div>
-            {loadingData && <div className="empty-state">Loading records…</div>}
-            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'research-reports' ? 'No completed screening reports have been published to this demo yet.' : 'Records will appear here as the research universe grows.'}</span></div>}
-            {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
-              {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => openSavedResearchReport(row)} disabled={openingReportId === String(row.id)}><FileSearch size={14}/>{openingReportId === String(row.id) ? 'Opening…' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
+            {loadingData && <div className="empty-state">Loading companies…</div>}
+            {!loadingData && visibleRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>{activeView === 'research-reports' ? 'No published reports yet' : 'No matching companies'}</b><span>{activeView === 'research-reports' ? 'Completed reports will appear here after research and review. Failed attempts are never shown in the public demo.' : activeView === 'startup-radar' ? 'Try another sector or stage filter.' : 'Try a different search.'}</span></div>}
+            {!loadingData && visibleRows.map((row,index) => <div
+              className={activeView === 'startup-radar' ? 'table-row clickable-row' : 'table-row'}
+              key={String(row.id || index)}
+              style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}
+              onClick={activeView === 'startup-radar' ? () => openCompany(row) : undefined}
+              onKeyDown={activeView === 'startup-radar' ? e => { if (e.key === 'Enter' || e.key === ' ') openCompany(row); } : undefined}
+              role={activeView === 'startup-radar' ? 'button' : undefined}
+              tabIndex={activeView === 'startup-radar' ? 0 : undefined}
+            >
+              {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>
+                {col.key === 'open_report'
+                  ? <button className="primary-compact research-action" type="button" onClick={e => { e.stopPropagation(); openSavedResearchReport(row); }} disabled={openingReportId === String(row.id)}>{openingReportId === String(row.id) ? 'Opening…' : 'Open report'}</button>
+                  : col.key === 'name'
+                    ? <div className="company-table-name"><b>{asText(row.name)}</b><small>{asText(row.description)}</small></div>
+                    : renderValue(row,col.key)}
+              </div>)}
             </div>)}
           </div>
         )}
-        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Public discovery feed. Open the original publisher source to review each unverified signal.' : activeView === 'research-reports' ? 'Completed screening reports only. Open a report to inspect its analysis, evidence and citations.' : 'Records are loaded from the Supabase database.'}</p>
+        {activeView === 'startup-radar' && <p className="module-footnote">Historical numeric scores are withheld until their evidence is complete. “Unknown” means the current dataset does not establish the answer.</p>}
+        {activeView === 'public-signals' && <p className="module-footnote">Signals are grouped as individual publisher articles because company-level matching has not yet been verified for every item.</p>}
       </>}
 
       <footer>STARTUP INTELLIGENCE LAB <span>PUBLIC DEMO · READ-ONLY · EVIDENCE BEFORE CONVICTION</span></footer>
     </section>
+      {selectedCompany && <div className="drawer-backdrop" onClick={() => { setSelectedCompany(null); setCompanyDetail(null); }}>
+        <aside className="company-drawer" role="dialog" aria-modal="true" aria-label={String(selectedCompany.name || 'Company profile')} onClick={e => e.stopPropagation()}>
+          <div className="drawer-head">
+            <div><p className="eyebrow">COMPANY SCREENING PROFILE</p><h2>{asText(companyDetail?.name || selectedCompany.name)}</h2><p>{asText(companyDetail?.description || selectedCompany.description)}</p></div>
+            <button className="icon-btn" type="button" onClick={() => { setSelectedCompany(null); setCompanyDetail(null); }} aria-label="Close company profile"><X size={17}/></button>
+          </div>
+          {loadingCompany && <div className="drawer-loading">Loading profile and source evidence…</div>}
+          {!loadingCompany && companyDetail && <>
+            <div className="drawer-meta">
+              <span>{asText(companyDetail.sector)}</span><span>{asText(companyDetail.stage)}</span><span>{asText(companyDetail.headquarters)}</span>
+            </div>
+            <section className="drawer-score">
+              <div><small>SCREENING READINESS</small><b>{asText(companyDetail.score_status)}</b></div>
+              <p>{companyDetail.public_score !== null ? `Evidence-complete screening score: ${companyDetail.public_score}/100` : companyDetail.score_status === 'Evidence incomplete' ? 'A historical score exists, but it is hidden until its underlying evidence is complete.' : 'No numeric score has been published for this company.'}</p>
+            </section>
+            <div className="drawer-section-grid">
+              <section><h3>Product and problem</h3><p>{asText(companyDetail.product_and_problem || companyDetail.description)}</p></section>
+              <section><h3>Founder background</h3><p>{asText(companyDetail.founder_background)}</p></section>
+              <section><h3>Target customer</h3><p>{asText(companyDetail.target_customer)}</p></section>
+              <section><h3>Business model</h3><p>{asText(companyDetail.business_model)}</p></section>
+              <section><h3>Traction signals</h3><p>{asText(companyDetail.traction_signals)}</p></section>
+              <section><h3>Competitors</h3><p>{asText(companyDetail.competitors)}</p></section>
+            </div>
+            <section className="drawer-evidence">
+              <div className="drawer-section-title"><div><p className="eyebrow">SOURCE TRACEABILITY</p><h3>Evidence on file</h3></div><span>{Array.isArray(companyDetail.evidence) ? companyDetail.evidence.length : 0} items</span></div>
+              {Array.isArray(companyDetail.evidence) && companyDetail.evidence.length > 0
+                ? (companyDetail.evidence as RowRecord[]).map((item,index) => (
+                  <article className="drawer-evidence-item" key={index}>
+                    <p>{asText(item.claim)}</p>
+                    <div><span className={item.confidence === 'High' ? 'evidence-state evidence-verified' : item.confidence === 'Medium' ? 'evidence-state evidence-reported' : 'evidence-state evidence-unverified'}>{asText(item.confidence)}</span><span>{item.company_reported ? 'Company-reported' : 'Third-party source'}</span>{item.retrieved_at ? <span>{formatDate(item.retrieved_at)}</span> : null}</div>
+                    {typeof item.source_url === 'string' && item.source_url.startsWith('http') ? <a href={item.source_url} target="_blank" rel="noreferrer">Open source <ExternalLink size={12}/></a> : <span className="cell-muted">No source URL stored</span>}
+                  </article>
+                ))
+                : <p className="drawer-empty">No claim-level source records are attached to this profile yet.</p>}
+            </section>
+            <div className="drawer-actions">
+              {typeof companyDetail.website === 'string' && companyDetail.website.startsWith('http') ? <a className="primary-btn" href={companyDetail.website} target="_blank" rel="noreferrer">Visit company website <ExternalLink size={14}/></a> : <span className="drawer-empty">Company website not available</span>}
+              <span>Company details reflect the current tracked dataset. Verify material claims against primary sources.</span>
+            </div>
+          </>}
+        </aside>
+      </div>}
   </main>;
 }
 
