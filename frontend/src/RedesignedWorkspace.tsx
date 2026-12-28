@@ -386,7 +386,8 @@ export default function RedesignedWorkspace() {
     try {
       const detail = await apiFetch('/api/startups/' + encodeURIComponent(String(company.id)));
       setCompanyDetail(detail);
-      const associated = reports.find(report => String(report.startup_id || '') === String(company.id) && report.status === 'completed');
+      const associated = reports.find(report => String(report.startup_id || '') === String(company.id) && report.status === 'completed' && report.human_reviewed === true)
+        || reports.find(report => String(report.startup_id || '') === String(company.id) && report.status === 'completed');
       if (associated?.id) {
         const report = await apiFetch('/api/research-reports/' + encodeURIComponent(String(associated.id)));
         setCompanyReport(report);
@@ -888,7 +889,7 @@ export default function RedesignedWorkspace() {
                     <td><button type="button" className="sil-table-company" onClick={event => { event.stopPropagation(); openCompany(company); }}><span className="sil-company-avatar">{String(company.name || '?').trim().slice(0, 1).toUpperCase()}</span><span><b>{valueOf(company.name)}</b><small>{valueOf(company.description)}</small></span></button>{tracked && <span className="sil-tracked-label">Tracked</span>}</td>
                     <td>{valueOf(company.sector)}</td>
                     <td>{valueOf(company.stage)}</td>
-                    <td><span className="sil-fit-value">{company.score === null || company.score === undefined ? 'Not scored yet' : Number(company.score).toFixed(0) + ' / 100'}</span></td>
+                    <td><span className="sil-fit-value">{valueOf(company.mandate_fit, 'Not known yet')}</span></td>
                     <td>{valueOf(company.research_confidence)}</td>
                     <td><span className={'sil-decision-pill ' + humanDecision(decision?.decision).toLowerCase()}>{humanDecision(decision?.decision)}</span></td>
                     <td>{signal ? <span className="sil-last-signal"><b>{formatDate(signal.published_at || signal.discovered_at)}</b><small>{valueOf(signal.article_title)}</small></span> : <span className="sil-muted">Not known yet</span>}</td>
