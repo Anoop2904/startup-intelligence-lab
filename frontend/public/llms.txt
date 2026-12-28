@@ -23,7 +23,7 @@
 
 ## Current public snapshot
 
-As of 28 December 2026, the workspace contains 34 tracked company profiles and 170 public signals. No AI research reports have been published in the shared demo snapshot yet. Live AI report generation remains restricted to the private owner workspace until API billing is enabled and reports have completed review.
+As of 28 December 2026, the workspace contains 34 tracked company profiles and 172 public signals. No AI research reports have been published in the shared demo snapshot yet. Live AI report generation remains restricted to the private owner workspace until API billing is enabled and reports have completed review.
 
 ## Evidence principles
 
