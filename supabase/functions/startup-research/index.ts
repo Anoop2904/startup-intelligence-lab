@@ -28,14 +28,12 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
 
-async function requireMember(req: Request) {
+async function resolveMember(req: Request) {
   const token = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
-  if (!token) return { error: json({ detail: "A valid sign-in is required." }, 401) };
+  if (!token) return null;
 
   const { data, error } = await admin.auth.getUser(token);
-  if (error || !data.user?.email) {
-    return { error: json({ detail: "Your sign-in session is invalid or expired." }, 401) };
-  }
+  if (error || !data.user?.email) return null;
 
   const { data: member, error: memberError } = await admin
     .from("app_members")
@@ -46,10 +44,22 @@ async function requireMember(req: Request) {
 
   if (memberError) {
     console.error("Member access lookup failed:", memberError.message);
-    return { error: json({ detail: "Unable to verify workspace access." }, 500) };
+    throw new Error("Unable to verify workspace access.");
   }
-  if (!member) return { error: json({ detail: "This account has not been granted access." }, 403) };
-  return { user: data.user, member };
+  return member ? { user: data.user, member } : null;
+}
+
+async function hashPublicClient(req: Request): Promise<string> {
+  const forwarded = req.headers.get("cf-connecting-ip")
+    ?? req.headers.get("x-real-ip")
+    ?? req.headers.get("x-forwarded-for")?.split(",")[0]
+    ?? "unknown";
+  const material = forwarded.trim() || "unknown";
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(material + "|" + SERVICE_ROLE_KEY),
+  );
+  return Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
 const researchSchema = {
@@ -213,14 +223,47 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ detail: "Method not allowed." }, 405);
 
-  const auth = await requireMember(req);
-  if ("error" in auth) return auth.error ?? json({ detail: "Unable to verify workspace access." }, 500);
-
   const apiKey = Deno.env.get("OPENAI_API_KEY") ?? "";
   if (!apiKey) {
     return json({
       detail: "OpenAI research is not configured yet. Add OPENAI_API_KEY under Supabase Dashboard → Edge Functions → Secrets, then retry."
     }, 503);
+  }
+
+  let member: Awaited<ReturnType<typeof resolveMember>> = null;
+  try {
+    member = await resolveMember(req);
+  } catch {
+    return json({ detail: "Unable to verify workspace access." }, 503);
+  }
+
+  // Anonymous recruiter research is enabled, but it is rate-limited on the
+  // server before any OpenAI request is made. The identity is stored only as
+  // a salted hash; no raw IP address is written to the database.
+  if (!member) {
+    try {
+      const clientHash = await hashPublicClient(req);
+      const { data: quotaRows, error: quotaError } = await admin.rpc("consume_public_action_quota", {
+        p_client_hash: clientHash,
+        p_action: "research",
+        p_client_limit: 5,
+        p_global_limit: 30,
+      });
+      if (quotaError) {
+        console.error("Public research quota check failed:", quotaError.message);
+        return json({ detail: "Public research is temporarily unavailable. Please try again shortly." }, 503);
+      }
+      const quota = Array.isArray(quotaRows) ? quotaRows[0] : null;
+      if (!quota?.allowed) {
+        return json({
+          detail: "The anonymous research limit has been reached for this IP or for today's public demo. Try again tomorrow.",
+          client_remaining: Number(quota?.client_remaining ?? 0),
+          global_remaining: Number(quota?.global_remaining ?? 0),
+        }, 429);
+      }
+    } catch {
+      return json({ detail: "Unable to verify public research usage. Please try again shortly." }, 503);
+    }
   }
 
   let requestBody: Record<string, unknown>;
@@ -288,7 +331,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .from("startup_research_reports")
     .insert({
       source_item_id: sourceItemId,
-      created_by: auth.user.id,
+      created_by: member?.user.id ?? null,
       status: "running",
       model,
       source_context: {

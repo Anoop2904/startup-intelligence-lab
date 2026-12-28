@@ -1874,3 +1874,113 @@ body {
   .public-view .triage-head-actions { justify-content: flex-start; }
   .public-view .signal-demo-actions { width: 100%; margin-left: 0; }
 }
+
+
+/* Unified owner/recruiter workspace chrome and the investment brief home */
+.public-view .tool-nav {
+  margin-top: 17px;
+  padding-top: 13px;
+  border-top: 1px solid #263750;
+}
+.public-view .tool-nav > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  color: #879BB7;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  cursor: pointer;
+  list-style: none;
+}
+.public-view .tool-nav > summary::-webkit-details-marker { display: none; }
+.public-view .tool-nav[open] > summary svg { transform: rotate(180deg); }
+.public-view .tool-nav nav { display: grid; gap: 4px; margin-top: 5px; }
+.public-view .tool-nav nav button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #9CAFC8;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.public-view .tool-nav nav button:hover { background: #192B45; color: #F4F7FC; }
+.public-view .tool-nav nav button.active { border-color: rgba(136,151,255,.2); background: rgba(82,104,245,.19); color: #FFFFFF; }
+.public-view .tool-nav nav button svg { color: #8EA2BE; }
+.public-view .side-signout {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: #A6B6CC;
+  font-size: 11px;
+  cursor: pointer;
+}
+.public-view .side-signout:hover { color: #FFFFFF; }
+.public-view .partner-coverage-note { padding: 9px 0 3px; color: #8292A7; font-size: 10px; line-height: 1.5; }
+.public-view .signal-inline-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: #5268F5;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.public-view .signal-inline-action:hover { color: #3447C6; }
+.public-view .unified-workspace .collection-toolbar {
+  margin-top: 24px;
+  margin-bottom: 14px;
+  align-items: flex-end;
+}
+.public-view .unified-workspace .collection-toolbar h3 {
+  color: #142238;
+  font-family: Inter, sans-serif;
+  font-size: 22px;
+  font-weight: 740;
+}
+.public-view .unified-workspace .collection-toolbar .toolbar-description {
+  color: #667991;
+}
+.public-view .unified-workspace .module-table {
+  overflow-x: auto;
+  border: 1px solid #DFE6F0;
+  border-radius: 12px;
+  background: #FFFFFF;
+}
+.public-view .unified-workspace .table-head {
+  background: #EDF1F7;
+  color: #65758B;
+  border-bottom: 1px solid #DFE6F0;
+}
+.public-view .unified-workspace .table-row { border-color: #E7ECF3; }
+.public-view .unified-workspace .table-row:hover { background: #F7F9FD; }
+.public-view .unified-workspace .module-footnote { color: #8090A4; font-size: 11px; }
+.public-view .unified-workspace .signal-card { border-color: #DFE6F0; background: #FFFFFF; }
+.public-view .unified-workspace .signal-card h3 { color: #142238; font-size: 15px; }
+.public-view .unified-workspace .research-report { border-color: #DFE6F0; background: #FFFFFF; }
+.public-view .unified-workspace .lead-form { border-color: #DFE6F0; background: #FFFFFF; }
+.public-view .unified-workspace footer { color: #8290A3; }
+@media(max-width:900px) {
+  .public-view .tool-nav nav { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .public-view .tool-nav nav button { min-width: 0; }
+}
+@media(max-width:640px) {
+  .public-view .tool-nav nav { grid-template-columns: 1fr 1fr; }
+  .public-view .signal-inline-action { grid-column: 1 / -1; justify-self: start; }
+}

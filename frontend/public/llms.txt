@@ -1,57 +1,59 @@
 # Startup Intelligence Lab
 
-> Startup Intelligence Lab is an evidence-first workspace for discovering emerging Indian startups, reviewing public signals, inspecting company profiles and prioritising opportunities for deeper investment research.
+> Startup Intelligence Lab is one complete, evidence-first investment intelligence workspace for discovering Indian startups, reviewing public signals, running AI-assisted web research and preparing companies for deeper VC diligence.
 
-## Public pages
+## Main application
 
-- Interactive public demo: https://startup-intelligence-lab.vercel.app/
-- Static product overview: https://startup-intelligence-lab.vercel.app/review/
+- Main workspace: https://startup-intelligence-lab.vercel.app/
+- Product overview: https://startup-intelligence-lab.vercel.app/review/
 
-## Product workflow
+The main workspace is the actual application, not a separate read-only recruiter build. Recruiters and the owner use the same URL and same modules. No email address, magic link or account is required to open it.
 
-1. Discover public startup, funding, technology and market signals.
-2. Resolve a signal to the relevant company and connect it to a tracked company profile.
-3. Review product, founder, traction, funding and market claims with source references and confidence labels.
-4. Prioritise companies for deeper human diligence.
+## Workflow
 
-## Public workspace
+1. **Discover** — browse startup, funding, AI, technology and market signals from public publisher feeds.
+2. **Screen** — inspect tracked company profiles, sector, stage, founders, business model, traction and screening confidence.
+3. **Research** — trigger the same OpenAI Responses API workflow used by the owner. It uses live web search, structured output and source citations.
+4. **Verify** — inspect claim-level evidence, source links, confidence and information gaps.
+5. **Prioritise** — use market trends, investment research and failure comparisons to decide what deserves a partner conversation.
 
-- Overview: product purpose, current workspace metrics, recent signals and tracked companies.
-- Discover: public article feed with original publisher links.
-- Startup Radar: tracked company profiles and screening context.
-- Research Reports: completed reports only.
+## Modules available at the main URL
 
-## Current public snapshot
+- Overview and weekly investment brief
+- Startup Radar
+- Discovery Queue (add a lead)
+- Evidence Ledger
+- Public Signals / Discover (run AI research)
+- Research Reports (open saved reports)
+- Market Trends
+- Investment Research
+- Startup Graveyard
+- Source Registry
+- Operating Manual
 
-As of 28 December 2026, the workspace contains 34 tracked company profiles and 172 public signals. No AI research reports have been published in the shared demo snapshot yet. Live AI report generation remains restricted to the private owner workspace until API billing is enabled and reports have completed review.
+The recruiter can browse these modules and run AI company research without signing in. Reports created by a recruiter are saved to the shared workspace and are visible to the owner and subsequent visitors.
 
-## Evidence principles
+## Live AI research
 
-- Distinguish company-reported statements from third-party reporting and unverified claims.
-- Keep material claims traceable to source references.
-- Treat automated research as analyst assistance, not autonomous investment approval.
-- The recruiter experience is interactive: company profiles, memo building, company comparison, diligence notes, timeline and quick triage work without an account.
-- Track/Dismiss decisions and Devil's Advocate notes are stored only in the recruiter's browser; they do not alter shared company records.
-- The Research action opens a clearly labelled sample workflow assembled from existing company data. It does not call an AI provider or search new sources.
-- Live AI research and shared database write operations remain protected in the private owner workspace.
+- Provider: OpenAI Responses API
+- Model default: gpt-6-luna (configurable using the server-side OPENAI_MODEL secret)
+- Tool: live web search, with up to three tool calls per report
+- Output: structured screening JSON, citations, claim-level evidence, source context and usage estimate
+- The OpenAI key and Supabase service-role key stay in server-side Supabase Edge Function secrets; they are never delivered to the browser.
+- Anonymous research allowance: up to 5 runs per IP address per day and 30 runs across the public application per day. These quotas are enforced atomically server-side; they are usage safeguards, not a sign-in requirement.
+- A failed or incomplete research run is not represented as a completed report.
 
-## Access
+## Public access and safeguards
 
-The public demo requires no sign-in or email verification.
+- No login, email verification or recruiter account is required.
+- The public app uses explicit API projections rather than unrestricted table access.
+- Company scores are withheld when their underlying evidence is incomplete.
+- Public users can create discovery leads, subject to server-side rate limits.
+- Destructive admin operations, member management and internal secrets are not exposed as anonymous routes.
+- Daily automated discovery remains protected by its internal runner token.
+- AI-generated reports are analyst assistance and require human review before investment decisions.
+- Reports include source citations and confidence labels. Unsupported facts must remain unknown or unverified.
 
-## Partner decision tools
+## Current data snapshot
 
-The public Decision Studio previews five workflows without writing to the shared database:
-
-- Partner memo: formats tracked company data and linked evidence into a one-page screening brief.
-- Compare: side-by-side comparison of tracked company profiles.
-- Devil's advocate: separates recorded thesis context from recorded risks and reusable diligence prompts. AI challenge synthesis waits for API credits.
-- What changed: time-ordered public market signals. Signal-to-company attribution is not assumed unless verified.
-- Quick triage: one-signal-at-a-time review. Track and Dismiss work locally in the browser; Research opens a no-cost structured sample workflow.
-
-## Public demo safeguards
-
-- Numeric scores are hidden whenever the stored score record is marked evidence-incomplete.
-- The public demo does not fabricate meeting recommendations.
-- AI report generation is restricted to the private owner workspace.
-- Partner memos can be printed from current tracked data, with missing fields marked Unknown.
+The workspace has previously been loaded with 34 company profiles and 172 public signals. Live reports may change this count as recruiters run research through the shared application. Always use the live application metrics for the latest state.
