@@ -5,7 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Activity, Archive, ArrowRight, ArrowUpRight, Bookmark, BookOpen, BrainCircuit, BriefcaseBusiness,
   Building2, CheckCircle2, ChevronDown, CircleAlert, Copy, Database, ExternalLink, FileSearch,
-  Filter, Globe2, LayoutGrid, Linkedin, List, LogOut, Mail, MessageSquare, Plus, RefreshCw,
+  Filter, Globe2, LayoutGrid, Layers3, Linkedin, List, ListTodo, LogOut, Mail, MessageSquare, Plus, RefreshCw,
   Search, Send, ShieldCheck, SlidersHorizontal, TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
 import { supabase, supabasePublishableKey } from './lib/supabase';
@@ -437,7 +437,7 @@ export default function PrivateWorkspace() {
     const startupId = String(row.id ?? '');
     if (!startupId) return;
     setSelectedStartup(row);
-    setDecisionRationale(String(decisionsByStartup.get(companyId)?.rationale || ''));
+    setDecisionRationale(String(decisionsByStartup.get(startupId)?.rationale || ''));
     setActiveFounder(null);
     setOutreachBody('');
     setStartupDetail(null);
