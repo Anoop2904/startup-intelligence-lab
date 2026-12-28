@@ -655,8 +655,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if ("error" in auth) return auth.error ?? response({ detail: "Unable to verify workspace access." }, 500);
 
   if (req.method === "POST" && path === "/api/manual-analyst-reports") {
-    if (auth.member.role !== "admin") {
-      return response({ detail: "Administrator access is required to publish an analyst-reviewed report." }, 403);
+    if (!["admin", "researcher"].includes(auth.member.role)) {
+      return response({ detail: "Researcher or administrator access is required to publish an analyst-reviewed report." }, 403);
     }
     let body: Record<string, unknown>;
     try {
