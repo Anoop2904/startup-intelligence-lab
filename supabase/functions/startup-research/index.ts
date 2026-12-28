@@ -509,20 +509,26 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const emailCandidate = String(founder.public_email ?? "").trim().toLowerCase();
       const contactCandidate = normaliseUrl(String(founder.contact_url ?? ""));
       const sourceCandidate = normaliseUrl(String(founder.contact_source_url ?? ""));
-      const validSource = sourceCandidate && allowed.has(sourceCandidate) ? sourceCandidate : "";
+      const explicitSource = sourceCandidate && allowed.has(sourceCandidate) ? sourceCandidate : "";
       const validProfile = profileCandidate && allowed.has(profileCandidate) ? profileCandidate : "";
       const validContact = contactCandidate && allowed.has(contactCandidate) ? contactCandidate : "";
-      const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailCandidate) && Boolean(validSource) ? emailCandidate : "";
+      const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailCandidate) && Boolean(explicitSource) ? emailCandidate : "";
+      const validSource = explicitSource || validProfile || validContact;
+      const hasVerifiedRoute = Boolean(validProfile || validContact || validEmail);
       return {
         ...founder,
         profile_url: validProfile,
         public_email: validEmail,
         contact_url: validContact,
         contact_source_url: validSource,
-        contact_confidence: validProfile || validContact || validEmail ? "Verified" : String(founder.contact_confidence ?? "Not found"),
+        contact_confidence: hasVerifiedRoute ? "Verified" : "Not found",
       };
     });
 
+    if (hasStartup && startupContext?.name) {
+      // The canonical company selected by the user wins over model-generated naming.
+      report.company_name = String(startupContext.name);
+    }
     const companyName = String(report.company_name ?? "").trim();
     const confidence = String(report.research_confidence ?? "Insufficient");
     if (confidence === "High" && citations.length < 3) report.research_confidence = "Medium";
