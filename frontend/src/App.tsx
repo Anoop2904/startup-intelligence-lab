@@ -5,8 +5,8 @@ const PrivateWorkspace = lazy(() => import('./PrivateWorkspace'));
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity, ArrowRight, ArrowUpRight, BrainCircuit, Building2, CalendarDays, CircleAlert,
-  ExternalLink, FileSearch, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal,
-  Rss, Sparkles, X
+  ExternalLink, FileSearch, GitCompareArrows, History, Layers3, RefreshCw, Scale, Search,
+  ShieldCheck, SlidersHorizontal, StickyNote, Rss, Sparkles, X
 } from 'lucide-react';
 
 type View =
@@ -20,7 +20,8 @@ type View =
   | 'graveyard'
   | 'sources'
   | 'operating-manual'
-  | 'research-reports';
+  | 'research-reports'
+  | 'decision-studio';
 
 type Summary = {
   startup_count: number;
@@ -52,13 +53,15 @@ const primaryNavItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'overview', label: 'Overview', icon: Activity },
   { id: 'public-signals', label: 'Discover', icon: Rss },
   { id: 'startup-radar', label: 'Startup Radar', icon: Building2 },
-  { id: 'research-reports', label: 'Research Reports', icon: FileSearch },
+  { id: 'research-reports', label: 'Reports', icon: FileSearch },
+  { id: 'decision-studio', label: 'Decision Studio', icon: Scale },
 ];
 
 const collectionPaths: Partial<Record<View, string>> = {
   'startup-radar': '/api/public/startups?limit=100',
   'public-signals': '/api/public/source-items?limit=250',
   'research-reports': '/api/public/research-reports?limit=50',
+  'decision-studio': '/api/public/startups?limit=100',
 };
 
 const pageMeta: Record<View, { eyebrow: string; title: string; description: string }> = {
@@ -86,6 +89,11 @@ const pageMeta: Record<View, { eyebrow: string; title: string; description: stri
     eyebrow: 'PUBLISHED SCREENING',
     title: 'Research Reports',
     description: 'Completed screening reports, their investment thesis, source references and open diligence questions.',
+  },
+  'decision-studio': {
+    eyebrow: 'INVESTMENT WORKBENCH',
+    title: 'Decision Studio',
+    description: 'Turn company context into a partner memo, side-by-side comparison and sharper diligence questions.',
   },
   evidence: {
     eyebrow: 'CLAIM-LEVEL PROVENANCE',
@@ -223,6 +231,21 @@ function PublicWorkspace() {
   const [selectedCompany, setSelectedCompany] = useState<RowRecord | null>(null);
   const [companyDetail, setCompanyDetail] = useState<RowRecord | null>(null);
   const [loadingCompany, setLoadingCompany] = useState(false);
+  const [studioCompanies, setStudioCompanies] = useState<RowRecord[]>([]);
+  const [studioSignals, setStudioSignals] = useState<RowRecord[]>([]);
+  const [studioTab, setStudioTab] = useState<'memo' | 'compare' | 'devils-advocate' | 'timeline' | 'triage'>('memo');
+  const [memoCompanyId, setMemoCompanyId] = useState('');
+  const [memoDetail, setMemoDetail] = useState<RowRecord | null>(null);
+  const [memoLoading, setMemoLoading] = useState(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareProfiles, setCompareProfiles] = useState<RowRecord[]>([]);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [advocateCompanyId, setAdvocateCompanyId] = useState('');
+  const [advocateDetail, setAdvocateDetail] = useState<RowRecord | null>(null);
+  const [advocateLoading, setAdvocateLoading] = useState(false);
+  const [triageIndex, setTriageIndex] = useState(0);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
 
   async function publicApiFetch(path: string) {
     const response = await fetch(`${API}${path}`, {
@@ -259,8 +282,18 @@ function PublicWorkspace() {
     setLoadingData(true);
     setError('');
     try {
-      const payload = await publicApiFetch(path);
-      setRows(payload.items || []);
+      if (view === 'decision-studio') {
+        const [companyPayload, signalPayload] = await Promise.all([
+          publicApiFetch('/api/public/startups?limit=100'),
+          publicApiFetch('/api/public/source-items?limit=250'),
+        ]);
+        setStudioCompanies(companyPayload.items || []);
+        setStudioSignals(signalPayload.items || []);
+        setRows(companyPayload.items || []);
+      } else {
+        const payload = await publicApiFetch(path);
+        setRows(payload.items || []);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to load this public workspace view.');
       setRows([]);
@@ -276,6 +309,10 @@ function PublicWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeView]);
 
+  async function fetchCompanyDetail(companyId: string): Promise<RowRecord> {
+    return await publicApiFetch('/api/public/startups/' + encodeURIComponent(companyId)) as RowRecord;
+  }
+
   async function openCompany(row: RowRecord) {
     const companyId = String(row.id ?? '');
     if (!companyId) return;
@@ -284,14 +321,68 @@ function PublicWorkspace() {
     setLoadingCompany(true);
     setError('');
     try {
-      const detail = await publicApiFetch('/api/public/startups/' + encodeURIComponent(companyId));
-      setCompanyDetail(detail as RowRecord);
+      setCompanyDetail(await fetchCompanyDetail(companyId));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to load the company profile.');
     } finally {
       setLoadingCompany(false);
     }
   }
+
+  async function loadMemoProfile(companyId: string) {
+    setMemoCompanyId(companyId);
+    setMemoDetail(null);
+    if (!companyId) return;
+    setMemoLoading(true);
+    try {
+      setMemoDetail(await fetchCompanyDetail(companyId));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load the memo profile.');
+    } finally {
+      setMemoLoading(false);
+    }
+  }
+
+  async function loadAdvocateProfile(companyId: string) {
+    setAdvocateCompanyId(companyId);
+    setAdvocateDetail(null);
+    if (!companyId) return;
+    setAdvocateLoading(true);
+    try {
+      setAdvocateDetail(await fetchCompanyDetail(companyId));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load the company context.');
+    } finally {
+      setAdvocateLoading(false);
+    }
+  }
+
+  async function runComparison() {
+    const ids = compareIds.filter(Boolean).slice(0, 3);
+    if (ids.length < 2) return;
+    setCompareLoading(true);
+    setCompareProfiles([]);
+    try {
+      const profiles = await Promise.all(ids.map(fetchCompanyDetail));
+      setCompareProfiles(profiles);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to compare these profiles.');
+    } finally {
+      setCompareLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const handleKeys = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen(true);
+      }
+      if (event.key === 'Escape') setCommandOpen(false);
+    };
+    window.addEventListener('keydown', handleKeys);
+    return () => window.removeEventListener('keydown', handleKeys);
+  }, []);
 
   async function openSavedResearchReport(row: RowRecord) {
     const reportId = String(row.id ?? '');
@@ -340,11 +431,21 @@ function PublicWorkspace() {
   const radarStages = useMemo(() => [...new Set(rows.map(row => String(row.stage || 'Unknown')))].sort(), [rows]);
 
   const metrics = [
-    { label: 'Companies tracked', value: summary.startup_count, icon: Building2, note: 'Company profiles in the radar' },
-    { label: 'Consumer + AI', value: summary.consumer_ai_count, icon: Sparkles, note: 'Profiles tagged in this focus area' },
-    { label: 'Public signals', value: summary.public_signal_count, icon: Rss, note: 'Publisher articles captured' },
-    { label: 'Research reports', value: summary.completed_report_count, icon: FileSearch, note: 'Completed reports published' },
+    { label: 'Market signals', value: summary.public_signal_count, note: 'Public articles captured' },
+    { label: 'Companies mapped', value: summary.startup_count, note: 'Profiles in the radar' },
+    { label: 'Consumer + AI', value: summary.consumer_ai_count, note: 'Profiles in this focus area' },
+    { label: 'Completed research', value: summary.completed_report_count, note: 'Reports ready for review' },
   ];
+
+  const consumerProfiles = startupPreview.filter(company => company.sector === 'Consumer + AI');
+  const currentTriageSignal = studioSignals[triageIndex] as RowRecord | undefined;
+  const commandResults = [
+    { label: 'This week', description: 'Return to the investment brief', view: 'overview' as View },
+    { label: 'Discover', description: 'Browse public market signals', view: 'public-signals' as View },
+    { label: 'Startup Radar', description: 'Explore and compare company profiles', view: 'startup-radar' as View },
+    { label: 'Decision Studio', description: 'Memo, compare, diligence and triage', view: 'decision-studio' as View },
+    { label: 'Research Reports', description: 'Open completed company research', view: 'research-reports' as View },
+  ].filter(item => (item.label + ' ' + item.description).toLowerCase().includes(commandQuery.toLowerCase()));
 
   function renderValue(row: RowRecord, key: string): ReactNode {
     const value = row[key];
