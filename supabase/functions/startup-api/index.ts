@@ -241,7 +241,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (path === "/api/public/source-items") {
       const limit = safeInteger(url.searchParams.get("limit"), 200, 1, 250);
       const { data, error, count } = await admin.from("source_items")
-        .select("id,source_name,source_type,article_title,article_url,article_snippet,published_at,discovered_at,status", { count: "exact" })
+        .select("id,source_name,source_type,article_title,article_url,article_snippet,published_at,discovered_at,status,company_mentions,article_classification,company_extraction_status,company_extracted_at,company_extraction_error,company_extraction_summary", { count: "exact" })
         .order("discovered_at", { ascending: false })
         .limit(limit);
       if (error) {
