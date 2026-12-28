@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#091321" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#FAF7F2" />
+    <meta name="color-scheme" content="light" />
     <meta name="robots" content="index,follow,max-image-preview:large" />
     <meta name="description" content="Startup Intelligence Lab is an evidence-first workspace for discovering emerging Indian startups, reviewing public signals and prioritising companies for deeper investment research." />
     <link rel="canonical" href="https://startup-intelligence-lab.vercel.app/" />
@@ -16,6 +16,9 @@
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Startup Intelligence Lab" />
     <meta name="twitter:description" content="Discover emerging startups. Review the evidence. Prioritise what deserves a closer look." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Startup Intelligence Lab — Evidence-first startup screening</title>
     <script type="application/ld+json">
       {
@@ -30,27 +33,27 @@
       }
     </script>
     <style>
-      :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#091321;color:#e9f0fb}
-      *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,rgba(45,86,143,.25),transparent 42%),#091321}
+      :root{color-scheme:light;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#FAF7F2;color:#1C1917}
+      *{box-sizing:border-box}body{margin:0;background:#FAF7F2}
       .crawler-shell{max-width:1080px;margin:0 auto;padding:28px 28px 64px}
-      .crawler-top{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 0 22px;border-bottom:1px solid #20334d}
-      .crawler-brand{display:flex;align-items:center;gap:12px;color:#f4f7fc;font-weight:750;letter-spacing:.04em}
-      .crawler-mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid #345782;border-radius:11px;background:#172c48;color:#9bc5ff;font-size:13px}
-      .crawler-open{color:#b9d5fb;text-decoration:none;font-size:13px}.crawler-open:hover{text-decoration:underline}
-      .crawler-hero{margin:48px 0 28px;padding:40px;border:1px solid #304765;border-radius:18px;background:linear-gradient(120deg,#142a47,#101e32 65%,#172a46)}
-      .crawler-kicker{font-size:11px;font-weight:750;letter-spacing:.15em;color:#9fc6fa}
+      .crawler-top{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 0 22px;border-bottom:1px solid #E7E2DA}
+      .crawler-brand{display:flex;align-items:center;gap:12px;color:#1C1917;font-weight:750;letter-spacing:.04em}
+      .crawler-mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid #E7E2DA;border-radius:11px;background:#F4EAF1;color:#6B2D5C;font-size:13px}
+      .crawler-open{color:#6B2D5C;text-decoration:none;font-size:13px}.crawler-open:hover{text-decoration:underline}
+      .crawler-hero{margin:48px 0 28px;padding:40px;border:1px solid #E7E2DA;border-radius:18px;background:linear-gradient(120deg,#F7EFE9,#FFFEFC 65%,#F4EAF1)}
+      .crawler-kicker{font-size:11px;font-weight:750;letter-spacing:.15em;color:#6B2D5C}
       h1{max-width:750px;margin:19px 0 16px;font-size:clamp(36px,6vw,58px);line-height:1.04;letter-spacing:-.045em}
-      .crawler-lede{max-width:760px;color:#b2c2d8;font-size:17px;line-height:1.7;margin:0}
+      .crawler-lede{max-width:760px;color:#57534E;font-size:17px;line-height:1.7;margin:0}
       .crawler-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
       .crawler-cta a{display:inline-flex;align-items:center;gap:8px;padding:12px 16px;border-radius:9px;text-decoration:none;font-size:13px;font-weight:650}
-      .crawler-primary{background:#4b83c4;color:white}.crawler-secondary{border:1px solid #45617f;color:#d8e6f8}
-      .crawler-section{margin-top:34px}.crawler-section h2{margin:0 0 8px;font-size:22px;letter-spacing:-.02em}.crawler-muted{color:#92a6c2;line-height:1.7;font-size:14px}
+      .crawler-primary{background:#6B2D5C;color:white}.crawler-secondary{border:1px solid #E7E2DA;color:#6B2D5C}
+      .crawler-section{margin-top:34px}.crawler-section h2{margin:0 0 8px;font-size:22px;letter-spacing:-.02em}.crawler-muted{color:#57534E;line-height:1.7;font-size:14px}
       .crawler-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
-      .crawler-stat,.crawler-card{border:1px solid #263a55;background:#101d30;border-radius:12px;padding:20px}
-      .crawler-stat strong{display:block;font-size:29px;letter-spacing:-.04em}.crawler-stat span{display:block;margin-top:6px;color:#91a6c2;font-size:12px}
+      .crawler-stat,.crawler-card{border:1px solid #E7E2DA;background:#FFFFFF;border-radius:12px;padding:20px}
+      .crawler-stat strong{display:block;font-size:29px;letter-spacing:-.04em}.crawler-stat span{display:block;margin-top:6px;color:#57534E;font-size:12px}
       .crawler-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
       .crawler-card b{display:block;margin-bottom:8px;font-size:15px}.crawler-card p{margin:0;color:#9cafc8;font-size:13px;line-height:1.65}
-      .crawler-footer{margin-top:38px;padding-top:18px;border-top:1px solid #20334d;color:#758aa8;font-size:12px;line-height:1.7}
+      .crawler-footer{margin-top:38px;padding-top:18px;border-top:1px solid #E7E2DA;color:#78716C;font-size:12px;line-height:1.7}
       @media(max-width:650px){.crawler-shell{padding:16px 15px 42px}.crawler-top{align-items:flex-start;flex-direction:column}.crawler-hero{padding:25px 20px;margin-top:25px}.crawler-stats,.crawler-grid{grid-template-columns:1fr}.crawler-lede{font-size:15px}}
     </style>
   </head>
@@ -63,19 +66,19 @@
         </header>
         <section class="crawler-hero">
           <div class="crawler-kicker">INDIA · EARLY-STAGE · EVIDENCE-FIRST</div>
-          <h1>Find the companies worth a closer look.</h1>
-          <p class="crawler-lede">Startup Intelligence Lab is a focused research workspace for discovering emerging companies, understanding the public signals around them and deciding what deserves deeper investment diligence.</p>
+          <h1>Indian consumer AI founders worth a closer look.</h1>
+          <p class="crawler-lede">Startup Intelligence Lab is an evidence-first research workspace for discovering Indian startups, reviewing public signals and identifying which companies merit deeper investment diligence.</p>
           <div class="crawler-cta">
             <a class="crawler-primary" href="/review/">Explore the product →</a>
             <a class="crawler-secondary" href="/review/#methodology">How the research works</a>
           </div>
         </section>
         <section class="crawler-section">
-          <h2>What the workspace brings together</h2>
+          <h2>A focused view for early-stage investors</h2>
           <p class="crawler-muted">A single journey from discovery to evidence-led prioritisation, built around public sources and human review.</p>
           <div class="crawler-stats">
             <div class="crawler-stat"><strong>34</strong><span>Company profiles currently tracked</span></div>
-            <div class="crawler-stat"><strong>170</strong><span>Public signals currently captured</span></div>
+            <div class="crawler-stat"><strong>172</strong><span>Public signals currently captured</span></div>
             <div class="crawler-stat"><strong>Read-only</strong><span>Open reviewer access · no sign-in required</span></div>
           </div>
         </section>
