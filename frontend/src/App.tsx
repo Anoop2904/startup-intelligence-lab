@@ -5,8 +5,8 @@ const PrivateWorkspace = lazy(() => import('./PrivateWorkspace'));
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity, ArrowRight, ArrowUpRight, BrainCircuit, Building2, CalendarDays, CircleAlert,
-  ChevronDown, ExternalLink, FileSearch, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal,
-  TrendingUp, Rss, Sparkles, X
+  ExternalLink, FileSearch, Layers3, RefreshCw, Search, ShieldCheck, SlidersHorizontal,
+  Rss, Sparkles, X
 } from 'lucide-react';
 
 type View =
@@ -54,8 +54,6 @@ const primaryNavItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'startup-radar', label: 'Startup Radar', icon: Building2 },
   { id: 'research-reports', label: 'Research Reports', icon: FileSearch },
 ];
-
-const publicViews: View[] = ['overview', 'public-signals', 'startup-radar', 'research-reports'];
 
 const collectionPaths: Partial<Record<View, string>> = {
   'startup-radar': '/api/public/startups?limit=100',
@@ -304,6 +302,7 @@ function PublicWorkspace() {
       const data = await publicApiFetch('/api/public/research-reports/' + encodeURIComponent(reportId));
       setActiveReport({
         id: data.id,
+        company_name: data.company_name,
         status: data.status,
         report: data.report,
         citations: data.citations,
