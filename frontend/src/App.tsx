@@ -287,9 +287,11 @@ function PublicWorkspace() {
           publicApiFetch('/api/public/startups?limit=100'),
           publicApiFetch('/api/public/source-items?limit=250'),
         ]);
-        setStudioCompanies(companyPayload.items || []);
+        const companies = companyPayload.items || [];
+        setStudioCompanies(companies);
         setStudioSignals(signalPayload.items || []);
-        setRows(companyPayload.items || []);
+        setRows(companies);
+        setCompareIds(previous => previous.length > 0 ? previous : companies.slice(0,2).map((company: RowRecord) => String(company.id)));
       } else {
         const payload = await publicApiFetch(path);
         setRows(payload.items || []);
@@ -482,7 +484,7 @@ function PublicWorkspace() {
       <nav className="primary-nav">
         {primaryNavItems.map(({ id, label, icon: Icon }) => (
           <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setActiveReport(null); }}>
-            <Icon size={17}/><span>{label}</span>{id === 'public-signals' ? <small>{summary.public_signal_count}</small> : null}
+            <Icon size={17}/><span>{label}</span>{id === 'public-signals' ? <small>{summary.public_signal_count}</small> : id === 'decision-studio' ? <small className="nav-new">5 tools</small> : null}
           </button>
         ))}
       </nav>
@@ -496,76 +498,96 @@ function PublicWorkspace() {
       <header>
         <div><p className="eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p className="sub">{page.description}</p></div>
         <div className="header-actions">
+          <button className="command-trigger" type="button" onClick={() => setCommandOpen(true)}><Search size={15}/><span>Jump to a company or tool</span><kbd>Ctrl K</kbd></button>
           <div className="header-updated"><CalendarDays size={14}/> {formatDate(new Date())}</div>
           <button className="icon-btn" onClick={() => activeView === 'overview' ? loadOverview() : loadCollection(activeView)} title="Refresh data"><RefreshCw size={16}/></button>
-
         </div>
       </header>
 
       {error && <div className="inline-alert"><CircleAlert size={17}/><span>{error}</span></div>}
 
       {activeView === 'overview' && <>
-        <section className="weekly-brief">
-          <div className="weekly-copy">
-            <p className="eyebrow">WEEKLY INVESTMENT BRIEF · INDIA</p>
-            <h2>Indian consumer AI founders worth a closer look.</h2>
-            <p>Track the companies entering the market, understand the signals around them and separate what is known from what still needs diligence.</p>
-            <div className="weekly-actions">
-              <button className="primary-btn" type="button" onClick={() => { setActiveView('startup-radar'); setSectorFilter('Consumer + AI'); }}>Explore consumer AI <ArrowRight size={16}/></button>
-              <button className="quiet-btn" type="button" onClick={() => setActiveView('public-signals')}>Review public signals <ArrowUpRight size={14}/></button>
+        <section className="partner-hero">
+          <div className="partner-hero-main">
+            <p className="eyebrow">INDIA · EARLY-STAGE COMPANY INTELLIGENCE</p>
+            <h2>From market noise to a clearer founder shortlist.</h2>
+            <p>Discover emerging companies, connect public signals to company context, and see what is ready for deeper diligence.</p>
+            <div className="partner-hero-actions">
+              <button className="primary-btn" type="button" onClick={() => setActiveView('startup-radar')}>Explore company radar <ArrowRight size={16}/></button>
+              <button className="hero-text-btn" type="button" onClick={() => setActiveView('decision-studio')}>Open decision studio <ArrowUpRight size={15}/></button>
             </div>
           </div>
-          <aside className="meeting-gate">
-            <span className="gate-label"><ShieldCheck size={15}/> MEETING SHORTLIST</span>
-            <h3>No reviewed recommendations yet</h3>
-            <p>Companies appear here only after research is completed and the evidence is reviewed. An early article is a lead — not a meeting recommendation.</p>
-            <div className="gate-foot"><span>{summary.completed_report_count} completed reports published</span><span>{summary.incomplete_score_count} legacy scores held back</span></div>
-          </aside>
+          <div className="partner-hero-side">
+            <div className="hero-orbit"><span className="orbit-dot dot-a"/><span className="orbit-dot dot-b"/><span className="orbit-dot dot-c"/><div className="orbit-core"><BrainCircuit size={29}/></div></div>
+            <div className="hero-side-caption"><span>THE INVESTMENT WORKFLOW</span><b>Signal <i>→</i> Company <i>→</i> Evidence <i>→</i> Decision</b></div>
+          </div>
         </section>
 
-        <section className="metrics-section">
-          <div className="section-heading-row"><div><p className="eyebrow">THE COVERAGE</p><h3>Research universe at a glance</h3></div><span className="live-note"><i/> Updated {formatDate(new Date())}</span></div>
-          <div className="metrics">{metrics.map(({label,value,icon:Icon,note})=><article className="metric" key={label}><div className="metric-top"><span>{label}</span><Icon size={18}/></div><strong>{Number(value || 0).toLocaleString('en-IN')}</strong><small>{note}</small></article>)}</div>
+        <section className="partner-kpi-strip" aria-label="Research coverage">
+          <div className="partner-kpi"><span>Public signals</span><b>{Number(summary.public_signal_count || 0).toLocaleString('en-IN')}</b><small>Market activity captured</small></div>
+          <div className="partner-kpi"><span>Company profiles</span><b>{Number(summary.startup_count || 0).toLocaleString('en-IN')}</b><small>Mapped in the radar</small></div>
+          <div className="partner-kpi"><span>Consumer + AI</span><b>{Number(summary.consumer_ai_count || 0).toLocaleString('en-IN')}</b><small>Current focus universe</small></div>
+          <div className="partner-kpi partner-kpi-last"><span>Reviewed research</span><b>{Number(summary.completed_report_count || 0).toLocaleString('en-IN')}</b><small>Completed reports published</small></div>
         </section>
 
-        <section className="home-grid">
-          <article className="home-panel signals-panel">
-            <div className="panel-heading">
-              <div><p className="eyebrow">NEW INFORMATION</p><h3>Latest market signals</h3><p className="panel-subtitle">Recent reporting from startup and business publishers. These are leads, not recommendations.</p></div>
-              <button className="text-action" type="button" onClick={() => setActiveView('public-signals')}>All signals <ArrowUpRight size={14}/></button>
+        <section className="partner-home-grid">
+          <article className="partner-focus-card">
+            <div className="partner-section-head">
+              <div><p className="eyebrow">CURRENT INVESTMENT LENS</p><h3>Consumer + AI</h3><p>Two profiles in the tracked universe. These are coverage records, not ranked investment recommendations.</p></div>
+              <button className="text-action" type="button" onClick={() => { setActiveView('startup-radar'); setSectorFilter('Consumer + AI'); }}>View all <ArrowUpRight size={14}/></button>
             </div>
-            <div className="latest-signal-list">
-              {loadingData && <div className="home-empty">Loading recent signals…</div>}
-              {!loadingData && recentSignals.length === 0 && <div className="home-empty">No recent public signals are available.</div>}
-              {recentSignals.slice(0,3).map((signal,index) => (
-                <div className="latest-signal" key={String(signal.id || index)}>
-                  <div className="signal-date"><b>{formatDate(signal.published_at).split(' ')[0]}</b><small>{formatDate(signal.published_at).split(' ').slice(1).join(' ')}</small></div>
-                  <div className="signal-details"><div className="signal-source">{asText(signal.source_name)} <span>·</span> {formatDate(signal.published_at)}</div><b>{asText(signal.article_title)}</b><small>{asText(signal.article_snippet)}</small></div>
-                  {typeof signal.article_url === 'string' && signal.article_url.startsWith('http') ? <a className="signal-open" href={signal.article_url} target="_blank" rel="noreferrer" aria-label="Open original article"><ExternalLink size={15}/></a> : null}
-                </div>
+            <div className="partner-company-list">
+              {loadingData && <div className="partner-empty">Loading company coverage…</div>}
+              {!loadingData && consumerProfiles.length === 0 && <div className="partner-empty">No Consumer + AI profiles are currently tagged in the company universe.</div>}
+              {consumerProfiles.slice(0,3).map((company,index) => (
+                <button type="button" className="partner-company-row" key={String(company.id || index)} onClick={() => openCompany(company)}>
+                  <span className="partner-company-monogram">{String(company.name || '?').trim().slice(0,1).toUpperCase()}</span>
+                  <span className="partner-company-main"><b>{asText(company.name)}</b><small>{asText(company.description)}</small><em>{asText(company.headquarters)} <i>·</i> {asText(company.stage)}</em></span>
+                  <span className="partner-company-state">{asText(company.research_confidence)} confidence <ArrowUpRight size={14}/></span>
+                </button>
               ))}
             </div>
           </article>
 
-          <article className="home-panel focus-panel">
-            <div className="panel-heading">
-              <div><p className="eyebrow">FOCUS AREA</p><h3>Consumer + AI</h3><p className="panel-subtitle">{summary.consumer_ai_count} company profiles currently carry this sector tag.</p></div>
-              <button className="text-action" type="button" onClick={() => { setActiveView('startup-radar'); setSectorFilter('Consumer + AI'); }}>Open focus <ArrowUpRight size={14}/></button>
+          <aside className="partner-readiness-card">
+            <div className="readiness-icon"><ShieldCheck size={19}/></div>
+            <p className="eyebrow">DECISION READINESS</p>
+            <h3>{summary.completed_report_count > 0 ? 'Research is available for review' : 'The meeting shortlist is not ready yet'}</h3>
+            <p>{summary.completed_report_count > 0 ? 'Completed reports are available to inspect. Review their evidence and risks before deciding on founder outreach.' : 'AI research and human review are the final gates. The product keeps early signals separate from actual meeting recommendations.'}</p>
+            <div className="readiness-progress">
+              <div><span>Completed research</span><b>{summary.completed_report_count}</b></div>
+              <div className="readiness-track"><i style={{width: summary.completed_report_count > 0 ? '100%' : '0%'}}/></div>
             </div>
-            {startupPreview.filter(company => company.sector === 'Consumer + AI').map((company,index) => (
-              <button className="focus-company" key={String(company.id || index)} type="button" onClick={() => { setActiveView('startup-radar'); setSectorFilter('Consumer + AI'); }}>
-                <span className="company-monogram">{String(company.name || '?').trim().slice(0,1).toUpperCase()}</span>
-                <span className="focus-company-copy"><b>{asText(company.name)}</b><small>{asText(company.stage)} · {asText(company.research_confidence)} confidence</small></span>
-                <ArrowRight size={16}/>
-              </button>
-            ))}
-            {startupPreview.filter(company => company.sector === 'Consumer + AI').length === 0 && <p className="focus-empty">Consumer + AI profiles will appear here as they are added to the tracked universe.</p>}
-            <div className="focus-foot"><ShieldCheck size={15}/> No company is ranked until its evidence is sufficient.</div>
-          </article>
+            <div className="readiness-footer"><span>{summary.incomplete_score_count} historical scores withheld</span><span>Evidence-first</span></div>
+            <button type="button" className="readiness-link" onClick={() => setActiveView('research-reports')}>View research reports <ArrowRight size={14}/></button>
+          </aside>
         </section>
-        <section className="screening-principle">
-          <div><p className="eyebrow">THE SCREENING RULE</p><h3>Signals create leads. Evidence earns conviction.</h3><p>Historical score records with incomplete evidence are withheld from the public score view. Missing information is shown as unknown, not assumed.</p></div>
-          <div className="screening-stats"><b>{summary.incomplete_score_count}</b><span>historical scores withheld</span></div>
+
+        <section className="partner-bottom-grid">
+          <article className="partner-signal-card">
+            <div className="partner-section-head compact">
+              <div><p className="eyebrow">WHAT CHANGED IN THE MARKET</p><h3>Latest public signals</h3></div>
+              <button className="text-action" type="button" onClick={() => setActiveView('public-signals')}>Explore signals <ArrowUpRight size={14}/></button>
+            </div>
+            <div className="partner-signal-list">
+              {loadingData && <div className="partner-empty">Loading recent coverage…</div>}
+              {!loadingData && recentSignals.length === 0 && <div className="partner-empty">No recent public signals are available.</div>}
+              {recentSignals.slice(0,3).map((signal,index) => (
+                <div className="partner-signal-row" key={String(signal.id || index)}>
+                  <span className="partner-signal-date">{formatDate(signal.published_at)}</span>
+                  <span className="partner-signal-main"><b>{asText(signal.article_title)}</b><small>{asText(signal.source_name)} · Public source · Not yet screened</small></span>
+                  {typeof signal.article_url === 'string' && signal.article_url.startsWith('http') ? <a href={signal.article_url} target="_blank" rel="noreferrer" aria-label="Open original source"><ExternalLink size={15}/></a> : null}
+                </div>
+              ))}
+            </div>
+          </article>
+          <article className="partner-value-card">
+            <p className="eyebrow">WHY THIS PRODUCT EXISTS</p>
+            <h3>Less time assembling fragments. More time exercising investment judgement.</h3>
+            <div className="value-flow"><span>Discover</span><i>→</i><span>Verify</span><i>→</i><span>Prioritise</span></div>
+            <p>One workflow connects market signals, company context, source evidence and the next diligence action. Every conclusion stays traceable.</p>
+            <button className="text-action" type="button" onClick={() => { setActiveView('decision-studio'); setStudioTab('memo'); }}>Explore partner tools <ArrowRight size={14}/></button>
+          </article>
         </section>
       </>}
 
