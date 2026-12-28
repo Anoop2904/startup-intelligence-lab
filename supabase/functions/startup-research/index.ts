@@ -512,7 +512,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const validSource = sourceCandidate && allowed.has(sourceCandidate) ? sourceCandidate : "";
       const validProfile = profileCandidate && allowed.has(profileCandidate) ? profileCandidate : "";
       const validContact = contactCandidate && allowed.has(contactCandidate) ? contactCandidate : "";
-      const validEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailCandidate) && Boolean(validSource) ? emailCandidate : "";
+      const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailCandidate) && Boolean(validSource) ? emailCandidate : "";
       return {
         ...founder,
         profile_url: validProfile,
