@@ -2190,3 +2190,61 @@ body {
   .public-view .founder-draft-button { grid-column:2; justify-self:start; }
   .public-view .founder-research-action { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Phase 1 usability fixes: consistent navigation, readable tables and safe wrapping. */
+.public-view .module-table .table-head {
+  background: #FFFFFF !important;
+  color: #57534E !important;
+  border-bottom: 1px solid #E7E2DA;
+}
+.public-view .module-table .table-row {
+  background: #FFFFFF !important;
+  color: #1C1917 !important;
+  border-top: 1px solid #E7E2DA;
+}
+.public-view .module-table .table-row > div {
+  color: #1C1917 !important;
+  min-width: 0;
+}
+.public-view .module-table .table-row:hover {
+  background: #F3E9F0 !important;
+}
+.public-view .module-table .table-tag {
+  border-color: #E7E2DA;
+  background: #F5F1EC;
+  color: #57534E;
+}
+.public-view .module-table .cell-muted {
+  color: #766B62;
+}
+
+.public-view .partner-signal-row {
+  grid-template-columns: 84px minmax(0, 1fr) max-content;
+}
+.public-view .partner-signal-main,
+.public-view .partner-signal-main b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.public-view .signal-inline-action {
+  min-width: max-content;
+  max-width: 100%;
+  justify-self: end;
+  padding: 6px 2px;
+}
+@media (max-width: 900px) {
+  .public-view .partner-signal-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .public-view .partner-signal-date,
+  .public-view .partner-signal-main,
+  .public-view .signal-inline-action {
+    grid-column: 1;
+    justify-self: start;
+  }
+  .public-view .signal-inline-action {
+    white-space: normal;
+  }
+}
