@@ -3,16 +3,17 @@ import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Activity, Archive, ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
-  Building2, ChartNoAxesCombined, ChevronDown, CircleAlert, Database, FileSearch, Globe2,
-  Layers3, ListTodo, LogOut, Plus, RefreshCw, Search, ShieldCheck,
-  TrendingUp, Rss, Sparkles, X
+  Activity, Archive, ArrowRight, ArrowUpRight, Bookmark, BookOpen, BrainCircuit, BriefcaseBusiness,
+  Building2, CheckCircle2, ChevronDown, CircleAlert, Copy, Database, ExternalLink, FileSearch,
+  Filter, Globe2, LayoutGrid, Linkedin, List, LogOut, Mail, MessageSquare, Plus, RefreshCw,
+  Search, Send, ShieldCheck, SlidersHorizontal, TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
 import { supabase, supabasePublishableKey } from './lib/supabase';
 
 type View =
   | 'overview'
   | 'startup-radar'
+  | 'investment-shortlist'
   | 'discovery-queue'
   | 'evidence'
   | 'public-signals'
@@ -58,6 +59,7 @@ const primaryNavItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'overview', label: 'Overview', icon: Activity },
   { id: 'public-signals', label: 'Discover', icon: Rss },
   { id: 'startup-radar', label: 'Startup Radar', icon: Building2 },
+  { id: 'investment-shortlist', label: 'Partner Shortlist', icon: Bookmark },
   { id: 'research-reports', label: 'Research Reports', icon: FileSearch },
 ];
 
@@ -73,6 +75,7 @@ const researchToolItems: { id: View; label: string; icon: LucideIcon }[] = [
 
 const collectionPaths: Partial<Record<View, string>> = {
   'startup-radar': '/api/startups?limit=100',
+  'investment-shortlist': '/api/startup-decisions',
   'discovery-queue': '/api/discovery-queue',
   evidence: '/api/evidence',
   'public-signals': '/api/source-items',
@@ -91,9 +94,14 @@ const pageMeta: Record<View, { eyebrow: string; title: string; description: stri
     description: 'A focused view of emerging companies, early traction and the evidence behind each opportunity.',
   },
   'startup-radar': {
-    eyebrow: 'CANONICAL COMPANY DATABASE',
+    eyebrow: 'COMPANY SOURCING',
     title: 'Startup Radar',
-    description: 'Screened startups, founder context, traction signals and current research confidence.',
+    description: 'Find companies by sector, stage, mandate fit and research confidence. Open a profile to inspect evidence and founders.',
+  },
+  'investment-shortlist': {
+    eyebrow: 'PARTNER PIPELINE',
+    title: 'Partner Shortlist',
+    description: 'Companies you have personally marked for deeper diligence, kept separate from unreviewed market signals.',
   },
   'discovery-queue': {
     eyebrow: 'INCOMING PUBLIC SIGNALS',
@@ -149,7 +157,14 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
     { label: 'Stage', key: 'stage' },
     { label: 'Mandate fit', key: 'mandate_fit' },
     { label: 'Confidence', key: 'research_confidence' },
-    { label: 'Score', key: 'score' },
+    { label: 'Score readiness', key: 'score_status' },
+  ],
+  'investment-shortlist': [
+    { label: 'Company', key: 'company_name', wide: true },
+    { label: 'Decision', key: 'decision' },
+    { label: 'Sector', key: 'sector' },
+    { label: 'Stage', key: 'stage' },
+    { label: 'Updated', key: 'updated_at' },
   ],
   'discovery-queue': [
     { label: 'Lead', key: 'company_name', wide: true },
@@ -217,6 +232,33 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
   ],
 };
 
+function readWorkspaceId(): string {
+  const key = 'sil-workspace-id-v1';
+  try {
+    const existing = window.localStorage.getItem(key);
+    if (existing && /^[0-9a-f-]{36}$/i.test(existing)) return existing;
+    const created = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+          const random = Math.random() * 16 | 0;
+          return (char === 'x' ? random : (random & 0x3 | 0x8)).toString(16);
+        });
+    window.localStorage.setItem(key, created);
+    return created;
+  } catch {
+    return '00000000-0000-4000-8000-000000000001';
+  }
+}
+
+function readSavedSearches(): Array<{ name: string; query: string; sector: string; stage: string; fit: string; confidence: string }> {
+  try {
+    const value = JSON.parse(window.localStorage.getItem('sil-radar-saved-searches-v1') || '[]') as unknown;
+    return Array.isArray(value) ? value.filter(item => item && typeof item === 'object') as Array<{ name: string; query: string; sector: string; stage: string; fit: string; confidence: string }> : [];
+  } catch {
+    return [];
+  }
+}
+
 function asText(value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
@@ -242,6 +284,26 @@ export default function PrivateWorkspace() {
   const [search, setSearch] = useState('');
   const [loadingData, setLoadingData] = useState(false);
   const [activeView, setActiveView] = useState<View>('overview');
+  const [sectorFilter, setSectorFilter] = useState('');
+  const [stageFilter, setStageFilter] = useState('');
+  const [fitFilter, setFitFilter] = useState('');
+  const [confidenceFilter, setConfidenceFilter] = useState('');
+  const [sortMode, setSortMode] = useState('recent');
+  const [radarLayout, setRadarLayout] = useState<'cards' | 'table'>('cards');
+  const [savedSearches, setSavedSearches] = useState(() => readSavedSearches());
+  const [savedSearchName, setSavedSearchName] = useState('');
+  const [selectedSavedSearch, setSelectedSavedSearch] = useState('');
+  const [workspaceId] = useState(() => readWorkspaceId());
+  const [decisions, setDecisions] = useState<RowRecord[]>([]);
+  const [selectedStartup, setSelectedStartup] = useState<RowRecord | null>(null);
+  const [startupDetail, setStartupDetail] = useState<RowRecord | null>(null);
+  const [loadingStartupDetail, setLoadingStartupDetail] = useState(false);
+  const [savingDecision, setSavingDecision] = useState(false);
+  const [founderResearching, setFounderResearching] = useState(false);
+  const [activeFounder, setActiveFounder] = useState<RowRecord | null>(null);
+  const [outreachSubject, setOutreachSubject] = useState('');
+  const [outreachBody, setOutreachBody] = useState('');
+  const [outreachCopied, setOutreachCopied] = useState(false);
   const [showLeadForm, setShowLeadForm] = useState(false);
   const [leadName, setLeadName] = useState('');
   const [leadUrl, setLeadUrl] = useState('');
