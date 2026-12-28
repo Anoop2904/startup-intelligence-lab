@@ -335,6 +335,7 @@ export default function PrivateWorkspace() {
       headers: {
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         apikey: supabasePublishableKey,
+        'X-Workspace-ID': workspaceId,
         ...(init?.headers || {}),
       },
     });
@@ -374,6 +375,7 @@ export default function PrivateWorkspace() {
     try {
       const payload = await apiFetch(path, accessToken);
       setRows(payload.items || []);
+      if (view === 'investment-shortlist') setDecisions(payload.items || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to load this research module.');
       setRows([]);
@@ -389,6 +391,11 @@ export default function PrivateWorkspace() {
     // The same routes work for anonymous recruiter visitors and signed-in owners.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.access_token, activeView]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem('sil-radar-saved-searches-v1', JSON.stringify(savedSearches)); }
+    catch { /* Saved searches are an enhancement; the radar still works without browser storage. */ }
+  }, [savedSearches]);
 
   async function createLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -422,6 +429,113 @@ export default function PrivateWorkspace() {
     }
   }
 
+
+  async function openStartup(row: RowRecord) {
+    const startupId = String(row.id ?? '');
+    if (!startupId) return;
+    setSelectedStartup(row);
+    setStartupDetail(null);
+    setLoadingStartupDetail(true);
+    setError('');
+    try {
+      const payload = await apiFetch('/api/startups/' + encodeURIComponent(startupId), session?.access_token);
+      setStartupDetail(payload as RowRecord);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load this company profile.');
+    } finally {
+      setLoadingStartupDetail(false);
+    }
+  }
+
+  async function refreshStartupDetail(startupId: string) {
+    const payload = await apiFetch('/api/startups/' + encodeURIComponent(startupId), session?.access_token);
+    setStartupDetail(payload as RowRecord);
+  }
+
+  async function saveStartupDecision(startupId: string, decision: string, rationale = '') {
+    setSavingDecision(true);
+    setError('');
+    try {
+      await apiFetch('/api/startup-decisions', session?.access_token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startup_id: startupId, decision, rationale }),
+      });
+      const payload = await apiFetch('/api/startup-decisions', session?.access_token);
+      setDecisions(payload.items || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to update the partner shortlist.');
+    } finally {
+      setSavingDecision(false);
+    }
+  }
+
+  async function removeStartupDecision(startupId: string) {
+    setSavingDecision(true);
+    setError('');
+    try {
+      await apiFetch('/api/startup-decisions', session?.access_token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startup_id: startupId, decision: 'removed' }),
+      });
+      const payload = await apiFetch('/api/startup-decisions', session?.access_token);
+      setDecisions(payload.items || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to remove this company from the shortlist.');
+    } finally {
+      setSavingDecision(false);
+    }
+  }
+
+  async function researchFounderContacts() {
+    const startupId = String(startupDetail?.startup && typeof startupDetail.startup === 'object'
+      ? (startupDetail.startup as RowRecord).id
+      : selectedStartup?.id ?? '');
+    if (!startupId || !supabase) return;
+    setFounderResearching(true);
+    setError('');
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('startup-research', { body: { startup_id: startupId } });
+      if (invokeError) {
+        let detail = invokeError.message;
+        const httpError = invokeError as unknown as { context?: Response };
+        if (httpError.context) {
+          const body = await httpError.context.json().catch(() => null) as RowRecord | null;
+          if (body?.detail) detail = String(body.detail);
+        }
+        throw new Error(detail);
+      }
+      if (!data?.report) throw new Error(data?.detail || 'Founder research returned an empty report.');
+      await refreshStartupDetail(startupId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to research public founder contacts.');
+    } finally {
+      setFounderResearching(false);
+    }
+  }
+
+  function startOutreach(founder: RowRecord) {
+    const company = (startupDetail?.startup && typeof startupDetail.startup === 'object'
+      ? startupDetail.startup as RowRecord
+      : selectedStartup) || {};
+    const founderName = String(founder.name || 'there');
+    const companyName = String(company.name || 'your company');
+    setActiveFounder(founder);
+    setOutreachSubject(`Exploring ${companyName} | Introduction`);
+    setOutreachBody(`Hi ${founderName.split(' ')[0]},\n\nI came across ${companyName} while researching companies in the Indian startup ecosystem. I found your work on ${String(company.description || company.product_and_problem || 'the problem your team is solving').replace(/\s+/g, ' ').slice(0, 180)} particularly interesting.\n\nI'd love to learn more about the company's direction, customer traction and what you are building next. Would you be open to a brief introductory conversation?\n\nBest,\n[Your name]`);
+    setOutreachCopied(false);
+  }
+
+  async function copyOutreachDraft() {
+    const draft = `Subject: ${outreachSubject}\n\n${outreachBody}`;
+    try {
+      await navigator.clipboard.writeText(draft);
+      setOutreachCopied(true);
+    } catch {
+      setError('Clipboard access was blocked. Select and copy the draft manually.');
+    }
+  }
 
   async function researchSignal(row: RowRecord) {
     if (!supabase) return;
@@ -477,10 +591,32 @@ export default function PrivateWorkspace() {
 
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return rows;
-    return rows.filter(row => JSON.stringify(row).toLowerCase().includes(query));
-  }, [rows, search]);
+    let items = rows.filter(row => !query || JSON.stringify(row).toLowerCase().includes(query));
+    if (activeView === 'startup-radar') {
+      if (sectorFilter) items = items.filter(row => String(row.sector || '') === sectorFilter);
+      if (stageFilter) items = items.filter(row => String(row.stage || '') === stageFilter);
+      if (fitFilter) items = items.filter(row => String(row.mandate_fit || '') === fitFilter);
+      if (confidenceFilter) items = items.filter(row => String(row.research_confidence || '') === confidenceFilter);
+      items = [...items].sort((a,b) => {
+        if (sortMode === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
+        if (sortMode === 'confidence') return String(a.research_confidence || '').localeCompare(String(b.research_confidence || ''));
+        if (sortMode === 'stage') return String(a.stage || '').localeCompare(String(b.stage || ''));
+        return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+      });
+    }
+    return items;
+  }, [rows, search, activeView, sectorFilter, stageFilter, fitFilter, confidenceFilter, sortMode]);
 
+  const radarSectors = useMemo(() => Array.from(new Set(rows.map(row => String(row.sector || '')).filter(Boolean))).sort(), [rows]);
+  const radarStages = useMemo(() => Array.from(new Set(rows.map(row => String(row.stage || '')).filter(Boolean))).sort(), [rows]);
+  const radarFits = useMemo(() => Array.from(new Set(rows.map(row => String(row.mandate_fit || '')).filter(Boolean))).sort(), [rows]);
+  const radarConfidence = useMemo(() => Array.from(new Set(rows.map(row => String(row.research_confidence || '')).filter(Boolean))).sort(), [rows]);
+  const decisionsByStartup = useMemo(() => new Map(decisions.map(item => [String(item.startup_id), item])), [decisions]);
+  const startupDetailRecord = startupDetail?.startup && typeof startupDetail.startup === 'object'
+    ? startupDetail.startup as RowRecord
+    : startupDetail as RowRecord | null;
+  const startupFounders = Array.isArray(startupDetail?.founders) ? startupDetail.founders as RowRecord[] : [];
+  const selectedDecision = selectedStartup ? decisionsByStartup.get(String(selectedStartup.id)) : undefined;
   const metrics = [
     { label: 'Companies mapped', value: summary.startup_count, icon: Building2, note: 'Tracked company profiles' },
     { label: 'Market signals', value: summary.public_signal_count, icon: Rss, note: 'Public articles captured' },
