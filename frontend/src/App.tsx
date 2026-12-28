@@ -369,7 +369,7 @@ function PublicWorkspace() {
 
   function startResearchPreview(signal: RowRecord) {
     setResearchSignal(signal);
-    setResearchCompanyId('');
+    setResearchCompanyId(typeof signal.name === 'string' && typeof signal.sector === 'string' ? String(signal.id || '') : '');
     setResearchCompany(null);
     setResearchBuilt(false);
     setResearchModalOpen(true);
@@ -751,8 +751,8 @@ function PublicWorkspace() {
 
         {activeView === 'decision-studio' && <section className="decision-studio">
           <div className="studio-intro">
-            <div><p className="eyebrow">THE PARTNER WORKBENCH</p><h2>Turn research into a decision.</h2><p>Five focused tools take a company from first signal to a sharper founder conversation. The public demo previews the workflow without changing records.</p></div>
-            <div className="studio-ready"><span><ShieldCheck size={15}/> READ-ONLY PREVIEW</span><b>{studioCompanies.length} company profiles loaded</b></div>
+            <div><p className="eyebrow">THE PARTNER WORKBENCH</p><h2>Turn research into a decision.</h2><p>Five tools let recruiters explore companies, build a memo, compare profiles, challenge a thesis and triage signals. Demo decisions and notes stay in this browser; shared company data is protected.</p></div>
+            <div className="studio-ready"><span><ShieldCheck size={15}/> INTERACTIVE RECRUITER DEMO</span><b>{studioCompanies.length} company profiles loaded</b></div>
           </div>
           <div className="studio-tabs" role="tablist" aria-label="Decision Studio tools">
             <button type="button" className={studioTab === 'memo' ? 'active' : ''} onClick={() => setStudioTab('memo')}><StickyNote size={16}/> Partner memo</button>
@@ -858,7 +858,7 @@ function PublicWorkspace() {
                 <button type="button" onClick={dismissTriageSignal}>Dismiss</button>
                 <button type="button" className="triage-next" onClick={()=>setTriageIndex(index=>(index+1)%Math.max(triageQueue.length,1))}>Next signal <ArrowRight size={14}/></button>
               </div>
-              <div className="triage-readonly-note"><ShieldCheck size={14}/> Your triage actions are saved locally in this browser, not to shared company records.</div>
+              <div className="triage-readonly-note"><ShieldCheck size={14}/> Track decisions and diligence notes stay in this browser. Company records are unchanged.</div>
             </article> : <div className="studio-empty">No signals are available to triage.</div>}
           </section>}
         </section>}
@@ -925,11 +925,11 @@ function PublicWorkspace() {
       {researchModalOpen && <div className="drawer-backdrop research-modal-backdrop" onClick={() => setResearchModalOpen(false)}>
         <section className="research-preview-modal" role="dialog" aria-modal="true" aria-label="Research workflow preview" onClick={e => e.stopPropagation()}>
           <div className="research-preview-head">
-            <div><p className="eyebrow">RESEARCH WORKFLOW · HANDS-ON DEMO</p><h2>Investigate a public signal.</h2><p>Select the company you believe the signal relates to. The demo will assemble a structured research view from the existing company record.</p></div>
+            <div><p className="eyebrow">RESEARCH WORKFLOW · HANDS-ON DEMO</p><h2>{researchSignal?.article_title ? 'Investigate a public signal.' : 'Prepare a company research view.'}</h2><p>Select the company you believe the signal relates to. The demo will assemble a structured research view from the existing company record.</p></div>
             <button className="icon-btn" type="button" onClick={() => setResearchModalOpen(false)} aria-label="Close research preview"><X size={17}/></button>
           </div>
           <div className="research-preview-label"><Sparkles size={14}/> SAMPLE WORKFLOW · NO AI CALL OR API CHARGE</div>
-          {researchSignal && <article className="research-source-context">
+          {researchSignal && typeof researchSignal.article_title === 'string' && <article className="research-source-context">
             <span>{asText(researchSignal.source_name)} · {formatDate(researchSignal.published_at)}</span>
             <b>{asText(researchSignal.article_title)}</b>
             <p>{asText(researchSignal.article_snippet)}</p>
