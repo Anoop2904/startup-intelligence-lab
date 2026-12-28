@@ -83,9 +83,14 @@ const researchSchema = {
         properties: {
           name: { type: "string" },
           role: { type: "string" },
-          background: { type: "string" }
+          background: { type: "string" },
+          profile_url: { type: "string" },
+          public_email: { type: "string" },
+          contact_url: { type: "string" },
+          contact_source_url: { type: "string" },
+          contact_confidence: { type: "string", enum: ["Verified", "Partially verified", "Not found", "Not researched"] }
         },
-        required: ["name", "role", "background"]
+        required: ["name", "role", "background", "profile_url", "public_email", "contact_url", "contact_source_url", "contact_confidence"]
       }
     },
     product_and_problem: { type: "string" },
@@ -274,22 +279,42 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const sourceItemId = String(requestBody.source_item_id ?? "");
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sourceItemId)) {
-    return json({ detail: "A valid source_item_id is required." }, 400);
+  const startupId = String(requestBody.startup_id ?? "");
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const hasSource = uuidPattern.test(sourceItemId);
+  const hasStartup = uuidPattern.test(startupId);
+  if (!hasSource && !hasStartup) return json({ detail: "A valid source_item_id or startup_id is required." }, 400);
+
+  let sourceItem: Record<string, unknown> | null = null;
+  let startupContext: Record<string, unknown> | null = null;
+
+  if (hasSource) {
+    const { data, error } = await admin.from("source_items")
+      .select("id, source_name, source_type, article_title, article_url, article_snippet, published_at, discovered_at")
+      .eq("id", sourceItemId).maybeSingle();
+    if (error || !data) return json({ detail: "The selected public signal could not be found." }, 404);
+    sourceItem = data as Record<string, unknown>;
   }
 
-  const { data: sourceItem, error: sourceError } = await admin
-    .from("source_items")
-    .select("id, source_name, source_type, article_title, article_url, article_snippet, published_at, discovered_at")
-    .eq("id", sourceItemId)
-    .maybeSingle();
-
-  if (sourceError || !sourceItem) {
-    return json({ detail: "The selected public signal could not be found." }, 404);
+  if (hasStartup) {
+    const { data, error } = await admin.from("startups")
+      .select("id,name,website,description,sector,sub_sector,stage,headquarters,founder_background,product_and_problem,target_customer,business_model,traction_signals")
+      .eq("id", startupId).maybeSingle();
+    if (error || !data) return json({ detail: "The selected startup could not be found." }, 404);
+    startupContext = data as Record<string, unknown>;
   }
 
-  const articleUrl = normaliseUrl(String(sourceItem.article_url ?? ""));
-  if (!articleUrl) return json({ detail: "The signal does not contain a valid public article URL." }, 400);
+  const articleUrl = normaliseUrl(String(sourceItem?.article_url ?? startupContext?.website ?? ""));
+  if (!articleUrl) return json({ detail: "The company does not have a valid public website or source URL to research." }, 400);
+  const publisher = String(sourceItem?.source_name ?? "Company website");
+  const articleTitle = String(sourceItem?.article_title ?? `${startupContext?.name ?? "Startup"} — founder and leadership research`);
+  const articleSnippet = String(sourceItem?.article_snippet ?? [
+    startupContext?.description, startupContext?.product_and_problem,
+    startupContext?.target_customer, startupContext?.business_model,
+    startupContext?.traction_signals,
+  ].filter(Boolean).join(" | "));
+  const publishedAt = sourceItem?.published_at ?? null;
+  const discoveredAt = sourceItem?.discovered_at ?? null;
 
   // Supabase can terminate an Edge Function at its wall-clock limit. Reconcile
   // old running rows before creating another attempt so the UI never shows
@@ -306,15 +331,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .lt("created_at", staleCutoff);
   if (staleRunsError) console.error("Stale research report cleanup failed:", staleRunsError.message);
 
-  const { data: activeRun, error: activeRunError } = await admin
-    .from("startup_research_reports")
+  let activeRunQuery = admin.from("startup_research_reports")
     .select("id, created_at")
-    .eq("source_item_id", sourceItemId)
     .eq("status", "running")
     .gte("created_at", staleCutoff)
     .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(1);
+  activeRunQuery = hasSource
+    ? activeRunQuery.eq("source_item_id", sourceItemId)
+    : activeRunQuery.eq("startup_id", startupId);
+  const { data: activeRun, error: activeRunError } = await activeRunQuery.maybeSingle();
   if (activeRunError) {
     console.error("Active research run lookup failed:", activeRunError.message);
     return json({ detail: "Unable to check whether research is already running." }, 503);
@@ -330,16 +356,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const { data: reportRow, error: insertError } = await admin
     .from("startup_research_reports")
     .insert({
-      source_item_id: sourceItemId,
+      source_item_id: hasSource ? sourceItemId : null,
+      startup_id: hasStartup ? startupId : null,
       created_by: member?.user.id ?? null,
       status: "running",
       model,
       source_context: {
-        publisher: sourceItem.source_name,
-        article_title: sourceItem.article_title,
+        publisher,
+        article_title: articleTitle,
         article_url: articleUrl,
-        published_at: sourceItem.published_at,
-        discovered_at: sourceItem.discovered_at,
+        published_at: publishedAt,
+        discovered_at: discoveredAt,
+        research_purpose: hasStartup && !hasSource ? "founder_contact_research" : "startup_screening",
         provider: "OpenAI",
         research_model: model
       }
@@ -355,7 +383,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   try {
     const articleText = await getArticleContext(articleUrl);
     const prompt = [
-      "Prepare a current, evidence-backed first-pass investment screening brief on the Indian startup or company discussed in the signal below.",
+      hasStartup && !hasSource
+        ? "Prepare a current, evidence-backed founder and leadership contact research brief for this existing Indian startup. Identify current founders, CEO and relevant business leaders, then find publicly published professional contact routes."
+        : "Prepare a current, evidence-backed first-pass investment screening brief on the Indian startup or company discussed in the signal below.",
       "You MUST use live web search. Search for the exact company identity first, then corroborate the most decision-relevant details using the company's own website, founder/company announcements, reputable funding or business publications, credible customer or partner sources, and relevant sector sources.",
       "Use up to three web-search tool calls. Prefer primary sources for company identity, product, founders, customers, funding and metrics. Prefer reputable secondary sources for market context and competitors. Search for the company website, founders and background, product/customer/use case, business model, public traction, funding, competitors, and market timing.",
       "Do not use model memory as a factual source. Do not invent facts, founders, customers, funding rounds, revenue, ARR, employee counts, dates, market sizes or valuation. If a fact cannot be established from the web sources, say it is not publicly established.",
@@ -364,15 +394,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
       "Assess mandate fit for an India-focused early-stage investor with a particular interest in AI and AI-adjacent businesses. Explain the reason; do not assume that any technology company is an AI company.",
       "Write an analytical, non-promotional investment thesis: the potential wedge, what would need to be true, why the opportunity may exist now, and what could invalidate the thesis.",
       "For every factual evidence item, use a source URL actually returned by web search and cited in your response. Never guess or construct URLs. Mark unsupported items Unverified. Add source titles that match the cited pages.",
+      "FOUNDER CONTACT RULES: Identify founders, CEO and relevant business leaders from official company pages, credible interviews, accelerator/investor profiles or public professional profiles. Only return a LinkedIn/profile URL, work email or official contact page when it is explicitly published by a source you actually searched. Never guess email formats, infer personal emails, invent LinkedIn URLs, use data behind login walls or include private phone numbers. If a contact method is not explicitly published, leave it blank and mark Not found. For every returned contact route, include the exact source URL supporting it. Prefer an official company email/contact page over a personal address.",
+      "Use contact_confidence Verified only when a source directly confirms the exact route; use Partially verified when the person is verified but contact route is indirect; otherwise use Not found or Not researched.",
       "Be concise but substantive. Focus on useful screening insight, not generic startup descriptions. Never treat absence of public data as proof of poor performance.",
       "",
-      "PUBLIC SIGNAL",
-      "Publisher: " + String(sourceItem.source_name ?? ""),
-      "Title: " + String(sourceItem.article_title ?? ""),
+      hasStartup && !hasSource ? "EXISTING COMPANY PROFILE" : "PUBLIC SIGNAL",
+      "Publisher: " + publisher,
+      "Title: " + articleTitle,
       "URL: " + articleUrl,
-      "Published at: " + String(sourceItem.published_at ?? "Unknown"),
-      "RSS snippet: " + String(sourceItem.article_snippet ?? ""),
-      "Extracted article text (may be incomplete): " + (articleText || "Not accessible; use the title and snippet only as the discovery lead, then research the company independently."),
+      "Published at: " + String(publishedAt ?? "Unknown"),
+      "Company and signal context: " + articleSnippet,
+      "Extracted page text (may be incomplete): " + (articleText || "Not accessible; use the company context and independently research public sources."),
       "Research date: " + new Date().toISOString(),
     ].join("\n");
 
@@ -468,6 +500,29 @@ Deno.serve(async (req: Request): Promise<Response> => {
       };
     });
 
+    // Accept founder contact routes only when the exact supporting URL came
+    // back from OpenAI web search. This prevents inferred email patterns and
+    // unsupported social/profile URLs from becoming clickable contacts.
+    const rawFounders = Array.isArray(report.founders) ? report.founders as Array<Record<string, unknown>> : [];
+    report.founders = rawFounders.slice(0, 20).map((founder) => {
+      const profileCandidate = normaliseUrl(String(founder.profile_url ?? ""));
+      const emailCandidate = String(founder.public_email ?? "").trim().toLowerCase();
+      const contactCandidate = normaliseUrl(String(founder.contact_url ?? ""));
+      const sourceCandidate = normaliseUrl(String(founder.contact_source_url ?? ""));
+      const validSource = sourceCandidate && allowed.has(sourceCandidate) ? sourceCandidate : "";
+      const validProfile = profileCandidate && allowed.has(profileCandidate) ? profileCandidate : "";
+      const validContact = contactCandidate && allowed.has(contactCandidate) ? contactCandidate : "";
+      const validEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailCandidate) && Boolean(validSource) ? emailCandidate : "";
+      return {
+        ...founder,
+        profile_url: validProfile,
+        public_email: validEmail,
+        contact_url: validContact,
+        contact_source_url: validSource,
+        contact_confidence: validProfile || validContact || validEmail ? "Verified" : String(founder.contact_confidence ?? "Not found"),
+      };
+    });
+
     const companyName = String(report.company_name ?? "").trim();
     const confidence = String(report.research_confidence ?? "Insufficient");
     if (confidence === "High" && citations.length < 3) report.research_confidence = "Medium";
@@ -496,20 +551,63 @@ Deno.serve(async (req: Request): Promise<Response> => {
       pricing_basis: "gpt-6-luna standard input/output rates plus $0.01 per web search action; estimate, not an invoice"
     };
     const sourceContext = {
-      publisher: sourceItem.source_name,
-      article_title: sourceItem.article_title,
+      publisher,
+      article_title: articleTitle,
       article_url: articleUrl,
-      published_at: sourceItem.published_at,
-      discovered_at: sourceItem.discovered_at,
+      published_at: publishedAt,
+      discovered_at: discoveredAt,
+      research_purpose: hasStartup && !hasSource ? "founder_contact_research" : "startup_screening",
       provider: "OpenAI",
       research_model: model,
       usage
     };
 
+    let targetStartupId = hasStartup ? startupId : "";
+    if (!targetStartupId && companyName) {
+      const { data: matchedStartup } = await admin.from("startups")
+        .select("id").ilike("name", companyName).limit(1).maybeSingle();
+      targetStartupId = String(matchedStartup?.id ?? "");
+    }
+
+    if (targetStartupId && Array.isArray(report.founders)) {
+      for (const founder of report.founders as Array<Record<string, unknown>>) {
+        const founderName = String(founder.name ?? "").trim().slice(0, 160);
+        if (!founderName) continue;
+        const contactConfidence = String(founder.contact_confidence ?? "Not found");
+        const contactValues = {
+          role: String(founder.role ?? "Founder").slice(0, 120),
+          profile_url: String(founder.profile_url ?? "") || null,
+          public_email: String(founder.public_email ?? "") || null,
+          contact_url: String(founder.contact_url ?? "") || null,
+          contact_source_url: String(founder.contact_source_url ?? "") || null,
+          contact_confidence: contactConfidence,
+          contact_verified_at: contactConfidence === "Verified" ? new Date().toISOString() : null,
+        };
+        const { data: existingFounder } = await admin.from("founders")
+          .select("id,profile_url,public_email,contact_url,contact_source_url,contact_confidence,contact_verified_at")
+          .eq("startup_id", targetStartupId).ilike("name", founderName).limit(1).maybeSingle();
+
+        if (existingFounder) {
+          await admin.from("founders").update({
+            ...contactValues,
+            profile_url: contactValues.profile_url ?? existingFounder.profile_url,
+            public_email: contactValues.public_email ?? existingFounder.public_email,
+            contact_url: contactValues.contact_url ?? existingFounder.contact_url,
+            contact_source_url: contactValues.contact_source_url ?? existingFounder.contact_source_url,
+            contact_confidence: contactConfidence === "Not found" && existingFounder.contact_confidence === "Verified" ? "Verified" : contactConfidence,
+            contact_verified_at: contactValues.contact_verified_at ?? existingFounder.contact_verified_at,
+          }).eq("id", existingFounder.id);
+        } else {
+          await admin.from("founders").insert({ startup_id: targetStartupId, name: founderName, ...contactValues });
+        }
+      }
+    }
+
     const { error: updateError } = await admin
       .from("startup_research_reports")
       .update({
         company_name: companyName || null,
+        startup_id: targetStartupId || null,
         status: "completed",
         report,
         citations,
@@ -525,12 +623,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
       status: "completed",
       provider: "OpenAI",
       model,
-      source_item: {
+      source_item: sourceItem ? {
         id: sourceItem.id,
         title: sourceItem.article_title,
         publisher: sourceItem.source_name,
         url: articleUrl
-      },
+      } : null,
       source_context: sourceContext,
       usage,
       report,
