@@ -692,3 +692,230 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+
+/* Top navigation system: icon-and-label tabs inspired by compact food-delivery app navigation. */
+.sil-app {
+  display: block;
+  min-height: 100vh;
+  background: var(--bg);
+}
+.sil-sidebar.sil-app-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  width: 100%;
+  min-height: 76px;
+  height: auto;
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  padding: 12px clamp(18px, 3.5vw, 48px);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: rgba(255,255,255,.97);
+  box-shadow: 0 3px 14px rgba(38,30,23,.045);
+  backdrop-filter: blur(14px);
+}
+.sil-app-header .sil-brand {
+  min-width: 0;
+  padding: 0;
+  gap: 10px;
+}
+.sil-app-header .sil-brand-mark {
+  width: 37px;
+  height: 37px;
+  flex: 0 0 auto;
+}
+.sil-app-header .sil-brand b {
+  overflow: hidden;
+  font-size: 12px;
+  letter-spacing: -.35px;
+  white-space: nowrap;
+}
+.sil-app-header .sil-brand span {
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sil-app-header .sil-navigation {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.sil-app-header .sil-navigation::-webkit-scrollbar { display: none; }
+.sil-app-header .sil-navigation button {
+  position: relative;
+  width: auto;
+  min-width: max-content;
+  min-height: 42px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid #EAE5DE;
+  border-radius: 10px;
+  color: #625B55;
+  background: #FFFEFC;
+  font-size: 11px;
+  font-weight: 650;
+  box-shadow: 0 1px 2px rgba(38,30,23,.025);
+  transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.sil-app-header .sil-navigation button:hover {
+  border-color: #D7C5D2;
+  color: var(--accent);
+  background: #FBF7FA;
+  transform: translateY(-1px);
+}
+.sil-app-header .sil-navigation button.active {
+  border-color: var(--accent);
+  color: white;
+  background: var(--accent);
+  box-shadow: 0 4px 10px rgba(107,45,92,.17);
+}
+.sil-app-header .sil-navigation button.active::before { content: none; }
+.sil-app-header .sil-navigation button svg { flex: 0 0 auto; }
+.sil-app-header .sil-navigation button.active small {
+  min-width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 4px;
+  border-radius: 99px;
+  color: white;
+  background: rgba(255,255,255,.2);
+  font-size: 9px;
+  font-weight: 700;
+}
+.sil-app-header .sil-sidebar-bottom {
+  min-width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sil-app-header .sil-sidebar-note {
+  gap: 5px;
+  color: #78716C;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.sil-app-header .sil-account-button {
+  min-height: 34px;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-2);
+  background: white;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sil-app-header .sil-account-button:hover {
+  border-color: #D7C5D2;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.sil-main { min-width: 0; width: 100%; }
+.sil-topbar {
+  position: relative;
+  z-index: 2;
+  border-bottom: 1px solid var(--border);
+  background: rgba(250,247,242,.94);
+}
+@media (max-width: 1120px) {
+  .sil-sidebar.sil-app-header {
+    grid-template-columns: 185px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .sil-app-header .sil-navigation { justify-content: flex-start; gap: 5px; }
+  .sil-app-header .sil-navigation button { gap: 6px; padding-left: 10px; padding-right: 10px; }
+  .sil-app-header .sil-sidebar-note { display: none; }
+}
+@media (max-width: 820px) {
+  .sil-sidebar.sil-app-header {
+    position: sticky;
+    top: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 8px 12px;
+    min-height: 0;
+    padding: 9px 15px 8px;
+  }
+  .sil-app-header .sil-brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .sil-app-header .sil-sidebar-bottom {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+  }
+  .sil-app-header .sil-navigation {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 7px;
+    overflow-x: auto;
+    padding: 1px 0 3px;
+  }
+  .sil-app-header .sil-navigation button {
+    min-height: 37px;
+    padding: 7px 11px;
+    border-radius: 9px;
+    font-size: 10px;
+  }
+  .sil-app-header .sil-navigation button svg { width: 15px; height: 15px; }
+  .sil-topbar { padding-left: 18px; padding-right: 18px; }
+}
+@media (max-width: 600px) {
+  .sil-sidebar.sil-app-header {
+    gap: 7px 10px;
+    padding: 8px 12px 7px;
+  }
+  .sil-app-header .sil-brand-mark { width: 32px; height: 32px; border-radius: 9px; }
+  .sil-app-header .sil-brand b { font-size: 11px; }
+  .sil-app-header .sil-brand span { margin-top: 1px; font-size: 9px; }
+  .sil-app-header .sil-sidebar-bottom { gap: 0; }
+  .sil-app-header .sil-account-button {
+    min-height: 31px;
+    padding: 5px 7px;
+    font-size: 9px;
+  }
+  .sil-app-header .sil-navigation {
+    gap: 6px;
+    margin-right: -12px;
+    padding-right: 12px;
+  }
+  .sil-app-header .sil-navigation button {
+    min-height: 35px;
+    gap: 6px;
+    padding: 6px 10px;
+    font-size: 10px;
+  }
+  .sil-app-header .sil-navigation button svg { width: 14px; height: 14px; }
+  .sil-page { padding-top: 20px; }
+}
+
