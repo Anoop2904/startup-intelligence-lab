@@ -5,7 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Activity, Archive, ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
   Building2, ChartNoAxesCombined, ChevronDown, CircleAlert, Database, FileSearch, Globe2,
-  Layers3, ListTodo, LogOut, Mail, Plus, RefreshCw, Search, ShieldCheck,
+  Layers3, ListTodo, LogOut, Plus, RefreshCw, Search, ShieldCheck,
   TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
 import { supabase, supabasePublishableKey } from './lib/supabase';
@@ -528,7 +528,7 @@ export default function PrivateWorkspace() {
           <article className="partner-focus-card">
             <div className="partner-section-head">
               <div><p className="eyebrow">CURRENT INVESTMENT LENS</p><h3>Consumer + AI</h3><p>Explore the companies currently tagged in this focus area. Open a company record to inspect its profile, founders, evidence and screening history.</p></div>
-              <button className="text-action" type="button" onClick={() => { setActiveView('startup-radar'); setSearch('Consumer + AI'); }}>Open radar <ArrowUpRight size={14}/></button>
+              <button className="text-action" type="button" onClick={() => { setActiveView('startup-radar'); setSearch(''); }}>Open radar <ArrowUpRight size={14}/></button>
             </div>
             <div className="partner-company-list">
               {loadingData && <div className="partner-empty">Loading company coverage…</div>}
