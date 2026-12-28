@@ -373,6 +373,18 @@ function PublicWorkspace() {
     setResearchCompany(null);
     setResearchBuilt(false);
     setResearchModalOpen(true);
+    if (studioCompanies.length === 0) {
+      void publicApiFetch('/api/public/startups?limit=100')
+        .then(payload => setStudioCompanies(payload.items || []))
+        .catch(e => setError(e instanceof Error ? e.message : 'Unable to load company options.'));
+    }
+  }
+
+  function resetDemoActions() {
+    setTrackedSignalIds([]);
+    setDismissedSignalIds([]);
+    setChallengeNotes({});
+    setTriageIndex(0);
   }
 
   async function buildResearchPreview() {
@@ -833,7 +845,7 @@ function PublicWorkspace() {
           </section>}
 
           {studioTab === 'triage' && <section className="studio-tool-panel">
-            <div className="studio-tool-head"><div><p className="eyebrow">ONE SIGNAL AT A TIME</p><h3>Quick triage.</h3><p>Track a lead, preview the research structure or dismiss it from your local review queue. No shared data is changed.</p></div><span className="triage-count">{triageQueue.length ? triageIndex+1 : 0} / {triageQueue.length} · {trackedSignalIds.length} tracked</span></div>
+            <div className="studio-tool-head"><div><p className="eyebrow">ONE SIGNAL AT A TIME</p><h3>Quick triage.</h3><p>Track a lead, preview the research structure or dismiss it from your local review queue. No shared data is changed.</p></div><div className="triage-head-actions"><span className="triage-count">{triageQueue.length ? triageIndex+1 : 0} / {triageQueue.length} · {trackedSignalIds.length} tracked</span><button type="button" className="triage-reset" onClick={resetDemoActions}>Reset my demo actions</button></div></div>
             {currentTriageSignal ? <article className="triage-card">
               <div className="triage-card-top"><span>{asText(currentTriageSignal.source_name)}</span><span>{formatDate(currentTriageSignal.published_at)}</span></div>
               <h3>{asText(currentTriageSignal.article_title)}</h3>
@@ -864,6 +876,10 @@ function PublicWorkspace() {
                   <div className="signal-card-actions">
                     {typeof row.article_url === 'string' && row.article_url.startsWith('http') ? <a className="source-link" href={row.article_url} target="_blank" rel="noreferrer">Read original source <ArrowUpRight size={13}/></a> : null}
                     <span className="signal-review-note">Public source · Not yet screened</span>
+                    <div className="signal-demo-actions">
+                      <button type="button" className={trackedSignalIds.includes(String(row.id)) ? 'tracked' : ''} onClick={() => toggleTrackedSignal(row)}>{trackedSignalIds.includes(String(row.id)) ? '✓ Tracked' : 'Track signal'}</button>
+                      <button type="button" onClick={() => startResearchPreview(row)}>Preview research <Sparkles size={12}/></button>
+                    </div>
                   </div>
                 </div>
                 <div className="signal-card-cta">
