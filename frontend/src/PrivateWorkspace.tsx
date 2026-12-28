@@ -8,7 +8,7 @@ import {
   Layers3, ListTodo, LogOut, Mail, Plus, RefreshCw, Search, ShieldCheck,
   TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
-import { supabase, supabaseConfigured, supabasePublishableKey } from './lib/supabase';
+import { supabase, supabasePublishableKey } from './lib/supabase';
 
 type View =
   | 'overview'
@@ -30,6 +30,8 @@ type Summary = {
   total_report_count: number;
   evidence_review_count: number;
   queue_count: number;
+  consumer_ai_count: number;
+  incomplete_score_count: number;
   data_status: string;
 };
 
@@ -47,6 +49,8 @@ const emptySummary: Summary = {
   total_report_count: 0,
   evidence_review_count: 0,
   queue_count: 0,
+  consumer_ai_count: 0,
+  incomplete_score_count: 0,
   data_status: 'loading',
 };
 
@@ -229,8 +233,6 @@ function formatDate(value: unknown): string {
 
 export default function PrivateWorkspace() {
   const [session, setSession] = useState<Session | null>(null);
-  const [email, setEmail] = useState('');
-  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<Summary>(emptySummary);
@@ -257,24 +259,6 @@ export default function PrivateWorkspace() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  async function sendMagicLink(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!supabase) return;
-    setBusy(true);
-    setError('');
-    setNotice('');
-    const { error: authError } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: {
-        emailRedirectTo: window.location.origin + '/?workspace=private',
-        shouldCreateUser: true,
-      },
-    });
-    setBusy(false);
-    if (authError) setError(authError.message);
-    else setNotice('A secure sign-in link has been sent to your email. Open it in this browser to continue.');
-  }
-
   async function signOut() {
     await supabase?.auth.signOut();
     setSummary(emptySummary);
@@ -283,11 +267,11 @@ export default function PrivateWorkspace() {
     setRows([]);
   }
 
-  async function apiFetch(path: string, accessToken: string, init?: RequestInit) {
+  async function apiFetch(path: string, accessToken?: string, init?: RequestInit) {
     const response = await fetch(`${API}${path}`, {
       ...init,
       headers: {
-        Authorization: `Bearer ${accessToken}`,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         apikey: supabasePublishableKey,
         ...(init?.headers || {}),
       },
@@ -297,7 +281,7 @@ export default function PrivateWorkspace() {
     return payload;
   }
 
-  async function loadOverview(accessToken: string) {
+  async function loadOverview(accessToken?: string) {
     setLoadingData(true);
     setError('');
     try {
@@ -320,7 +304,7 @@ export default function PrivateWorkspace() {
     }
   }
 
-  async function loadCollection(view: View, accessToken: string) {
+  async function loadCollection(view: View, accessToken?: string) {
     const path = collectionPaths[view];
     if (!path) return;
     setLoadingData(true);
@@ -337,21 +321,20 @@ export default function PrivateWorkspace() {
   }
 
   useEffect(() => {
-    if (!session?.access_token) return;
-    if (activeView === 'overview') loadOverview(session.access_token);
-    else loadCollection(activeView, session.access_token);
-    // Search is a local filter over the already loaded records.
+    const accessToken = session?.access_token;
+    if (activeView === 'overview') void loadOverview(accessToken);
+    else void loadCollection(activeView, accessToken);
+    // The same routes work for anonymous recruiter visitors and signed-in owners.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.access_token, activeView]);
 
   async function createLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!session?.access_token) return;
     if (!leadName.trim()) return;
     setBusy(true);
     setError('');
     try {
-      await apiFetch('/api/discovery-queue', session.access_token, {
+      await apiFetch('/api/discovery-queue', session?.access_token, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -367,8 +350,8 @@ export default function PrivateWorkspace() {
       setLeadSource('');
       setLeadSignal('');
       setShowLeadForm(false);
-      await loadCollection('discovery-queue', session.access_token);
-      const stats = await apiFetch('/api/dashboard/summary', session.access_token);
+      await loadCollection('discovery-queue', session?.access_token);
+      const stats = await apiFetch('/api/dashboard/summary', session?.access_token);
       setSummary(stats);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to add the discovery lead.');
@@ -379,7 +362,7 @@ export default function PrivateWorkspace() {
 
 
   async function researchSignal(row: RowRecord) {
-    if (!supabase || !session?.access_token) return;
+    if (!supabase) return;
     const sourceItemId = String(row.id ?? '');
     if (!sourceItemId) return;
     setResearchingSignalId(sourceItemId);
@@ -406,13 +389,12 @@ export default function PrivateWorkspace() {
   }
 
   async function openSavedResearchReport(row: RowRecord) {
-    if (!session?.access_token) return;
     const reportId = String(row.id ?? '');
     if (!reportId) return;
     setResearchingSignalId(reportId);
     setError('');
     try {
-      const data = await apiFetch('/api/research-reports/' + encodeURIComponent(reportId), session.access_token);
+      const data = await apiFetch('/api/research-reports/' + encodeURIComponent(reportId), session?.access_token);
       setActiveReport({
         id: data.id,
         status: data.status,
@@ -463,7 +445,7 @@ export default function PrivateWorkspace() {
     return <span>{String(value)}</span>;
   }
 
-  if (!supabaseConfigured || !supabase) {
+  if (!supabase) {
     return <main className="auth-shell"><section className="auth-card">
       <div className="brand-mark"><BrainCircuit size={24}/></div>
       <p className="eyebrow">STARTUP INTELLIGENCE LAB</p><h1>Connect your workspace</h1>
@@ -472,27 +454,11 @@ export default function PrivateWorkspace() {
     </section></main>;
   }
 
-  if (!session) {
-    return <main className="auth-shell"><section className="auth-card">
-      <div className="brand-mark"><BrainCircuit size={24}/></div>
-      <p className="eyebrow">PRIVATE RESEARCH WORKSPACE</p><h1>Welcome back.</h1>
-      <p className="auth-copy">Sign in with a secure, passwordless link to access your startup intelligence workspace.</p>
-      <form className="login-form" onSubmit={sendMagicLink}>
-        <label htmlFor="email">Approved workspace email</label>
-        <div className="email-input"><Mail size={17}/><input id="email" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)}/></div>
-        <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Sending link…' : 'Send secure sign-in link'}</button>
-      </form>
-      {notice && <p className="auth-notice">{notice}</p>}
-      {error && <p className="auth-error">{error}</p>}
-      <p className="auth-foot">Private owner console · Approved workspace members only. Use the main site URL for the public recruiter demo.</p>
-    </section></main>;
-  }
-
   const page = pageMeta[activeView];
   const currentColumns = columns[activeView] || [];
   const pageCount = activeView === 'overview' ? startupPreview.length : filteredRows.length;
 
-  return <main className="shell">
+  return <main className="shell public-view unified-workspace">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><BrainCircuit size={22}/></div><div><b>STARTUP</b><span>INTELLIGENCE LAB</span></div></div>
       <div className="nav-section-label">WORKSPACE</div>
@@ -515,8 +481,10 @@ export default function PrivateWorkspace() {
       </details>
       <div className="side-foot">
         <span className="side-principle"><ShieldCheck size={14}/> Evidence before conviction</span>
-        <small>{session.user.email}</small>
-        <button className="side-signout" type="button" onClick={signOut}><LogOut size={14}/> Sign out</button>
+        {session ? <>
+          <small>{session.user.email}</small>
+          <button className="side-signout" type="button" onClick={signOut}><LogOut size={14}/> Sign out</button>
+        </> : <small>Open workspace · No login required</small>}
       </div>
     </aside>
 
@@ -525,7 +493,7 @@ export default function PrivateWorkspace() {
         <div><p className="eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p className="sub">{page.description}</p></div>
         <div className="header-actions">
           <div className={summary.data_status === 'connected' ? 'status live' : 'status'}><i/>{summary.data_status === 'connected' ? 'Database connected' : 'Workspace'}</div>
-          <button className="icon-btn" onClick={() => activeView === 'overview' ? loadOverview(session.access_token) : loadCollection(activeView, session.access_token)} title="Refresh data"><RefreshCw size={16}/></button>
+          <button className="icon-btn" onClick={() => activeView === 'overview' ? loadOverview(session?.access_token) : loadCollection(activeView, session?.access_token)} title="Refresh data"><RefreshCw size={16}/></button>
 
         </div>
       </header>
