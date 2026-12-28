@@ -119,6 +119,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         admin.from("startup_scores").select("id", { count: "exact", head: true }).eq("evidence_complete", false),
         admin.from("startups")
           .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at")
+          .eq("sector", "Consumer + AI")
           .order("created_at", { ascending: false })
           .limit(5),
         admin.from("source_items")
