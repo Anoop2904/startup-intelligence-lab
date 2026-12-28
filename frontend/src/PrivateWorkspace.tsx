@@ -3,16 +3,17 @@ import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Activity, Archive, ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, BriefcaseBusiness,
-  Building2, ChartNoAxesCombined, ChevronDown, CircleAlert, Database, FileSearch, Globe2,
-  Layers3, ListTodo, LogOut, Plus, RefreshCw, Search, ShieldCheck,
-  TrendingUp, Rss, Sparkles, X
+  Activity, Archive, ArrowRight, ArrowUpRight, Bookmark, BookOpen, BrainCircuit, BriefcaseBusiness,
+  Building2, CheckCircle2, ChevronDown, CircleAlert, Copy, Database, ExternalLink, FileSearch,
+  Filter, Globe2, LayoutGrid, Layers3, Linkedin, List, ListTodo, LogOut, Mail, MessageSquare, Plus, RefreshCw,
+  Search, Send, ShieldCheck, SlidersHorizontal, TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
 import { supabase, supabasePublishableKey } from './lib/supabase';
 
 type View =
   | 'overview'
   | 'startup-radar'
+  | 'investment-shortlist'
   | 'discovery-queue'
   | 'evidence'
   | 'public-signals'
@@ -58,6 +59,7 @@ const primaryNavItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'overview', label: 'Overview', icon: Activity },
   { id: 'public-signals', label: 'Discover', icon: Rss },
   { id: 'startup-radar', label: 'Startup Radar', icon: Building2 },
+  { id: 'investment-shortlist', label: 'Partner Shortlist', icon: Bookmark },
   { id: 'research-reports', label: 'Research Reports', icon: FileSearch },
 ];
 
@@ -73,6 +75,7 @@ const researchToolItems: { id: View; label: string; icon: LucideIcon }[] = [
 
 const collectionPaths: Partial<Record<View, string>> = {
   'startup-radar': '/api/startups?limit=100',
+  'investment-shortlist': '/api/startup-decisions',
   'discovery-queue': '/api/discovery-queue',
   evidence: '/api/evidence',
   'public-signals': '/api/source-items',
@@ -91,9 +94,14 @@ const pageMeta: Record<View, { eyebrow: string; title: string; description: stri
     description: 'A focused view of emerging companies, early traction and the evidence behind each opportunity.',
   },
   'startup-radar': {
-    eyebrow: 'CANONICAL COMPANY DATABASE',
+    eyebrow: 'COMPANY SOURCING',
     title: 'Startup Radar',
-    description: 'Screened startups, founder context, traction signals and current research confidence.',
+    description: 'Find companies by sector, stage, mandate fit and research confidence. Open a profile to inspect evidence and founders.',
+  },
+  'investment-shortlist': {
+    eyebrow: 'PARTNER PIPELINE',
+    title: 'Partner Shortlist',
+    description: 'Companies you have personally marked for deeper diligence, kept separate from unreviewed market signals.',
   },
   'discovery-queue': {
     eyebrow: 'INCOMING PUBLIC SIGNALS',
@@ -149,7 +157,14 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
     { label: 'Stage', key: 'stage' },
     { label: 'Mandate fit', key: 'mandate_fit' },
     { label: 'Confidence', key: 'research_confidence' },
-    { label: 'Score', key: 'score' },
+    { label: 'Score readiness', key: 'score_status' },
+  ],
+  'investment-shortlist': [
+    { label: 'Company', key: 'company_name', wide: true },
+    { label: 'Decision', key: 'decision' },
+    { label: 'Sector', key: 'sector' },
+    { label: 'Stage', key: 'stage' },
+    { label: 'Updated', key: 'updated_at' },
   ],
   'discovery-queue': [
     { label: 'Lead', key: 'company_name', wide: true },
@@ -217,6 +232,33 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
   ],
 };
 
+function readWorkspaceId(): string {
+  const key = 'sil-workspace-id-v1';
+  try {
+    const existing = window.localStorage.getItem(key);
+    if (existing && /^[0-9a-f-]{36}$/i.test(existing)) return existing;
+    const created = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+          const random = Math.random() * 16 | 0;
+          return (char === 'x' ? random : (random & 0x3 | 0x8)).toString(16);
+        });
+    window.localStorage.setItem(key, created);
+    return created;
+  } catch {
+    return '00000000-0000-4000-8000-000000000001';
+  }
+}
+
+function readSavedSearches(): Array<{ name: string; query: string; sector: string; stage: string; fit: string; confidence: string }> {
+  try {
+    const value = JSON.parse(window.localStorage.getItem('sil-radar-saved-searches-v1') || '[]') as unknown;
+    return Array.isArray(value) ? value.filter(item => item && typeof item === 'object') as Array<{ name: string; query: string; sector: string; stage: string; fit: string; confidence: string }> : [];
+  } catch {
+    return [];
+  }
+}
+
 function asText(value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
@@ -242,6 +284,27 @@ export default function PrivateWorkspace() {
   const [search, setSearch] = useState('');
   const [loadingData, setLoadingData] = useState(false);
   const [activeView, setActiveView] = useState<View>('overview');
+  const [sectorFilter, setSectorFilter] = useState('');
+  const [stageFilter, setStageFilter] = useState('');
+  const [fitFilter, setFitFilter] = useState('');
+  const [confidenceFilter, setConfidenceFilter] = useState('');
+  const [sortMode, setSortMode] = useState('recent');
+  const [radarLayout, setRadarLayout] = useState<'cards' | 'table'>('cards');
+  const [savedSearches, setSavedSearches] = useState(() => readSavedSearches());
+  const [savedSearchName, setSavedSearchName] = useState('');
+  const [selectedSavedSearch, setSelectedSavedSearch] = useState('');
+  const [workspaceId] = useState(() => readWorkspaceId());
+  const [decisions, setDecisions] = useState<RowRecord[]>([]);
+  const [selectedStartup, setSelectedStartup] = useState<RowRecord | null>(null);
+  const [startupDetail, setStartupDetail] = useState<RowRecord | null>(null);
+  const [loadingStartupDetail, setLoadingStartupDetail] = useState(false);
+  const [savingDecision, setSavingDecision] = useState(false);
+  const [founderResearching, setFounderResearching] = useState(false);
+  const [activeFounder, setActiveFounder] = useState<RowRecord | null>(null);
+  const [outreachSubject, setOutreachSubject] = useState('');
+  const [outreachBody, setOutreachBody] = useState('');
+  const [outreachCopied, setOutreachCopied] = useState(false);
+  const [decisionRationale, setDecisionRationale] = useState('');
   const [showLeadForm, setShowLeadForm] = useState(false);
   const [leadName, setLeadName] = useState('');
   const [leadUrl, setLeadUrl] = useState('');
@@ -273,6 +336,7 @@ export default function PrivateWorkspace() {
       headers: {
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         apikey: supabasePublishableKey,
+        'X-Workspace-ID': workspaceId,
         ...(init?.headers || {}),
       },
     });
@@ -285,14 +349,16 @@ export default function PrivateWorkspace() {
     setLoadingData(true);
     setError('');
     try {
-      const [stats, startupList, signalList] = await Promise.all([
+      const [stats, startupList, signalList, shortlist] = await Promise.all([
         apiFetch('/api/dashboard/summary', accessToken),
         apiFetch('/api/startups?limit=100', accessToken),
         apiFetch('/api/source-items', accessToken),
+        apiFetch('/api/startup-decisions', accessToken),
       ]);
       setSummary(stats);
       setStartupPreview(startupList.items || []);
       setRecentSignals(signalList.items || []);
+      setDecisions(shortlist.items || []);
       setRows([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to connect to the Startup Intelligence Lab API.');
@@ -312,6 +378,7 @@ export default function PrivateWorkspace() {
     try {
       const payload = await apiFetch(path, accessToken);
       setRows(payload.items || []);
+      if (view === 'investment-shortlist') setDecisions(payload.items || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to load this research module.');
       setRows([]);
@@ -327,6 +394,11 @@ export default function PrivateWorkspace() {
     // The same routes work for anonymous recruiter visitors and signed-in owners.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.access_token, activeView]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem('sil-radar-saved-searches-v1', JSON.stringify(savedSearches)); }
+    catch { /* Saved searches are an enhancement; the radar still works without browser storage. */ }
+  }, [savedSearches]);
 
   async function createLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -360,6 +432,152 @@ export default function PrivateWorkspace() {
     }
   }
 
+
+  async function openStartup(row: RowRecord) {
+    const startupId = String(row.id ?? '');
+    if (!startupId) return;
+    setSelectedStartup(row);
+    setDecisionRationale(String(decisionsByStartup.get(startupId)?.rationale || ''));
+    setActiveFounder(null);
+    setOutreachBody('');
+    setStartupDetail(null);
+    setLoadingStartupDetail(true);
+    setError('');
+    try {
+      const payload = await apiFetch('/api/startups/' + encodeURIComponent(startupId), session?.access_token);
+      setStartupDetail(payload as RowRecord);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load this company profile.');
+    } finally {
+      setLoadingStartupDetail(false);
+    }
+  }
+
+  async function refreshStartupDetail(startupId: string) {
+    const payload = await apiFetch('/api/startups/' + encodeURIComponent(startupId), session?.access_token);
+    setStartupDetail(payload as RowRecord);
+  }
+
+  async function saveStartupDecision(startupId: string, decision: string, rationale = '') {
+    setSavingDecision(true);
+    setError('');
+    try {
+      await apiFetch('/api/startup-decisions', session?.access_token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startup_id: startupId, decision, rationale }),
+      });
+      const payload = await apiFetch('/api/startup-decisions', session?.access_token);
+      setDecisions(payload.items || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to update the partner shortlist.');
+    } finally {
+      setSavingDecision(false);
+    }
+  }
+
+  async function removeStartupDecision(startupId: string) {
+    setSavingDecision(true);
+    setError('');
+    try {
+      await apiFetch('/api/startup-decisions', session?.access_token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startup_id: startupId, decision: 'removed' }),
+      });
+      const payload = await apiFetch('/api/startup-decisions', session?.access_token);
+      setDecisions(payload.items || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to remove this company from the shortlist.');
+    } finally {
+      setSavingDecision(false);
+    }
+  }
+
+  async function researchFounderContacts() {
+    const startupId = String(startupDetail?.startup && typeof startupDetail.startup === 'object'
+      ? (startupDetail.startup as RowRecord).id
+      : selectedStartup?.id ?? '');
+    if (!startupId || !supabase) return;
+    setFounderResearching(true);
+    setError('');
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('startup-research', { body: { startup_id: startupId } });
+      if (invokeError) {
+        let detail = invokeError.message;
+        const httpError = invokeError as unknown as { context?: Response };
+        if (httpError.context) {
+          const body = await httpError.context.json().catch(() => null) as RowRecord | null;
+          if (body?.detail) detail = String(body.detail);
+        }
+        throw new Error(detail);
+      }
+      if (!data?.report) throw new Error(data?.detail || 'Founder research returned an empty report.');
+      await refreshStartupDetail(startupId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to research public founder contacts.');
+    } finally {
+      setFounderResearching(false);
+    }
+  }
+
+  function startOutreach(founder: RowRecord) {
+    const company = (startupDetail?.startup && typeof startupDetail.startup === 'object'
+      ? startupDetail.startup as RowRecord
+      : selectedStartup) || {};
+    const founderName = String(founder.name || 'there');
+    const companyName = String(company.name || 'your company');
+    setActiveFounder(founder);
+    setOutreachSubject(`Exploring ${companyName} | Introduction`);
+    setOutreachBody(`Hi ${founderName.split(' ')[0]},\n\nI came across ${companyName} while researching companies in the Indian startup ecosystem. I found your work on ${String(company.description || company.product_and_problem || 'the problem your team is solving').replace(/\s+/g, ' ').slice(0, 180)} particularly interesting.\n\nI'd love to learn more about the company's direction, customer traction and what you are building next. Would you be open to a brief introductory conversation?\n\nBest,\n[Your name]`);
+    setOutreachCopied(false);
+  }
+
+  async function copyOutreachDraft() {
+    const draft = `Subject: ${outreachSubject}\n\n${outreachBody}`;
+    try {
+      await navigator.clipboard.writeText(draft);
+      setOutreachCopied(true);
+    } catch {
+      setError('Clipboard access was blocked. Select and copy the draft manually.');
+    }
+  }
+
+  function saveRadarSearch() {
+    const label = savedSearchName.trim() || `Saved search ${savedSearches.length + 1}`;
+    const next = [{
+      name: label.slice(0, 60),
+      query: search,
+      sector: sectorFilter,
+      stage: stageFilter,
+      fit: fitFilter,
+      confidence: confidenceFilter,
+    }, ...savedSearches.filter(item => item.name !== label)].slice(0, 12);
+    setSavedSearches(next);
+    setSelectedSavedSearch(label);
+    setSavedSearchName('');
+  }
+
+  function applyRadarSearch(name: string) {
+    setSelectedSavedSearch(name);
+    const saved = savedSearches.find(item => item.name === name);
+    if (!saved) return;
+    setSearch(saved.query);
+    setSectorFilter(saved.sector);
+    setStageFilter(saved.stage);
+    setFitFilter(saved.fit);
+    setConfidenceFilter(saved.confidence);
+  }
+
+  function clearRadarFilters() {
+    setSearch('');
+    setSectorFilter('');
+    setStageFilter('');
+    setFitFilter('');
+    setConfidenceFilter('');
+    setSortMode('recent');
+    setSelectedSavedSearch('');
+  }
 
   async function researchSignal(row: RowRecord) {
     if (!supabase) return;
@@ -415,10 +633,32 @@ export default function PrivateWorkspace() {
 
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return rows;
-    return rows.filter(row => JSON.stringify(row).toLowerCase().includes(query));
-  }, [rows, search]);
+    let items = rows.filter(row => !query || JSON.stringify(row).toLowerCase().includes(query));
+    if (activeView === 'startup-radar') {
+      if (sectorFilter) items = items.filter(row => String(row.sector || '') === sectorFilter);
+      if (stageFilter) items = items.filter(row => String(row.stage || '') === stageFilter);
+      if (fitFilter) items = items.filter(row => String(row.mandate_fit || '') === fitFilter);
+      if (confidenceFilter) items = items.filter(row => String(row.research_confidence || '') === confidenceFilter);
+      items = [...items].sort((a,b) => {
+        if (sortMode === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
+        if (sortMode === 'confidence') return String(a.research_confidence || '').localeCompare(String(b.research_confidence || ''));
+        if (sortMode === 'stage') return String(a.stage || '').localeCompare(String(b.stage || ''));
+        return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+      });
+    }
+    return items;
+  }, [rows, search, activeView, sectorFilter, stageFilter, fitFilter, confidenceFilter, sortMode]);
 
+  const radarSectors = useMemo(() => Array.from(new Set(rows.map(row => String(row.sector || '')).filter(Boolean))).sort(), [rows]);
+  const radarStages = useMemo(() => Array.from(new Set(rows.map(row => String(row.stage || '')).filter(Boolean))).sort(), [rows]);
+  const radarFits = useMemo(() => Array.from(new Set(rows.map(row => String(row.mandate_fit || '')).filter(Boolean))).sort(), [rows]);
+  const radarConfidence = useMemo(() => Array.from(new Set(rows.map(row => String(row.research_confidence || '')).filter(Boolean))).sort(), [rows]);
+  const decisionsByStartup = useMemo(() => new Map(decisions.map(item => [String(item.startup_id), item])), [decisions]);
+  const startupDetailRecord = startupDetail?.startup && typeof startupDetail.startup === 'object'
+    ? startupDetail.startup as RowRecord
+    : startupDetail as RowRecord | null;
+  const startupFounders = Array.isArray(startupDetail?.founders) ? startupDetail.founders as RowRecord[] : [];
+  const selectedDecision = selectedStartup ? decisionsByStartup.get(String(selectedStartup.id)) : undefined;
   const metrics = [
     { label: 'Companies mapped', value: summary.startup_count, icon: Building2, note: 'Tracked company profiles' },
     { label: 'Market signals', value: summary.public_signal_count, icon: Rss, note: 'Public articles captured' },
@@ -504,8 +744,8 @@ export default function PrivateWorkspace() {
         <section className="partner-hero">
           <div className="partner-hero-main">
             <p className="eyebrow">INDIA · EARLY-STAGE COMPANY INTELLIGENCE</p>
-            <h2>From market noise to a clearer founder shortlist.</h2>
-            <p>Discover emerging companies, connect public signals to company context, and see what is ready for deeper investment diligence.</p>
+            <h2>Find the startups worth a first conversation.</h2>
+            <p>Discover emerging companies, validate the evidence, shortlist the strongest opportunities and reach the founders behind them.</p>
             <div className="partner-hero-actions">
               <button className="primary-btn" type="button" onClick={() => setActiveView('startup-radar')}>Explore Startup Radar <ArrowRight size={16}/></button>
               <button className="hero-text-btn" type="button" onClick={() => setActiveView('public-signals')}>Explore market signals <ArrowUpRight size={15}/></button>
@@ -513,7 +753,7 @@ export default function PrivateWorkspace() {
           </div>
           <div className="partner-hero-side">
             <div className="hero-orbit"><span className="orbit-dot dot-a"/><span className="orbit-dot dot-b"/><span className="orbit-dot dot-c"/><div className="orbit-core"><BrainCircuit size={29}/></div></div>
-            <div className="hero-side-caption"><span>THE INVESTMENT WORKFLOW</span><b>Signal <i>→</i> Company <i>→</i> Evidence <i>→</i> Decision</b></div>
+            <div className="hero-side-caption"><span>THE INVESTMENT WORKFLOW</span><b>Discover <i>→</i> Screen <i>→</i> Shortlist <i>→</i> Founder</b></div>
           </div>
         </section>
 
@@ -521,26 +761,26 @@ export default function PrivateWorkspace() {
           <div className="partner-kpi"><span>Companies mapped</span><b>{Number(summary.startup_count || 0).toLocaleString('en-IN')}</b><small>Profiles across the radar</small></div>
           <div className="partner-kpi"><span>Public signals</span><b>{Number(summary.public_signal_count || 0).toLocaleString('en-IN')}</b><small>Market activity captured</small></div>
           <div className="partner-kpi"><span>AI research reports</span><b>{Number(summary.completed_report_count || 0).toLocaleString('en-IN')}</b><small>Completed reports</small></div>
-          <div className="partner-kpi partner-kpi-last"><span>Consumer + AI</span><b>{Number(summary.consumer_ai_count || 0).toLocaleString('en-IN')}</b><small>Current focus universe</small></div>
+          <div className="partner-kpi partner-kpi-last"><span>Partner shortlist</span><b>{Number(decisions.length || 0).toLocaleString('en-IN')}</b><small>Your saved investment decisions</small></div>
         </section>
 
         <section className="partner-home-grid">
           <article className="partner-focus-card">
             <div className="partner-section-head">
-              <div><p className="eyebrow">CURRENT INVESTMENT LENS</p><h3>Consumer + AI</h3><p>Explore the companies currently tagged in this focus area. Open a company record to inspect its profile, founders, evidence and screening history.</p></div>
+              <div><p className="eyebrow">CURRENT SOURCING FOCUS</p><h3>AI-native & Consumer + AI</h3><p>Explore AI-native and consumer-AI companies in the tracked universe. Inspect product, traction, evidence, leadership and contact readiness before taking a view.</p></div>
               <button className="text-action" type="button" onClick={() => { setActiveView('startup-radar'); setSearch(''); }}>Open radar <ArrowUpRight size={14}/></button>
             </div>
             <div className="partner-company-list">
               {loadingData && <div className="partner-empty">Loading company coverage…</div>}
-              {!loadingData && startupPreview.filter(company => company.sector === 'Consumer + AI').length === 0 && <div className="partner-empty">No Consumer + AI profiles are currently tagged in the tracked company universe.</div>}
-              {startupPreview.filter(company => company.sector === 'Consumer + AI').slice(0,3).map((company,index) => (
+              {!loadingData && startupPreview.filter(company => ['AI Native','Consumer + AI'].includes(String(company.sector))).length === 0 && <div className="partner-empty">No AI-native or consumer-AI profiles are currently tagged in the tracked company universe.</div>}
+              {startupPreview.filter(company => ['AI Native','Consumer + AI'].includes(String(company.sector))).slice(0,3).map((company,index) => (
                 <button type="button" className="partner-company-row" key={String(company.id || index)} onClick={() => { setActiveView('startup-radar'); setSearch(String(company.name || '')); }}>
                   <span className="partner-company-monogram">{String(company.name || '?').trim().slice(0,1).toUpperCase()}</span>
                   <span className="partner-company-main"><b>{asText(company.name)}</b><small>{asText(company.description)}</small><em>{asText(company.headquarters)} <i>·</i> {asText(company.stage)}</em></span>
                   <span className="partner-company-state">{asText(company.research_confidence)} confidence <ArrowUpRight size={14}/></span>
                 </button>
               ))}
-              {!loadingData && startupPreview.filter(company => company.sector === 'Consumer + AI').length > 0 && <div className="partner-coverage-note">Coverage records are discovery leads, not ranked meeting recommendations.</div>}
+              {!loadingData && startupPreview.filter(company => ['AI Native','Consumer + AI'].includes(String(company.sector))).length > 0 && <div className="partner-coverage-note">24 profiles across these two focus areas. Coverage records are not ranked recommendations.</div>}
             </div>
           </article>
 
@@ -554,7 +794,10 @@ export default function PrivateWorkspace() {
               <div className="readiness-track"><i style={{width: summary.completed_report_count > 0 ? '100%' : '0%'}}/></div>
             </div>
             <div className="readiness-footer"><span>{summary.incomplete_score_count} incomplete scores withheld</span><span>Evidence-first</span></div>
-            <button type="button" className="readiness-link" onClick={() => setActiveView('research-reports')}>Open research reports <ArrowRight size={14}/></button>
+            <div className="readiness-dual-actions">
+              <button type="button" className="readiness-link" onClick={() => setActiveView('research-reports')}>Open research reports <ArrowRight size={14}/></button>
+              <button type="button" className="readiness-link" onClick={() => setActiveView('investment-shortlist')}>Partner shortlist <ArrowRight size={14}/></button>
+            </div>
           </aside>
         </section>
 
@@ -680,20 +923,234 @@ export default function PrivateWorkspace() {
               </article>
             ))}
           </section>
+        ) : activeView === 'startup-radar' ? (
+          <section className="radar-workspace">
+            <div className="radar-filter-bar">
+              <div className="radar-filter-top">
+                <div><p className="eyebrow">DISCOVERY FILTERS</p><b>Find your next investment opportunity</b></div>
+                <div className="radar-layout-toggle">
+                  <button type="button" className={radarLayout === 'cards' ? 'active' : ''} onClick={() => setRadarLayout('cards')}><LayoutGrid size={15}/> Cards</button>
+                  <button type="button" className={radarLayout === 'table' ? 'active' : ''} onClick={() => setRadarLayout('table')}><List size={15}/> List</button>
+                </div>
+              </div>
+              <div className="radar-filter-grid">
+                <label>Sector
+                  <select value={sectorFilter} onChange={e=>setSectorFilter(e.target.value)}>
+                    <option value="">All sectors</option>{radarSectors.map(value=><option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+                <label>Funding stage
+                  <select value={stageFilter} onChange={e=>setStageFilter(e.target.value)}>
+                    <option value="">All stages</option>{radarStages.map(value=><option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+                <label>Mandate fit
+                  <select value={fitFilter} onChange={e=>setFitFilter(e.target.value)}>
+                    <option value="">Any fit</option>{radarFits.map(value=><option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+                <label>Research confidence
+                  <select value={confidenceFilter} onChange={e=>setConfidenceFilter(e.target.value)}>
+                    <option value="">Any confidence</option>{radarConfidence.map(value=><option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+                <label>Sort by
+                  <select value={sortMode} onChange={e=>setSortMode(e.target.value)}>
+                    <option value="recent">Recently added</option><option value="name">Company name</option><option value="confidence">Confidence</option><option value="stage">Funding stage</option>
+                  </select>
+                </label>
+              </div>
+              <div className="radar-saved-row">
+                <div className="radar-saved-select"><Bookmark size={14}/>
+                  <select aria-label="Saved searches" value={selectedSavedSearch} onChange={e=>applyRadarSearch(e.target.value)}>
+                    <option value="">Saved searches</option>{savedSearches.map((item,index)=><option value={item.name} key={item.name + index}>{item.name}</option>)}
+                  </select>
+                </div>
+                <input aria-label="Saved search name" value={savedSearchName} onChange={e=>setSavedSearchName(e.target.value)} placeholder="Name this search…"/>
+                <button type="button" className="radar-save-button" onClick={saveRadarSearch} disabled={!search && !sectorFilter && !stageFilter && !fitFilter && !confidenceFilter}><Bookmark size={14}/> Save search</button>
+                <button type="button" className="radar-clear-button" onClick={clearRadarFilters}>Clear filters</button>
+              </div>
+            </div>
+            <div className="radar-results-head">
+              <div><b>{filteredRows.length.toLocaleString('en-IN')}</b> companies <span>· {rows.length.toLocaleString('en-IN')} in the tracked universe</span></div>
+              <span><Filter size={13}/> {filteredRows.length === rows.length ? 'All matching companies' : 'Filtered results'}</span>
+            </div>
+            {loadingData && <div className="empty-state">Loading startup profiles…</div>}
+            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Building2 size={23}/><b>No companies match these filters</b><span>Clear one or more filters to widen your sourcing universe.</span></div>}
+            {!loadingData && radarLayout === 'cards' && <div className="startup-card-grid">
+              {filteredRows.map((row,index)=>{
+                const id=String(row.id || '');
+                const decision=decisionsByStartup.get(id);
+                return <article className="startup-sourcing-card" key={id || index}>
+                  <div className="startup-card-top">
+                    <span className="startup-monogram">{String(row.name || '?').trim().slice(0,1).toUpperCase()}</span>
+                    <div className="startup-card-badges">
+                      <span className="startup-sector">{asText(row.sector)}</span>
+                      {decision?.decision === 'recommended_for_diligence' ? <span className="decision-pill recommend">Partner review</span> : decision?.decision === 'watchlist' ? <span className="decision-pill watch">Watchlist</span> : null}
+                    </div>
+                  </div>
+                  <button type="button" className="startup-card-title" onClick={()=>openStartup(row)}>{asText(row.name)} <ArrowUpRight size={14}/></button>
+                  <p className="startup-card-description">{asText(row.description)}</p>
+                  <div className="startup-card-meta"><span>{asText(row.stage)}</span><span>{asText(row.headquarters)}</span><span>{asText(row.mandate_fit)} fit</span></div>
+                  <div className="startup-card-evidence">
+                    <span className={String(row.research_confidence).toLowerCase()==='high'?'confidence-high':String(row.research_confidence).toLowerCase()==='medium'?'confidence-medium':'confidence-low'}><i/>{asText(row.research_confidence)} confidence</span>
+                    <span>{asText(row.score_status || 'Not scored yet')}</span>
+                  </div>
+                  <div className="startup-card-actions">
+                    <button type="button" className="startup-card-open" onClick={()=>openStartup(row)}>View company profile <ArrowRight size={14}/></button>
+                    <button type="button" className="startup-card-track" onClick={()=>saveStartupDecision(id,'watchlist')} disabled={!id || savingDecision}>{decision?.decision==='watchlist'?'On watchlist':<><Bookmark size={13}/> Watchlist</>}</button>
+                  </div>
+                </article>;
+              })}
+            </div>}
+            {!loadingData && radarLayout === 'table' && <div className="table-panel module-table radar-list-table">
+              <div className="table-head" style={{gridTemplateColumns: "repeat(" + currentColumns.length + ", minmax(110px, 1fr))"}}>
+                {currentColumns.map(col=><span key={col.key}>{col.label}</span>)}
+              </div>
+              {filteredRows.map((row,index)=><div className="table-row clickable-row" role="button" tabIndex={0} key={String(row.id||index)} onClick={()=>openStartup(row)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openStartup(row);}}} style={{gridTemplateColumns: "repeat(" + currentColumns.length + ", minmax(110px, 1fr))"}}>
+                {currentColumns.map(col=><div className={col.wide?'wide-cell':''} key={col.key}>{col.key==='name'?<span className="company-table-name"><b>{asText(row.name)}</b><small>{asText(row.description)}</small></span>:renderValue(row,col.key)}</div>)}
+              </div>)}
+            </div>}
+          </section>
+        ) : activeView === 'investment-shortlist' ? (
+          <section className="partner-shortlist">
+            <div className="shortlist-overview">
+              <div><b>{decisions.length}</b><span>Companies in your shortlist</span></div>
+              <div><b>{decisions.filter(item=>item.decision==='recommended_for_diligence').length}</b><span>Recommended for partner review</span></div>
+              <div><b>{decisions.filter(item=>item.decision==='watchlist').length}</b><span>On watchlist</span></div>
+            </div>
+            {loadingData && <div className="empty-state">Loading your shortlist…</div>}
+            {!loadingData && decisions.length === 0 && <div className="shortlist-empty"><Bookmark size={25}/><h3>Your partner shortlist starts here.</h3><p>Use Startup Radar to add promising companies to your watchlist. After reviewing their evidence, move the strongest candidates to “Recommend for partner review”.</p><button type="button" className="primary-btn" onClick={()=>setActiveView('startup-radar')}>Explore Startup Radar <ArrowRight size={14}/></button></div>}
+            {!loadingData && decisions.length>0 && <div className="shortlist-card-grid">
+              {decisions.map((item,index)=>{
+                const company=item.startups && typeof item.startups==='object'?item.startups as RowRecord:{};
+                return <article className="shortlist-company-card" key={String(item.id||index)}>
+                  <div className="shortlist-company-head"><span className="startup-monogram">{String(company.name||'?').slice(0,1).toUpperCase()}</span><div><p className="eyebrow">{asText(company.sector)}</p><h3>{asText(company.name)}</h3><small>{asText(company.stage)} · {asText(company.headquarters)}</small></div></div>
+                  <span className={item.decision==='recommended_for_diligence'?'decision-pill recommend':item.decision==='watchlist'?'decision-pill watch':'decision-pill pass'}>{item.decision==='recommended_for_diligence'?'Recommended for partner review':item.decision==='watchlist'?'Watchlist':'Passed'}</span>
+                  {item.rationale ? <p className="shortlist-rationale">{asText(item.rationale)}</p> : <p className="shortlist-rationale muted">No rationale added yet. Open the company profile to review the evidence and add your reasoning.</p>}
+                  <div className="shortlist-company-actions">
+                    <button type="button" className="startup-card-open" onClick={()=>openStartup({id:company.id,name:company.name,sector:company.sector,stage:company.stage,website:company.website})}>Open profile <ArrowRight size={14}/></button>
+                    {item.decision==='recommended_for_diligence'&&<button type="button" className="contact-founder-shortcut" onClick={()=>openStartup({id:company.id,name:company.name,sector:company.sector,stage:company.stage,website:company.website})}><Mail size={13}/> Founder outreach</button>}
+                    <button type="button" className="shortlist-remove" onClick={()=>removeStartupDecision(String(item.startup_id))} disabled={savingDecision}>Remove</button>
+                  </div>
+                </article>;
+              })}
+            </div>}
+          </section>
         ) : (
           <div className="table-panel module-table">
-            <div className="table-head" style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+            <div className="table-head" style={{gridTemplateColumns: "repeat(" + currentColumns.length + ", minmax(110px, 1fr))"}}>
               {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
             </div>
             {loadingData && <div className="empty-state">Loading records…</div>}
             {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
-            {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+            {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns: "repeat(" + currentColumns.length + ", minmax(110px, 1fr))"}}>
               {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' || col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => col.key === 'research_action' ? researchSignal(row) : openSavedResearchReport(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Opening…' : col.key === 'research_action' ? 'Research with AI' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
             </div>)}
           </div>
         )}
         <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : activeView === 'research-reports' ? 'Saved reports remain drafts until human review. Open a report to inspect its analysis and citations.' : 'Records are loaded from the Supabase database.'}</p>
       </>}
+
+      {selectedStartup && <div className="drawer-backdrop startup-drawer-backdrop" onClick={() => {setSelectedStartup(null);setStartupDetail(null);setActiveFounder(null);setOutreachBody('');}}>
+        <aside className="company-drawer startup-profile-drawer" role="dialog" aria-modal="true" aria-label="Startup company profile" onClick={e=>e.stopPropagation()}>
+          <div className="drawer-head">
+            <div>
+              <p className="eyebrow">STARTUP PROFILE · INVESTMENT SCREENING</p>
+              <h2>{asText(startupDetailRecord?.name || selectedStartup.name)}</h2>
+              <p>{asText(startupDetailRecord?.description || selectedStartup.description)}</p>
+            </div>
+            <button className="icon-btn" type="button" aria-label="Close company profile" onClick={()=>{setSelectedStartup(null);setStartupDetail(null);setActiveFounder(null);setOutreachBody('');}}><X size={16}/></button>
+          </div>
+          {loadingStartupDetail && <div className="drawer-loading">Loading company, founder and evidence records…</div>}
+          {!loadingStartupDetail && startupDetailRecord && <>
+            <div className="drawer-meta">
+              <span>{asText(startupDetailRecord.sector)}</span>
+              <span>{asText(startupDetailRecord.stage)}</span>
+              <span>{asText(startupDetailRecord.headquarters)}</span>
+              <span>{asText(startupDetailRecord.mandate_fit)} mandate fit</span>
+            </div>
+            <div className="startup-profile-topline">
+              <span><i/> {asText(startupDetailRecord.research_confidence)} research confidence</span>
+              <span>{asText(startupDetailRecord.score_status || 'Not scored yet')}</span>
+              {typeof startupDetailRecord.website === 'string' && startupDetailRecord.website.startsWith('http') ? <a href={startupDetailRecord.website} target="_blank" rel="noreferrer">Company website <ExternalLink size={12}/></a> : null}
+            </div>
+
+            <section className="profile-decision-panel">
+              <div><p className="eyebrow">YOUR INVESTMENT DECISION</p><h3>{selectedDecision?.decision === 'recommended_for_diligence' ? 'Recommended for partner review' : selectedDecision?.decision === 'watchlist' ? 'On your watchlist' : selectedDecision?.decision === 'passed' ? 'Passed for now' : 'Not yet evaluated'}</h3><p>This is your review decision, not an automated investment recommendation. It is saved to your own browser workspace.</p></div>
+              <label className="decision-rationale-field">Investment rationale<textarea rows={3} value={decisionRationale || String(selectedDecision?.rationale || '')} onChange={e=>setDecisionRationale(e.target.value)} placeholder="What makes this company worth a closer look? What needs to be true?"/></label>
+              <div className="profile-decision-actions">
+                <button type="button" className={selectedDecision?.decision === 'watchlist'?'selected':''} onClick={()=>saveStartupDecision(String(startupDetailRecord.id), 'watchlist', decisionRationale || String(selectedDecision?.rationale || ''))} disabled={savingDecision}><Bookmark size={14}/> Watchlist</button>
+                <button type="button" className="recommend-decision" onClick={()=>saveStartupDecision(String(startupDetailRecord.id), 'recommended_for_diligence', decisionRationale || String(selectedDecision?.rationale || ''))} disabled={savingDecision}><CheckCircle2 size={14}/> Recommend for partner review</button>
+                <button type="button" className={selectedDecision?.decision === 'passed'?'selected':''} onClick={()=>saveStartupDecision(String(startupDetailRecord.id), 'passed', decisionRationale || String(selectedDecision?.rationale || ''))} disabled={savingDecision}>Pass</button>
+              </div>
+              {savingDecision && <span className="decision-saving-note">Saving your decision…</span>}
+            </section>
+
+            <div className="drawer-section-grid">
+              <section><h3>Product & problem</h3><p>{asText(startupDetailRecord.product_and_problem || startupDetailRecord.description)}</p></section>
+              <section><h3>Founder background</h3><p>{asText(startupDetailRecord.founder_background)}</p></section>
+              <section><h3>Target customer</h3><p>{asText(startupDetailRecord.target_customer)}</p></section>
+              <section><h3>Business model & distribution</h3><p>{asText(startupDetailRecord.business_model)} · {asText(startupDetailRecord.distribution_strategy)}</p></section>
+              <section><h3>Traction signals</h3><p>{asText(startupDetailRecord.traction_signals)}</p></section>
+              <section><h3>Competitive landscape</h3><p>{asText(startupDetailRecord.competitors)}</p></section>
+              <section><h3>Investment thesis</h3><p>{asText(startupDetailRecord.why_interesting || startupDetailRecord.investment_thesis)}</p></section>
+              <section><h3>Key risks</h3><p>{asText(startupDetailRecord.key_risks || startupDetailRecord.key_investment_risks)}</p></section>
+            </div>
+
+            <section className="founder-contact-section">
+              <div className="founder-section-heading">
+                <div><p className="eyebrow">FOUNDER & LEADERSHIP</p><h3>Who should you speak to?</h3><p>Publicly verifiable professional contact routes only. No guessed emails or private contact details.</p></div>
+                <span className="founder-count">{startupFounders.length} people</span>
+              </div>
+              {startupFounders.length === 0 && <div className="founder-empty">No founder records are linked to this company yet. Run founder research after adding the company to your partner-review shortlist.</div>}
+              {startupFounders.map((founder,index)=>{
+                const profile=typeof founder.profile_url==='string' && founder.profile_url.startsWith('http') ? founder.profile_url : '';
+                const email=typeof founder.public_email==='string' && founder.public_email.includes('@') ? founder.public_email : '';
+                const contact=typeof founder.contact_url==='string' && founder.contact_url.startsWith('http') ? founder.contact_url : '';
+                const source=typeof founder.contact_source_url==='string' && founder.contact_source_url.startsWith('http') ? founder.contact_source_url : '';
+                const confidence=String(founder.contact_confidence || 'Not researched');
+                return <article className="founder-contact-card" key={String(founder.id || index)}>
+                  <span className="founder-avatar">{String(founder.name || '?').trim().slice(0,1).toUpperCase()}</span>
+                  <div className="founder-contact-main">
+                    <b>{asText(founder.name)}</b><small>{asText(founder.role)}</small>
+                    <span className={confidence==='Verified'?'founder-verified':confidence==='Partially verified'?'founder-partial':'founder-not-found'}>{confidence==='Verified'?<CheckCircle2 size={12}/>:<ShieldCheck size={12}/>} {confidence}</span>
+                    <div className="founder-contact-links">
+                      {profile ? <a href={profile} target="_blank" rel="noreferrer"><Linkedin size={13}/> LinkedIn / profile</a> : null}
+                      {email ? <a href={'mailto:'+email}><Mail size={13}/> {email}</a> : null}
+                      {contact ? <a href={contact} target="_blank" rel="noreferrer"><ExternalLink size={13}/> Official contact</a> : null}
+                      {source ? <a href={source} target="_blank" rel="noreferrer" className="contact-source-link">Contact source ↗</a> : null}
+                    </div>
+                  </div>
+                  <button type="button" className="founder-draft-button" onClick={()=>startOutreach(founder)}><MessageSquare size={13}/> Draft outreach</button>
+                </article>;
+              })}
+              {selectedDecision?.decision === 'recommended_for_diligence' ? <div className="founder-research-action">
+                <div><b>Find verified public contacts</b><small>Search current public sources for founders, leadership and published business contact routes. Results are saved to this company profile.</small></div>
+                <button type="button" className="primary-btn" onClick={researchFounderContacts} disabled={founderResearching}>{founderResearching?<><RefreshCw size={14}/> Researching contacts…</>:<><Search size={14}/> Research founder contacts</>}</button>
+              </div> : <div className="founder-unlock-note"><ShieldCheck size={15}/> Mark this company “Recommend for partner review” to unlock the dedicated founder-contact research action.</div>}
+            </section>
+
+            <section className="drawer-evidence">
+              <div className="drawer-section-title"><h3>Evidence & sources</h3><span>{Array.isArray(startupDetail?.evidence)?startupDetail.evidence.length:0} claims on file</span></div>
+              {Array.isArray(startupDetail?.evidence) && startupDetail.evidence.length>0 ? (startupDetail.evidence as RowRecord[]).map((item,index)=><article className="drawer-evidence-item" key={String(item.id||index)}>
+                <p>{asText(item.claim)}</p><div><span>{asText(item.source_type)}</span><span className="evidence-state">{asText(item.confidence)}</span><span>{item.company_reported?'Company reported':'Third-party / public'}</span></div>
+                {typeof item.source_url==='string'&&item.source_url.startsWith('http')?<a href={item.source_url} target="_blank" rel="noreferrer">View source <ExternalLink size={12}/></a>:<span className="drawer-empty">No validated source URL attached.</span>}
+              </article>) : <p className="drawer-empty">No claim-level evidence has been attached to this company yet.</p>}
+            </section>
+
+            {activeFounder && <section className="outreach-composer">
+              <div className="outreach-composer-head"><div><p className="eyebrow">FOUNDER OUTREACH</p><h3>Prepare an introduction</h3><p>Review and personalise this message before sending. Nothing is sent automatically.</p></div><button className="icon-btn" type="button" onClick={()=>setActiveFounder(null)}><X size={15}/></button></div>
+              <label>Subject<input value={outreachSubject} onChange={e=>setOutreachSubject(e.target.value)}/></label>
+              <label>Message<textarea rows={8} value={outreachBody} onChange={e=>setOutreachBody(e.target.value)}/></label>
+              <div className="outreach-composer-actions">
+                <button type="button" className="primary-btn" onClick={copyOutreachDraft}><Copy size={14}/> {outreachCopied?'Copied':'Copy outreach draft'}</button>
+                {typeof activeFounder.public_email==='string'&&activeFounder.public_email.includes('@')?<a className="outreach-mail-link" href={'mailto:'+encodeURIComponent(String(activeFounder.public_email))+'?subject='+encodeURIComponent(outreachSubject)+'&body='+encodeURIComponent(outreachBody)}><Mail size={14}/> Open email draft</a>:typeof activeFounder.contact_url==='string'&&activeFounder.contact_url.startsWith('http')?<a className="outreach-mail-link" href={String(activeFounder.contact_url)} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Open official contact</a>:null}
+              </div>
+            </section>}
+          </>}
+        </aside>
+      </div>}
 
       <footer>STARTUP INTELLIGENCE LAB <span>ONE WORKSPACE · INTERACTIVE RESEARCH · EVIDENCE BEFORE CONVICTION</span></footer>
     </section>
