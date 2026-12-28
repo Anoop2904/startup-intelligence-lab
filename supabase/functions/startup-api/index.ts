@@ -435,21 +435,44 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "GET" && path === "/api/research-reports") {
     const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
     const { data, error, count } = await admin.from("startup_research_reports")
-      .select("id,source_item_id,startup_id,company_name,status,model,created_at,updated_at")
-      .in("status", ["completed", "running", "failed"])
+      .select("id,source_item_id,startup_id,company_name,status,report,source_context,created_at")
+      .eq("status", "completed")
       .order("created_at", { ascending: false })
       .limit(limit);
     if (error) {
-      console.error("Public research report list failed:", error.message);
-      return response({ detail: "Unable to load research reports." }, 503);
+      console.error("Published research report list failed:", error.message);
+      return response({ detail: "Unable to load published research reports." }, 503);
     }
-    return response({
-      items: (data ?? []).map((item) => ({
-        ...item,
-        error_summary: item.status === "failed" ? "This research attempt did not complete. Retry the source signal." : null,
-      })),
-      total: count ?? 0,
+    const items = (data ?? []).map((item) => {
+      const report = item.report && typeof item.report === "object"
+        ? item.report as Record<string, unknown>
+        : {};
+      const context = item.source_context && typeof item.source_context === "object"
+        ? item.source_context as Record<string, unknown>
+        : {};
+      const humanReviewed = report.human_reviewed === true
+        || report.analyst_reviewed === true
+        || context.review_status === "human_reviewed";
+      return {
+        id: item.id,
+        source_item_id: item.source_item_id,
+        startup_id: item.startup_id,
+        company_name: item.company_name || report.company_name || "Company research",
+        status: item.status,
+        created_at: item.created_at,
+        human_reviewed: humanReviewed,
+        preview: humanReviewed ? {
+          one_liner: report.one_liner ?? null,
+          recommendation: report.recommendation ?? null,
+          decision_reason: report.decision_reason ?? null,
+          why_now: report.why_now ?? null,
+          biggest_risk: report.biggest_risk ?? null,
+          total_score: report.total_score ?? null,
+          confidence: report.confidence ?? null,
+        } : null,
+      };
     });
+    return response({ items, total: count ?? 0 });
   }
 
   const publicResearchReportMatch = path.match(/^\/api\/research-reports\/([0-9a-f-]{36})$/i);
@@ -630,6 +653,163 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const auth = await requireMember(req);
   if ("error" in auth) return auth.error ?? response({ detail: "Unable to verify workspace access." }, 500);
+
+  if (req.method === "POST" && path === "/api/manual-analyst-reports") {
+    if (!["admin", "researcher"].includes(auth.member.role)) {
+      return response({ detail: "Researcher or administrator access is required to publish an analyst-reviewed report." }, 403);
+    }
+    let body: Record<string, unknown>;
+    try {
+      body = await req.json();
+    } catch {
+      return response({ detail: "Send a valid JSON request body." }, 400);
+    }
+
+    const startupId = typeof body.startup_id === "string" ? body.startup_id : "";
+    const reportInput = body.report && typeof body.report === "object" && !Array.isArray(body.report)
+      ? body.report as Record<string, unknown>
+      : {};
+    const citationsInput = Array.isArray(body.citations) ? body.citations : [];
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(startupId)) {
+      return response({ detail: "A valid company profile is required." }, 422);
+    }
+    if (reportInput.report_type !== "manual_analyst_report" || reportInput.sources_reviewed !== true) {
+      return response({ detail: "Complete the analyst review and confirm that the sources have been checked before publishing." }, 422);
+    }
+    const { data: company, error: companyError } = await admin.from("startups")
+      .select("id,name")
+      .eq("id", startupId)
+      .maybeSingle();
+    if (companyError || !company) {
+      return response({ detail: "The selected company could not be found." }, 404);
+    }
+
+    const weights = [
+      { key: "team", label: "Team", weight: 25 },
+      { key: "problem_market", label: "Problem and market", weight: 20 },
+      { key: "product", label: "Product", weight: 20 },
+      { key: "traction", label: "Traction", weight: 15 },
+      { key: "defensibility", label: "Defensibility", weight: 10 },
+      { key: "timing", label: "Timing", weight: 10 },
+    ];
+    const submittedScores = Array.isArray(reportInput.score_breakdown) ? reportInput.score_breakdown : [];
+    const scoreByKey = new Map<string, Record<string, unknown>>();
+    for (const entry of submittedScores) {
+      if (entry && typeof entry === "object") {
+        const item = entry as Record<string, unknown>;
+        scoreByKey.set(String(item.key ?? ""), item);
+      }
+    }
+
+    let missingEvidencePoints = 0;
+    let hasMissingScore = false;
+    let totalScore = 0;
+    const scoreBreakdown = weights.map((criterion) => {
+      const submitted = scoreByKey.get(criterion.key) ?? {};
+      const evidenceNote = typeof submitted.evidence_note === "string" ? submitted.evidence_note.trim().slice(0, 2000) : "";
+      const sourceUrl = typeof submitted.source_url === "string" && /^https?:\/\//i.test(submitted.source_url.trim())
+        ? submitted.source_url.trim().slice(0, 2000)
+        : "";
+      const rawScore = submitted.score;
+      const score = typeof rawScore === "number" && Number.isFinite(rawScore)
+        ? rawScore
+        : typeof rawScore === "string" && rawScore.trim() !== "" && Number.isFinite(Number(rawScore))
+          ? Number(rawScore)
+          : null;
+      if (!evidenceNote || !sourceUrl) missingEvidencePoints += criterion.weight;
+      if (score === null) hasMissingScore = true;
+      if (score !== null && (score < 0 || score > criterion.weight)) {
+        return { ...criterion, score: null, evidence_note: evidenceNote || null, source_url: sourceUrl || null, source_date: null, source_status: "Unverified", evidence_present: Boolean(evidenceNote && sourceUrl) };
+      }
+      if (score !== null) totalScore += score;
+      return {
+        ...criterion,
+        score,
+        evidence_note: evidenceNote || null,
+        source_url: sourceUrl || null,
+        source_date: null,
+        source_status: evidenceNote && sourceUrl ? "Analyst checked" : "Unverified",
+        evidence_present: Boolean(evidenceNote && sourceUrl),
+      };
+    });
+    const reviewedAt = new Date().toISOString();
+    const missingPoints = Math.min(100, missingEvidencePoints);
+    const safeScoreBreakdown = scoreBreakdown.map((line) => ({
+      ...line,
+      source_date: line.source_url ? reviewedAt : null,
+    }));
+    const total = missingPoints > 40 || hasMissingScore || scoreBreakdown.some((line) => line.score === null)
+      ? null
+      : Math.round(totalScore * 100) / 100;
+
+    const safeCitations = citationsInput
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+      .map((item) => ({
+        title: typeof item.title === "string" ? item.title.slice(0, 200) : "Analyst-cited source",
+        url: typeof item.url === "string" && /^https?:\/\//i.test(item.url.trim()) ? item.url.trim().slice(0, 2000) : "",
+        source_date: reviewedAt,
+        status: "Analyst checked",
+      }))
+      .filter((item) => item.url)
+      .slice(0, 30);
+
+    const reviewedReport = {
+      report_type: "manual_analyst_report",
+      analyst_reviewed: true,
+      human_reviewed: true,
+      sources_reviewed: true,
+      reviewed_at: reviewedAt,
+      company_name: company.name,
+      one_liner: typeof reportInput.one_liner === "string" ? reportInput.one_liner.slice(0, 500) : null,
+      recommendation: ["Meet", "Watch", "Pass"].includes(String(reportInput.recommendation)) ? reportInput.recommendation : "Watch",
+      decision_reason: typeof reportInput.decision_reason === "string" ? reportInput.decision_reason.slice(0, 3000) : "",
+      why_now: typeof reportInput.why_now === "string" ? reportInput.why_now.slice(0, 3000) : "",
+      biggest_risk: typeof reportInput.biggest_risk === "string" ? reportInput.biggest_risk.slice(0, 3000) : "",
+      product: typeof reportInput.product === "string" ? reportInput.product.slice(0, 3000) : "",
+      traction: typeof reportInput.traction === "string" ? reportInput.traction.slice(0, 3000) : "",
+      founders: typeof reportInput.founders === "string" ? reportInput.founders.slice(0, 3000) : "",
+      founder_questions: Array.isArray(reportInput.founder_questions)
+        ? reportInput.founder_questions.filter((value): value is string => typeof value === "string").map(value => value.slice(0, 500)).slice(0, 20)
+        : [],
+      my_view: typeof reportInput.my_view === "string" ? reportInput.my_view.slice(0, 3000) : "",
+      what_different_this_time: typeof reportInput.what_different_this_time === "string" ? reportInput.what_different_this_time.slice(0, 3000) : "",
+      confidence: ["High", "Medium", "Low", "Insufficient"].includes(String(reportInput.confidence)) ? reportInput.confidence : "Insufficient",
+      score_breakdown: safeScoreBreakdown,
+      evidence: safeScoreBreakdown
+        .filter((line) => line.evidence_present)
+        .map((line) => ({
+          claim: line.evidence_note,
+          source_url: line.source_url,
+          source_type: "Analyst-cited",
+          company_reported: false,
+          retrieved_at: reviewedAt,
+          confidence: "Analyst checked",
+        })),
+      evidence_missing_points: missingPoints,
+      evidence_covered_points: 100 - missingPoints,
+      total_score: total,
+    };
+
+    const { data, error } = await admin.from("startup_research_reports").insert({
+      startup_id: startupId,
+      created_by: auth.user.id,
+      company_name: company.name,
+      status: "completed",
+      model: "Manual analyst report",
+      report: reviewedReport,
+      citations: safeCitations,
+      source_context: {
+        origin: "manual_analyst_report",
+        review_status: "human_reviewed",
+        reviewed_at: reviewedAt,
+      },
+    }).select("id,startup_id,company_name,status,created_at").single();
+    if (error || !data) {
+      console.error("Manual analyst report insert failed:", error?.message);
+      return response({ detail: "Unable to publish the analyst report." }, 400);
+    }
+    return response({ item: data, human_reviewed: true }, 201);
+  }
 
   if (req.method === "GET" && path === "/api/me") {
     return response({ email: auth.member.email, role: auth.member.role });
