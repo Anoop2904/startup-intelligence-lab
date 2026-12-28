@@ -383,11 +383,14 @@ export default function RedesignedWorkspace() {
 
   const companySignalGroups = useMemo(() => {
     const map = new Map<string, { company: Row | null; candidateName: string; items: Row[] }>();
-    const companySignals = signals.filter(signal =>
-      !isMarketReading(signal)
-      && !['market_analysis', 'ecosystem_news', 'not_startup_related'].includes(String(signal.article_classification || ''))
-      && !dismissedSignalIds.includes(String(signal.id))
-    );
+    const companySignals = signals.filter(signal => {
+      const classification = String(signal.article_classification || 'unclassified');
+      const isCompanyArticle = classification === 'company_specific' || classification === 'multi_company_roundup';
+      const isBroadReading = ['market_analysis', 'ecosystem_news', 'not_startup_related'].includes(classification)
+        || (classification === 'unclassified' && isMarketReading(signal));
+      return !isBroadReading && (isCompanyArticle || classification === 'unclassified' || classification === 'ecosystem_news')
+        && !dismissedSignalIds.includes(String(signal.id));
+    });
     for (const signal of companySignals) {
       const matched = matchCompany(signal, companies);
       const candidates = investableMentions(signal);
@@ -953,6 +956,10 @@ export default function RedesignedWorkspace() {
               {marketReading.map(item => <article className="sil-reading-card" key={String(item.id)}>
                 <div className="sil-discover-meta"><span>{valueOf(item.source_name)}</span><span>{formatDate(item.published_at || item.discovered_at)}</span></div>
                 <h3>{valueOf(item.article_title)}</h3><p>{valueOf(item.article_snippet, 'No summary available from the source record.')}</p>
+                {extractedMentions(item).length > 0 && <div className="sil-company-mentions">
+                  <span className="sil-company-mentions-label">Companies mentioned</span>
+                  {extractedMentions(item).slice(0, 8).map((mention, index) => <span className="sil-company-mention" key={String(mention.name) + index}>{String(mention.name)}</span>)}
+                </div>}
                 {typeof item.article_url === 'string' && item.article_url.startsWith('http') ? <a href={item.article_url} target="_blank" rel="noreferrer" className="sil-source-link">Read market piece <ArrowUpRight size={13}/></a> : null}
                 <button type="button" className="sil-button sil-button-quiet sil-button-small" onClick={() => dismissSignal(item)}>Dismiss</button>
               </article>)}
