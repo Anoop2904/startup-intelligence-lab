@@ -214,6 +214,24 @@ function formatDate(value: unknown): string {
   return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 }
 
+function readDemoList(key: string): string[] {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(key) || '[]') as unknown;
+    return Array.isArray(value) ? value.map(item => String(item)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function readDemoNotes(): Record<string, string> {
+  try {
+    const value = JSON.parse(window.localStorage.getItem('sil-demo-challenge-notes-v1') || '{}') as unknown;
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, string> : {};
+  } catch {
+    return {};
+  }
+}
+
 function PublicWorkspace() {
   const [error, setError] = useState('');
   const [summary, setSummary] = useState<Summary>(emptySummary);
@@ -244,8 +262,29 @@ function PublicWorkspace() {
   const [advocateDetail, setAdvocateDetail] = useState<RowRecord | null>(null);
   const [advocateLoading, setAdvocateLoading] = useState(false);
   const [triageIndex, setTriageIndex] = useState(0);
+  const [trackedSignalIds, setTrackedSignalIds] = useState<string[]>(() => readDemoList('sil-demo-tracked-v1'));
+  const [dismissedSignalIds, setDismissedSignalIds] = useState<string[]>(() => readDemoList('sil-demo-dismissed-v1'));
+  const [challengeNotes, setChallengeNotes] = useState<Record<string, string>>(() => readDemoNotes());
+  const [researchModalOpen, setResearchModalOpen] = useState(false);
+  const [researchSignal, setResearchSignal] = useState<RowRecord | null>(null);
+  const [researchCompanyId, setResearchCompanyId] = useState('');
+  const [researchCompany, setResearchCompany] = useState<RowRecord | null>(null);
+  const [researchLoading, setResearchLoading] = useState(false);
+  const [researchBuilt, setResearchBuilt] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
+
+  useEffect(() => {
+    try { window.localStorage.setItem('sil-demo-tracked-v1', JSON.stringify(trackedSignalIds)); } catch { /* Optional browser storage. */ }
+  }, [trackedSignalIds]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem('sil-demo-dismissed-v1', JSON.stringify(dismissedSignalIds)); } catch { /* Optional browser storage. */ }
+  }, [dismissedSignalIds]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem('sil-demo-challenge-notes-v1', JSON.stringify(challengeNotes)); } catch { /* Optional browser storage. */ }
+  }, [challengeNotes]);
 
   async function publicApiFetch(path: string) {
     const response = await fetch(`${API}${path}`, {
@@ -313,6 +352,59 @@ function PublicWorkspace() {
 
   async function fetchCompanyDetail(companyId: string): Promise<RowRecord> {
     return await publicApiFetch('/api/public/startups/' + encodeURIComponent(companyId)) as RowRecord;
+  }
+
+  function toggleTrackedSignal(row: RowRecord) {
+    const id = String(row.id ?? '');
+    if (!id) return;
+    setTrackedSignalIds(previous => previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id]);
+  }
+
+  function dismissTriageSignal() {
+    if (!currentTriageSignal) return;
+    const id = String(currentTriageSignal.id ?? '');
+    setDismissedSignalIds(previous => previous.includes(id) ? previous : [...previous, id]);
+    setTriageIndex(previous => Math.min(previous, Math.max(0, triageQueue.length - 2)));
+  }
+
+  function startResearchPreview(signal: RowRecord) {
+    setResearchSignal(signal);
+    setResearchCompanyId(typeof signal.name === 'string' && typeof signal.sector === 'string' ? String(signal.id || '') : '');
+    setResearchCompany(null);
+    setResearchBuilt(false);
+    setResearchModalOpen(true);
+    if (studioCompanies.length === 0) {
+      void publicApiFetch('/api/public/startups?limit=100')
+        .then(payload => setStudioCompanies(payload.items || []))
+        .catch(e => setError(e instanceof Error ? e.message : 'Unable to load company options.'));
+    }
+  }
+
+  function resetDemoActions() {
+    setTrackedSignalIds([]);
+    setDismissedSignalIds([]);
+    setChallengeNotes({});
+    setTriageIndex(0);
+  }
+
+  async function buildResearchPreview() {
+    if (!researchCompanyId) return;
+    setResearchLoading(true);
+    setResearchCompany(null);
+    try {
+      setResearchCompany(await fetchCompanyDetail(researchCompanyId));
+      setResearchBuilt(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to prepare the sample research view.');
+    } finally {
+      setResearchLoading(false);
+    }
+  }
+
+  function updateChallengeNote(field: string, value: string) {
+    if (!advocateCompanyId) return;
+    const key = `${advocateCompanyId}:${field}`;
+    setChallengeNotes(previous => ({ ...previous, [key]: value }));
   }
 
   async function openCompany(row: RowRecord) {
@@ -440,7 +532,11 @@ function PublicWorkspace() {
   ];
 
   const consumerProfiles = startupPreview.filter(company => company.sector === 'Consumer + AI');
-  const currentTriageSignal = studioSignals[triageIndex] as RowRecord | undefined;
+  const triageQueue = useMemo(
+    () => studioSignals.filter(signal => !dismissedSignalIds.includes(String(signal.id ?? ''))),
+    [studioSignals, dismissedSignalIds],
+  );
+  const currentTriageSignal = triageQueue[triageIndex] as RowRecord | undefined;
   const commandResults = [
     { label: 'This week', description: 'Return to the investment brief', view: 'overview' as View },
     { label: 'Discover', description: 'Browse public market signals', view: 'public-signals' as View },
@@ -489,8 +585,8 @@ function PublicWorkspace() {
         ))}
       </nav>
       <div className="side-foot">
-        <span className="side-principle"><ShieldCheck size={14}/> Public preview · Read only</span>
-        <small>Evidence before conviction</small>
+        <span className="side-principle"><ShieldCheck size={14}/> Recruiter demo · Interactive</span>
+        <small>Actions are saved in this browser</small>
       </div>
     </aside>
 
@@ -655,8 +751,8 @@ function PublicWorkspace() {
 
         {activeView === 'decision-studio' && <section className="decision-studio">
           <div className="studio-intro">
-            <div><p className="eyebrow">THE PARTNER WORKBENCH</p><h2>Turn research into a decision.</h2><p>Five focused tools take a company from first signal to a sharper founder conversation. The public demo previews the workflow without changing records.</p></div>
-            <div className="studio-ready"><span><ShieldCheck size={15}/> READ-ONLY PREVIEW</span><b>{studioCompanies.length} company profiles loaded</b></div>
+            <div><p className="eyebrow">THE PARTNER WORKBENCH</p><h2>Turn research into a decision.</h2><p>Five tools let recruiters explore companies, build a memo, compare profiles, challenge a thesis and triage signals. Demo decisions and notes stay in this browser; shared company data is protected.</p></div>
+            <div className="studio-ready"><span><ShieldCheck size={15}/> INTERACTIVE RECRUITER DEMO</span><b>{studioCompanies.length} company profiles loaded</b></div>
           </div>
           <div className="studio-tabs" role="tablist" aria-label="Decision Studio tools">
             <button type="button" className={studioTab === 'memo' ? 'active' : ''} onClick={() => setStudioTab('memo')}><StickyNote size={16}/> Partner memo</button>
@@ -718,14 +814,20 @@ function PublicWorkspace() {
           </section>}
 
           {studioTab === 'devils-advocate' && <section className="studio-tool-panel">
-            <div className="studio-tool-head"><div><p className="eyebrow">BULL CASE / BEAR CASE</p><h3>Try to break the thesis.</h3><p>Start with the company's recorded strengths, risks and evidence gaps. AI challenge synthesis can be activated when API credits are available.</p></div></div>
+            <div className="studio-tool-head"><div><p className="eyebrow">BULL CASE / BEAR CASE</p><h3>Try to break the thesis.</h3><p>Use the recorded company context to pressure-test the thesis. Your notes are saved locally in this browser.</p></div></div>
             <div className="studio-select-row"><label htmlFor="advocate-company">Company profile</label><select id="advocate-company" value={advocateCompanyId} onChange={e=>loadAdvocateProfile(e.target.value)}><option value="">Choose a tracked company…</option>{studioCompanies.map(company=><option key={String(company.id)} value={String(company.id)}>{asText(company.name)}</option>)}</select></div>
             {advocateLoading && <div className="studio-empty">Loading the existing company thesis and risk context…</div>}
             {!advocateLoading && advocateDetail && <div className="advocate-grid">
               <article className="advocate-card bull"><span className="advocate-label">THE BULL CASE · RECORDED CONTEXT</span><h4>Why this could work</h4><p>{asText(advocateDetail.why_interesting || advocateDetail.investment_thesis || advocateDetail.product_and_problem || advocateDetail.description)}</p><small>Source: tracked company profile. Verify before treating as corroborated.</small></article>
               <article className="advocate-card bear"><span className="advocate-label">THE BEAR CASE · RECORDED RISKS</span><h4>What could break</h4><p>{asText(advocateDetail.key_risks || advocateDetail.key_investment_risks)}</p><small>Known risks only; this is not a complete failure analysis.</small></article>
-              <article className="advocate-card questions"><span className="advocate-label">PARTNER QUESTIONS · TEMPLATE</span><h4>What should we ask?</h4><ul><li>What repeat customer behaviour proves this is a habit, not a novelty?</li><li>What are contribution margins after acquisition, fulfilment and AI inference costs?</li><li>What would cause users to switch to a general-purpose model or incumbent?</li><li>Which traction metric would disconfirm the current thesis?</li></ul></article>
-              <article className="advocate-card ai-locked"><span className="advocate-label"><Sparkles size={14}/> AI CHALLENGE SYNTHESIS</span><h4>Evidence-linked counter-thesis</h4><p>The AI will assemble the strongest counter-argument, failure analogues, disconfirming evidence and follow-up questions from the research report once provider billing is active.</p><button type="button" disabled>AI synthesis · Awaiting API credits</button></article>
+              <article className="advocate-card questions"><span className="advocate-label">PARTNER QUESTIONS · TEMPLATE</span><h4>What should we ask?</h4><ul><li>What repeat customer behaviour proves this is a habit, not a novelty?</li><li>What are contribution margins after acquisition, fulfilment and AI inference costs?</li><li>What would cause users to switch to a general-purpose model or incumbent?</li><li>Which traction metric would disconfirm the current thesis?</li></ul>
+                <div className="challenge-notes">
+                  <label>Strongest bear case<textarea value={challengeNotes[`${advocateCompanyId}:bear`] || ''} onChange={e=>updateChallengeNote('bear',e.target.value)} placeholder="What is the strongest reason this company might not work?"/></label>
+                  <label>Proof still missing<textarea value={challengeNotes[`${advocateCompanyId}:proof`] || ''} onChange={e=>updateChallengeNote('proof',e.target.value)} placeholder="Which customer, revenue or retention evidence is missing?"/></label>
+                  <label>Disconfirming metric<textarea value={challengeNotes[`${advocateCompanyId}:metric`] || ''} onChange={e=>updateChallengeNote('metric',e.target.value)} placeholder="Which metric would make you change your mind?"/></label>
+                  <span className="challenge-saved"><ShieldCheck size={13}/> Notes save automatically in this browser.</span>
+                </div></article>
+              <article className="advocate-card ai-locked"><span className="advocate-label"><Sparkles size={14}/> LIVE AI SYNTHESIS</span><h4>Automated counter-thesis</h4><p>Live AI generation is paused in this recruiter demo. The research workflow can be tested through the sample research preview without consuming API credits.</p><button type="button" onClick={() => startResearchPreview(advocateDetail)}>Preview research workflow</button></article>
             </div>}
             {!advocateLoading && !advocateDetail && <div className="studio-empty"><Scale size={25}/><b>Select a company to challenge its thesis.</b><span>The tool separates recorded company context from AI-generated critique.</span></div>}
           </section>}
@@ -743,7 +845,7 @@ function PublicWorkspace() {
           </section>}
 
           {studioTab === 'triage' && <section className="studio-tool-panel">
-            <div className="studio-tool-head"><div><p className="eyebrow">ONE SIGNAL AT A TIME</p><h3>Quick triage.</h3><p>Review a public signal, inspect its source and route it for follow-up. The shared demo shows the workflow; write actions remain disabled.</p></div><span className="triage-count">{studioSignals.length ? triageIndex+1 : 0} / {studioSignals.length}</span></div>
+            <div className="studio-tool-head"><div><p className="eyebrow">ONE SIGNAL AT A TIME</p><h3>Quick triage.</h3><p>Track a lead, preview the research structure or dismiss it from your local review queue. No shared data is changed.</p></div><div className="triage-head-actions"><span className="triage-count">{triageQueue.length ? triageIndex+1 : 0} / {triageQueue.length} · {trackedSignalIds.length} tracked</span><button type="button" className="triage-reset" onClick={resetDemoActions}>Reset my demo actions</button></div></div>
             {currentTriageSignal ? <article className="triage-card">
               <div className="triage-card-top"><span>{asText(currentTriageSignal.source_name)}</span><span>{formatDate(currentTriageSignal.published_at)}</span></div>
               <h3>{asText(currentTriageSignal.article_title)}</h3>
@@ -751,12 +853,12 @@ function PublicWorkspace() {
               <div className="triage-source-status"><span>Public source</span><span>Company match not yet verified</span></div>
               {typeof currentTriageSignal.article_url === 'string' && currentTriageSignal.article_url.startsWith('http') ? <a className="source-link" href={currentTriageSignal.article_url} target="_blank" rel="noreferrer">Read original source <ExternalLink size={13}/></a> : null}
               <div className="triage-actions">
-                <button type="button" disabled title="Public preview is read-only">Track</button>
-                <button type="button" disabled title="AI research is unavailable until API credits are active">Research</button>
-                <button type="button" disabled title="Public preview is read-only">Dismiss</button>
-                <button type="button" className="triage-next" onClick={()=>setTriageIndex(index=>(index+1)%Math.max(studioSignals.length,1))}>Next signal <ArrowRight size={14}/></button>
+                <button type="button" className={trackedSignalIds.includes(String(currentTriageSignal.id)) ? 'triage-selected' : ''} onClick={() => toggleTrackedSignal(currentTriageSignal)}>{trackedSignalIds.includes(String(currentTriageSignal.id)) ? '✓ Tracked' : 'Track'}</button>
+                <button type="button" onClick={() => startResearchPreview(currentTriageSignal)}>Research <Sparkles size={13}/></button>
+                <button type="button" onClick={dismissTriageSignal}>Dismiss</button>
+                <button type="button" className="triage-next" onClick={()=>setTriageIndex(index=>(index+1)%Math.max(triageQueue.length,1))}>Next signal <ArrowRight size={14}/></button>
               </div>
-              <div className="triage-readonly-note"><ShieldCheck size={14}/> Track, Research and Dismiss are demonstrated here but cannot alter the shared public data.</div>
+              <div className="triage-readonly-note"><ShieldCheck size={14}/> Track decisions and diligence notes stay in this browser. Company records are unchanged.</div>
             </article> : <div className="studio-empty">No signals are available to triage.</div>}
           </section>}
         </section>}
@@ -774,6 +876,10 @@ function PublicWorkspace() {
                   <div className="signal-card-actions">
                     {typeof row.article_url === 'string' && row.article_url.startsWith('http') ? <a className="source-link" href={row.article_url} target="_blank" rel="noreferrer">Read original source <ArrowUpRight size={13}/></a> : null}
                     <span className="signal-review-note">Public source · Not yet screened</span>
+                    <div className="signal-demo-actions">
+                      <button type="button" className={trackedSignalIds.includes(String(row.id)) ? 'tracked' : ''} onClick={() => toggleTrackedSignal(row)}>{trackedSignalIds.includes(String(row.id)) ? '✓ Tracked' : 'Track signal'}</button>
+                      <button type="button" onClick={() => startResearchPreview(row)}>Preview research <Sparkles size={12}/></button>
+                    </div>
                   </div>
                 </div>
                 <div className="signal-card-cta">
@@ -814,8 +920,52 @@ function PublicWorkspace() {
         {activeView === 'public-signals' && <p className="module-footnote">Signals are grouped as individual publisher articles because company-level matching has not yet been verified for every item.</p>}
       </>}
 
-      <footer>STARTUP INTELLIGENCE LAB <span>PUBLIC DEMO · READ-ONLY · EVIDENCE BEFORE CONVICTION</span></footer>
+      <footer>STARTUP INTELLIGENCE LAB <span>INTERACTIVE RECRUITER DEMO · LOCAL WORKSPACE ACTIONS</span></footer>
     </section>
+      {researchModalOpen && <div className="drawer-backdrop research-modal-backdrop" onClick={() => setResearchModalOpen(false)}>
+        <section className="research-preview-modal" role="dialog" aria-modal="true" aria-label="Research workflow preview" onClick={e => e.stopPropagation()}>
+          <div className="research-preview-head">
+            <div><p className="eyebrow">RESEARCH WORKFLOW · HANDS-ON DEMO</p><h2>{researchSignal?.article_title ? 'Investigate a public signal.' : 'Prepare a company research view.'}</h2><p>Select the company you believe the signal relates to. The demo will assemble a structured research view from the existing company record.</p></div>
+            <button className="icon-btn" type="button" onClick={() => setResearchModalOpen(false)} aria-label="Close research preview"><X size={17}/></button>
+          </div>
+          <div className="research-preview-label"><Sparkles size={14}/> SAMPLE WORKFLOW · NO AI CALL OR API CHARGE</div>
+          {researchSignal && typeof researchSignal.article_title === 'string' && <article className="research-source-context">
+            <span>{asText(researchSignal.source_name)} · {formatDate(researchSignal.published_at)}</span>
+            <b>{asText(researchSignal.article_title)}</b>
+            <p>{asText(researchSignal.article_snippet)}</p>
+            {typeof researchSignal.article_url === 'string' && researchSignal.article_url.startsWith('http') ? <a href={researchSignal.article_url} target="_blank" rel="noreferrer">Open original source <ExternalLink size={13}/></a> : null}
+          </article>}
+          <label className="research-company-select">Company to investigate
+            <select value={researchCompanyId} onChange={e=>{setResearchCompanyId(e.target.value);setResearchCompany(null);setResearchBuilt(false);}}>
+              <option value="">Choose a tracked company…</option>
+              {studioCompanies.map(company=><option key={String(company.id)} value={String(company.id)}>{asText(company.name)}</option>)}
+            </select>
+          </label>
+          <div className="research-preview-actions">
+            <button type="button" className="primary-btn" disabled={!researchCompanyId || researchLoading} onClick={buildResearchPreview}>{researchLoading ? 'Assembling profile…' : 'Build sample research view'} <ArrowRight size={14}/></button>
+            <button type="button" className="quiet-btn" onClick={() => setResearchModalOpen(false)}>Close</button>
+          </div>
+          {researchBuilt && researchCompany && <div className="research-output">
+            <div className="research-output-head"><div><p className="eyebrow">STRUCTURED COMPANY SCREEN</p><h3>{asText(researchCompany.name)}</h3></div><span>Illustrative · Existing data only</span></div>
+            <div className="research-output-grid">
+              <article><b>Product & problem</b><p>{asText(researchCompany.product_and_problem || researchCompany.description)}</p></article>
+              <article><b>Founder context</b><p>{asText(researchCompany.founder_background)}</p></article>
+              <article><b>Target customer & model</b><p>{asText(researchCompany.target_customer)} · {asText(researchCompany.business_model)}</p></article>
+              <article><b>Traction signals</b><p>{asText(researchCompany.traction_signals)}</p></article>
+              <article><b>Recorded risks</b><p>{asText(researchCompany.key_risks || researchCompany.key_investment_risks)}</p></article>
+              <article><b>Evidence readiness</b><p>{asText(researchCompany.score_status)} · {Array.isArray(researchCompany.evidence) ? researchCompany.evidence.length : 0} source claims attached</p></article>
+            </div>
+            <div className="research-output-evidence">
+              <b>Source records</b>
+              {Array.isArray(researchCompany.evidence) && researchCompany.evidence.length > 0
+                ? (researchCompany.evidence as RowRecord[]).slice(0,5).map((item,index)=><p key={index}>{asText(item.claim)} {typeof item.source_url === 'string' && item.source_url.startsWith('http') ? <a href={item.source_url} target="_blank" rel="noreferrer">Open source ↗</a> : <span>Source URL unavailable</span>}</p>)
+                : <p>No claim-level evidence is attached to this company profile yet. The missing evidence is shown rather than inferred.</p>}
+            </div>
+            <div className="research-output-disclaimer">This is a structured demonstration generated from existing database fields. It is not AI-generated research, does not browse additional sources and does not verify claims. Live AI research is available only in the private owner workspace when billing is active.</div>
+            <div className="research-output-buttons"><button type="button" className="primary-btn" onClick={() => {setResearchModalOpen(false);openCompany(researchCompany);}}>Open full company profile</button><button type="button" className="quiet-btn" onClick={() => window.print()}>Print sample view</button></div>
+          </div>}
+        </section>
+      </div>}
       {commandOpen && <div className="command-backdrop" onClick={()=>{setCommandOpen(false);setCommandQuery('');}}>
         <section className="command-palette" role="dialog" aria-modal="true" aria-label="Jump to a tool or view" onClick={e=>e.stopPropagation()}>
           <div className="command-input"><Search size={17}/><input autoFocus value={commandQuery} onChange={e=>setCommandQuery(e.target.value)} placeholder="Search companies, pages and tools…"/><kbd>ESC</kbd></div>

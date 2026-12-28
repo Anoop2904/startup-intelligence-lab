@@ -30,7 +30,10 @@ As of 28 December 2026, the workspace contains 34 tracked company profiles and 1
 - Distinguish company-reported statements from third-party reporting and unverified claims.
 - Keep material claims traceable to source references.
 - Treat automated research as analyst assistance, not autonomous investment approval.
-- Public access is read-only and cannot trigger paid AI research or alter records.
+- The recruiter experience is interactive: company profiles, memo building, company comparison, diligence notes, timeline and quick triage work without an account.
+- Track/Dismiss decisions and Devil's Advocate notes are stored only in the recruiter's browser; they do not alter shared company records.
+- The Research action opens a clearly labelled sample workflow assembled from existing company data. It does not call an AI provider or search new sources.
+- Live AI research and shared database write operations remain protected in the private owner workspace.
 
 ## Access
 
@@ -44,7 +47,7 @@ The public Decision Studio previews five workflows without writing to the shared
 - Compare: side-by-side comparison of tracked company profiles.
 - Devil's advocate: separates recorded thesis context from recorded risks and reusable diligence prompts. AI challenge synthesis waits for API credits.
 - What changed: time-ordered public market signals. Signal-to-company attribution is not assumed unless verified.
-- Quick triage: one-signal-at-a-time review. Track, Research and Dismiss are disabled in the public read-only demo.
+- Quick triage: one-signal-at-a-time review. Track and Dismiss work locally in the browser; Research opens a no-cost structured sample workflow.
 
 ## Public demo safeguards
 
