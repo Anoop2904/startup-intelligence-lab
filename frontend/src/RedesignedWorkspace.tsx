@@ -161,9 +161,9 @@ function dateValue(row: Row): number {
 }
 
 function humanDecision(value: unknown): string {
-  if (value === 'recommended_for_diligence') return 'Meet';
-  if (value === 'watchlist') return 'Watch';
-  if (value === 'passed') return 'Pass';
+  if (value === 'recommended_for_diligence' || value === 'Meet') return 'Meet';
+  if (value === 'watchlist' || value === 'Watch') return 'Watch';
+  if (value === 'passed' || value === 'Pass') return 'Pass';
   return 'New';
 }
 
@@ -567,6 +567,7 @@ export default function RedesignedWorkspace() {
     }
     setPublishingReport(true);
     setError('');
+    const reviewedAt = new Date().toISOString();
     const missingEvidencePoints = editor.scores
       .filter(line => !line.evidence.trim() || !line.sourceUrl.trim())
       .reduce((sum, line) => sum + line.weight, 0);
@@ -593,6 +594,7 @@ export default function RedesignedWorkspace() {
       report: {
         report_type: 'manual_analyst_report',
         analyst_reviewed: true,
+        sources_reviewed: editor.sourcesReviewed,
         one_liner: editor.oneLiner.trim() || null,
         recommendation: editor.recommendation,
         decision_reason: editor.decisionReason.trim(),
@@ -768,7 +770,7 @@ export default function RedesignedWorkspace() {
                     <div className="sil-score-mark">{score === null ? 'Not scored' : Math.round(score)}<small>{score === null ? 'No score' : '/ 100'}</small></div>
                     <div><b>{score === null ? 'Not enough evidence' : 'Evidence-backed score'}</b><small>Confidence: {confidence}</small></div>
                   </div>
-                  <div className="sil-card-decision">{currentDecision ? <span className={'sil-decision-pill ' + humanDecision(currentDecision.decision).toLowerCase()}>{humanDecision(currentDecision.decision)}</span> : <span className="sil-muted">No decision yet</span>}</div>
+                  <div className="sil-card-decision">{currentDecision ? <span className={'sil-decision-pill ' + humanDecision(currentDecision.decision).toLowerCase()}>{humanDecision(currentDecision.decision)}</span> : ['Meet', 'Watch', 'Pass'].includes(String(content.recommendation)) ? <span className={'sil-decision-pill ' + String(content.recommendation).toLowerCase()}>{String(content.recommendation)}</span> : <span className="sil-muted">No decision yet</span>}</div>
                   <div className="sil-card-actions">
                     <button type="button" className="sil-button sil-button-primary sil-button-small" onClick={() => saveDecision(String(startup.id), 'recommended_for_diligence', String(content.decision_reason || ''))} disabled={savingDecision}><CheckCircle2 size={14}/> Meet</button>
                     <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={() => saveDecision(String(startup.id), 'watchlist', String(content.decision_reason || ''))} disabled={savingDecision}>Watch</button>
@@ -955,7 +957,7 @@ export default function RedesignedWorkspace() {
         {loadingCompany && <div className="sil-empty"><RefreshCw size={16} className="sil-spin"/> Loading company evidence…</div>}
         {!loadingCompany && companyDetail && <>
           <div className="sil-company-summary">
-            <div><span>Current view</span><b>{activeDecision ? humanDecision(activeDecision.decision) : valueOf(reportContent.recommendation, 'Not evaluated')}</b><p>{valueOf(reportContent.decision_reason || activeDecision?.rationale)}</p></div>
+            <div><span>Current view</span><b>{activeDecision ? humanDecision(activeDecision.decision) : ['Meet', 'Watch', 'Pass'].includes(String(reportContent.recommendation)) ? String(reportContent.recommendation) : 'Not evaluated'}</b><p>{valueOf(reportContent.decision_reason || activeDecision?.rationale)}</p></div>
             <div className="sil-company-score"><strong>{manualTotal === null ? 'Not scored' : Math.round(manualTotal)}</strong><span>{manualTotal === null ? 'Not enough evidence' : 'out of 100'}</span></div>
           </div>
           {missingPoints !== null && <div className="sil-inline-note"><ShieldCheck size={14}/> {missingPoints > 40 ? 'More than 40 score points lack evidence. The total is withheld.' : 'Evidence coverage: ' + (100 - missingPoints) + ' of 100 score points.'}</div>}
