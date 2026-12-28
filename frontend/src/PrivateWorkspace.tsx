@@ -916,14 +916,128 @@ export default function PrivateWorkspace() {
               </article>
             ))}
           </section>
+        ) : activeView === 'startup-radar' ? (
+          <section className="radar-workspace">
+            <div className="radar-filter-bar">
+              <div className="radar-filter-top">
+                <div><p className="eyebrow">DISCOVERY FILTERS</p><b>Find your next investment opportunity</b></div>
+                <div className="radar-layout-toggle">
+                  <button type="button" className={radarLayout === 'cards' ? 'active' : ''} onClick={() => setRadarLayout('cards')}><LayoutGrid size={15}/> Cards</button>
+                  <button type="button" className={radarLayout === 'table' ? 'active' : ''} onClick={() => setRadarLayout('table')}><List size={15}/> List</button>
+                </div>
+              </div>
+              <div className="radar-filter-grid">
+                <label>Sector
+                  <select value={sectorFilter} onChange={e=>setSectorFilter(e.target.value)}>
+                    <option value="">All sectors</option>{radarSectors.map(value=><option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+                <label>Funding stage
+                  <select value={stageFilter} onChange={e=>setStageFilter(e.target.value)}>
+                    <option value="">All stages</option>{radarStages.map(value=><option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+                <label>Mandate fit
+                  <select value={fitFilter} onChange={e=>setFitFilter(e.target.value)}>
+                    <option value="">Any fit</option>{radarFits.map(value=><option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+                <label>Research confidence
+                  <select value={confidenceFilter} onChange={e=>setConfidenceFilter(e.target.value)}>
+                    <option value="">Any confidence</option>{radarConfidence.map(value=><option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+                <label>Sort by
+                  <select value={sortMode} onChange={e=>setSortMode(e.target.value)}>
+                    <option value="recent">Recently added</option><option value="name">Company name</option><option value="confidence">Confidence</option><option value="stage">Funding stage</option>
+                  </select>
+                </label>
+              </div>
+              <div className="radar-saved-row">
+                <div className="radar-saved-select"><Bookmark size={14}/>
+                  <select aria-label="Saved searches" value={selectedSavedSearch} onChange={e=>applyRadarSearch(e.target.value)}>
+                    <option value="">Saved searches</option>{savedSearches.map((item,index)=><option value={item.name} key={item.name + index}>{item.name}</option>)}
+                  </select>
+                </div>
+                <input aria-label="Saved search name" value={savedSearchName} onChange={e=>setSavedSearchName(e.target.value)} placeholder="Name this search…"/>
+                <button type="button" className="radar-save-button" onClick={saveRadarSearch} disabled={!search && !sectorFilter && !stageFilter && !fitFilter && !confidenceFilter}><Bookmark size={14}/> Save search</button>
+                <button type="button" className="radar-clear-button" onClick={clearRadarFilters}>Clear filters</button>
+              </div>
+            </div>
+            <div className="radar-results-head">
+              <div><b>{filteredRows.length.toLocaleString('en-IN')}</b> companies <span>· {rows.length.toLocaleString('en-IN')} in the tracked universe</span></div>
+              <span><Filter size={13}/> {filteredRows.length === rows.length ? 'All matching companies' : 'Filtered results'}</span>
+            </div>
+            {loadingData && <div className="empty-state">Loading startup profiles…</div>}
+            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Building2 size={23}/><b>No companies match these filters</b><span>Clear one or more filters to widen your sourcing universe.</span></div>}
+            {!loadingData && radarLayout === 'cards' && <div className="startup-card-grid">
+              {filteredRows.map((row,index)=>{
+                const id=String(row.id || '');
+                const decision=decisionsByStartup.get(id);
+                return <article className="startup-sourcing-card" key={id || index}>
+                  <div className="startup-card-top">
+                    <span className="startup-monogram">{String(row.name || '?').trim().slice(0,1).toUpperCase()}</span>
+                    <div className="startup-card-badges">
+                      <span className="startup-sector">{asText(row.sector)}</span>
+                      {decision?.decision === 'recommended_for_diligence' ? <span className="decision-pill recommend">Partner review</span> : decision?.decision === 'watchlist' ? <span className="decision-pill watch">Watchlist</span> : null}
+                    </div>
+                  </div>
+                  <button type="button" className="startup-card-title" onClick={()=>openStartup(row)}>{asText(row.name)} <ArrowUpRight size={14}/></button>
+                  <p className="startup-card-description">{asText(row.description)}</p>
+                  <div className="startup-card-meta"><span>{asText(row.stage)}</span><span>{asText(row.headquarters)}</span><span>{asText(row.mandate_fit)} fit</span></div>
+                  <div className="startup-card-evidence">
+                    <span className={String(row.research_confidence).toLowerCase()==='high'?'confidence-high':String(row.research_confidence).toLowerCase()==='medium'?'confidence-medium':'confidence-low'}><i/>{asText(row.research_confidence)} confidence</span>
+                    <span>{asText(row.score_status || 'Not scored yet')}</span>
+                  </div>
+                  <div className="startup-card-actions">
+                    <button type="button" className="startup-card-open" onClick={()=>openStartup(row)}>View company profile <ArrowRight size={14}/></button>
+                    <button type="button" className="startup-card-track" onClick={()=>saveStartupDecision(id,'watchlist')} disabled={!id || savingDecision}>{decision?.decision==='watchlist'?'On watchlist':<><Bookmark size={13}/> Watchlist</>}</button>
+                  </div>
+                </article>;
+              })}
+            </div>}
+            {!loadingData && radarLayout === 'table' && <div className="table-panel module-table radar-list-table">
+              <div className="table-head" style={{gridTemplateColumns: "repeat(" + currentColumns.length + ", minmax(110px, 1fr))"}}>
+                {currentColumns.map(col=><span key={col.key}>{col.label}</span>)}
+              </div>
+              {filteredRows.map((row,index)=><div className="table-row clickable-row" role="button" tabIndex={0} key={String(row.id||index)} onClick={()=>openStartup(row)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openStartup(row);}}} style={{gridTemplateColumns: "repeat(" + currentColumns.length + ", minmax(110px, 1fr))"}}>
+                {currentColumns.map(col=><div className={col.wide?'wide-cell':''} key={col.key}>{col.key==='name'?<span className="company-table-name"><b>{asText(row.name)}</b><small>{asText(row.description)}</small></span>:renderValue(row,col.key)}</div>)}
+              </div>)}
+            </div>}
+          </section>
+        ) : activeView === 'investment-shortlist' ? (
+          <section className="partner-shortlist">
+            <div className="shortlist-overview">
+              <div><b>{decisions.length}</b><span>Companies in your shortlist</span></div>
+              <div><b>{decisions.filter(item=>item.decision==='recommended_for_diligence').length}</b><span>Recommended for partner review</span></div>
+              <div><b>{decisions.filter(item=>item.decision==='watchlist').length}</b><span>On watchlist</span></div>
+            </div>
+            {loadingData && <div className="empty-state">Loading your shortlist…</div>}
+            {!loadingData && decisions.length === 0 && <div className="shortlist-empty"><Bookmark size={25}/><h3>Your partner shortlist starts here.</h3><p>Use Startup Radar to add promising companies to your watchlist. After reviewing their evidence, move the strongest candidates to “Recommend for partner review”.</p><button type="button" className="primary-btn" onClick={()=>setActiveView('startup-radar')}>Explore Startup Radar <ArrowRight size={14}/></button></div>}
+            {!loadingData && decisions.length>0 && <div className="shortlist-card-grid">
+              {decisions.map((item,index)=>{
+                const company=item.startups && typeof item.startups==='object'?item.startups as RowRecord:{};
+                return <article className="shortlist-company-card" key={String(item.id||index)}>
+                  <div className="shortlist-company-head"><span className="startup-monogram">{String(company.name||'?').slice(0,1).toUpperCase()}</span><div><p className="eyebrow">{asText(company.sector)}</p><h3>{asText(company.name)}</h3><small>{asText(company.stage)} · {asText(company.headquarters)}</small></div></div>
+                  <span className={item.decision==='recommended_for_diligence'?'decision-pill recommend':item.decision==='watchlist'?'decision-pill watch':'decision-pill pass'}>{item.decision==='recommended_for_diligence'?'Recommended for partner review':item.decision==='watchlist'?'Watchlist':'Passed'}</span>
+                  {item.rationale ? <p className="shortlist-rationale">{asText(item.rationale)}</p> : <p className="shortlist-rationale muted">No rationale added yet. Open the company profile to review the evidence and add your reasoning.</p>}
+                  <div className="shortlist-company-actions">
+                    <button type="button" className="startup-card-open" onClick={()=>openStartup({id:company.id,name:company.name,sector:company.sector,stage:company.stage,website:company.website})}>Open profile <ArrowRight size={14}/></button>
+                    {item.decision==='recommended_for_diligence'&&<button type="button" className="contact-founder-shortcut" onClick={()=>openStartup({id:company.id,name:company.name,sector:company.sector,stage:company.stage,website:company.website})}><Mail size={13}/> Founder outreach</button>}
+                    <button type="button" className="shortlist-remove" onClick={()=>removeStartupDecision(String(item.startup_id))} disabled={savingDecision}>Remove</button>
+                  </div>
+                </article>;
+              })}
+            </div>}
+          </section>
         ) : (
           <div className="table-panel module-table">
-            <div className="table-head" style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+            <div className="table-head" style={{gridTemplateColumns: "repeat(" + currentColumns.length + ", minmax(110px, 1fr))"}}>
               {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
             </div>
             {loadingData && <div className="empty-state">Loading records…</div>}
             {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
-            {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
+            {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns: "repeat(" + currentColumns.length + ", minmax(110px, 1fr))"}}>
               {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' || col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => col.key === 'research_action' ? researchSignal(row) : openSavedResearchReport(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Opening…' : col.key === 'research_action' ? 'Research with AI' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
             </div>)}
           </div>
