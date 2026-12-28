@@ -40,6 +40,7 @@ type ManualEditor = {
   founders: string;
   founderQuestions: string;
   myView: string;
+  whatDifferent: string;
   confidence: 'High' | 'Medium' | 'Low' | 'Insufficient';
   scores: ScoreLine[];
   sourcesReviewed: boolean;
@@ -122,6 +123,7 @@ function makeEmptyEditor(company: Row): ManualEditor {
     founders: String(company.founder_background || ''),
     founderQuestions: '',
     myView: '',
+    whatDifferent: '',
     confidence: 'Insufficient',
     scores: scoreWeights.map(item => ({
       key: item.key,
@@ -196,6 +198,7 @@ export default function RedesignedWorkspace() {
   const [savedViewName, setSavedViewName] = useState('');
   const [selectedSavedView, setSelectedSavedView] = useState('');
   const [trackedStartupIds, setTrackedStartupIds] = useState<string[]>(() => getLocalArray<string>(TRACKED_KEY));
+  const [trackedOnly, setTrackedOnly] = useState(false);
   const [dismissedSignalIds, setDismissedSignalIds] = useState<string[]>(() => getLocalArray<string>(DISMISSED_KEY));
   const [researchingSignalId, setResearchingSignalId] = useState('');
   const [savingDecision, setSavingDecision] = useState(false);
@@ -330,6 +333,7 @@ export default function RedesignedWorkspace() {
       const needle = query.trim().toLowerCase();
       items = items.filter(company => (String(company.name || '') + ' ' + String(company.description || '')).toLowerCase().includes(needle));
     }
+    if (trackedOnly) items = items.filter(company => trackedStartupIds.includes(String(company.id)));
     if (sectorFilter) items = items.filter(company => String(company.sector || '') === sectorFilter);
     if (stageFilter) items = items.filter(company => String(company.stage || '').toLowerCase().includes(stageFilter.toLowerCase()));
     if (cityFilter) items = items.filter(company => String(company.headquarters || '') === cityFilter);
@@ -341,7 +345,7 @@ export default function RedesignedWorkspace() {
       return Number(b.score ?? -1) - Number(a.score ?? -1);
     });
     return items;
-  }, [companies, query, sectorFilter, stageFilter, cityFilter, nextStepFilter, sortMode, decisionsByStartup, signals]);
+  }, [companies, query, sectorFilter, stageFilter, cityFilter, nextStepFilter, sortMode, decisionsByStartup, signals, trackedOnly, trackedStartupIds]);
 
   const companySignalGroups = useMemo(() => {
     const map = new Map<string, { company: Row | null; items: Row[] }>();
@@ -501,6 +505,7 @@ export default function RedesignedWorkspace() {
 
   function clearRadarFilters() {
     setQuery('');
+    setTrackedOnly(false);
     setSectorFilter('');
     setStageFilter('');
     setCityFilter('');
@@ -572,11 +577,13 @@ export default function RedesignedWorkspace() {
       score: line.score === '' ? null : Number(line.score),
       evidence_note: line.evidence.trim() || null,
       source_url: line.sourceUrl.trim() || null,
+      source_date: reviewedAt,
+      source_status: editor.sourcesReviewed && line.sourceUrl.trim() ? 'Analyst checked' : 'Unverified',
       evidence_present: Boolean(line.evidence.trim() && line.sourceUrl.trim()),
     }));
     const citations = editor.scores
       .filter(line => line.sourceUrl.trim())
-      .map(line => ({ title: line.label + ' evidence', url: line.sourceUrl.trim() }));
+      .map(line => ({ title: line.label + ' evidence', url: line.sourceUrl.trim(), source_date: reviewedAt, status: 'Analyst checked' }));
     const scoreTotal = missingEvidencePoints > 40 || enteredScores.some(line => line.score === null)
       ? null
       : enteredScores.reduce((sum, line) => sum + Number(line.score || 0), 0);
@@ -596,6 +603,8 @@ export default function RedesignedWorkspace() {
         founders: editor.founders.trim(),
         founder_questions: editor.founderQuestions.split('\n').map(item => item.trim()).filter(Boolean),
         my_view: editor.myView.trim(),
+        what_different_this_time: editor.whatDifferent.trim(),
+        evidence: enteredScores.filter(line => line.evidence_present).map(line => ({ claim: line.evidence_note, source_url: line.source_url, source_type: 'Analyst-cited', company_reported: false, retrieved_at: reviewedAt, confidence: 'Analyst checked' })),
         confidence: editor.confidence,
         score_breakdown: enteredScores,
         evidence_missing_points: missingEvidencePoints,
@@ -664,6 +673,7 @@ export default function RedesignedWorkspace() {
   const companyEvidence = listOf(companyDetail?.evidence);
   const reportContent = asRow(companyReport?.report);
   const scoreRows = listOf(reportContent.score_breakdown);
+  const reportEvidence = listOf(reportContent.evidence);
   const companyFailures = graveyard.filter(item => item.sector && item.sector === companyRecord.sector).slice(0, 3);
   const manualTotal = typeof reportContent.total_score === 'number' ? reportContent.total_score : null;
   const missingPoints = typeof reportContent.evidence_missing_points === 'number' ? reportContent.evidence_missing_points : null;
@@ -733,7 +743,7 @@ export default function RedesignedWorkspace() {
               { label: 'Meet', value: pipeline.meet, tone: 'meet' },
               { label: 'Watch', value: pipeline.watch, tone: 'watch' },
               { label: 'Pass', value: pipeline.pass, tone: 'pass' },
-            ].map(item => <div className="sil-pipeline-item" key={item.label}><span>{item.label}</span><b className={'tone-' + item.tone}>{item.value.toLocaleString('en-IN')}</b></div>)}
+            ].filter(item => item.value > 0).map(item => <div className="sil-pipeline-item" key={item.label}><span>{item.label}</span><b className={'tone-' + item.tone}>{item.value.toLocaleString('en-IN')}</b></div>)}
           </section>
           <section className="sil-section">
             <div className="sil-section-heading"><div><h2>Companies to discuss</h2><p>Only reports marked as human-reviewed appear here.</p></div><span className="sil-section-count">{weekCards.length} of 3</span></div>
@@ -755,7 +765,7 @@ export default function RedesignedWorkspace() {
                   <div className="sil-why-now"><span>Why now</span><p>{valueOf(content.why_now)}</p></div>
                   <div className="sil-risk-line"><span>Biggest risk</span><p>{valueOf(content.biggest_risk)}</p></div>
                   <div className="sil-card-score-row">
-                    <div className="sil-score-mark">{score === null ? '—' : Math.round(score)}<small>{score === null ? 'No score' : '/ 100'}</small></div>
+                    <div className="sil-score-mark">{score === null ? 'Not scored' : Math.round(score)}<small>{score === null ? 'No score' : '/ 100'}</small></div>
                     <div><b>{score === null ? 'Not enough evidence' : 'Evidence-backed score'}</b><small>Confidence: {confidence}</small></div>
                   </div>
                   <div className="sil-card-decision">{currentDecision ? <span className={'sil-decision-pill ' + humanDecision(currentDecision.decision).toLowerCase()}>{humanDecision(currentDecision.decision)}</span> : <span className="sil-muted">No decision yet</span>}</div>
@@ -846,7 +856,7 @@ export default function RedesignedWorkspace() {
               <button type="button" className={sectorFilter === 'Consumer + AI' ? 'active' : ''} onClick={() => setSectorFilter(sectorFilter === 'Consumer + AI' ? '' : 'Consumer + AI')}>Consumer AI</button>
               <button type="button" className={stageFilter === 'Seed' ? 'active' : ''} onClick={() => setStageFilter(stageFilter === 'Seed' ? '' : 'Seed')}>Seed</button>
               <button type="button" className={stageFilter === 'Series A' ? 'active' : ''} onClick={() => setStageFilter(stageFilter === 'Series A' ? '' : 'Series A')}>Series A</button>
-              <button type="button" className={trackedStartupIds.length > 0 && trackedStartupIds.some(id => companies.some(company => String(company.id) === id && filteredCompanies.some(item => String(item.id) === id))) ? 'active' : ''} onClick={() => { setSectorFilter(''); setStageFilter(''); setCityFilter(''); setNextStepFilter(''); setQuery(''); }}>Tracked view</button>
+              <button type="button" className={trackedOnly ? 'active' : ''} onClick={() => setTrackedOnly(current => !current)}>Tracked only</button>
             </div>
             <div className="sil-filter-grid">
               <label>City<select value={cityFilter} onChange={event => setCityFilter(event.target.value)}><option value="">All cities</option>{radarCities.map(city => <option key={city} value={city}>{city}</option>)}</select></label>
@@ -904,7 +914,7 @@ export default function RedesignedWorkspace() {
                   return <article className="sil-shortlist-card" key={String(item.id)}>
                     <div className="sil-discover-meta"><span>{valueOf(company.sector)}</span><span>{formatDate(item.updated_at)}</span></div>
                     <h3>{valueOf(company.name)}</h3><p>{valueOf(company.description)}</p>
-                    <div className="sil-shortlist-rationale"><b>Decision rationale</b><p>{valueOf(item.rationale)}</p></div>
+                    <div className="sil-shortlist-rationale"><b>Decision rationale</b><p>{valueOf(item.rationale)}</p><small>Next action: {item.decision === 'recommended_for_diligence' ? 'Prepare a focused founder conversation.' : item.decision === 'watchlist' ? 'Revisit when a new signal or milestone is verified.' : 'Reconsider only if new evidence changes the thesis.'}</small></div>
                     <button type="button" className="sil-text-link" onClick={() => openCompany(company)}>Open company <ArrowRight size={14}/></button>
                     <button type="button" className="sil-remove-link" onClick={() => removeDecision(String(item.startup_id))} disabled={savingDecision}>Remove from shortlist</button>
                   </article>;
@@ -946,7 +956,7 @@ export default function RedesignedWorkspace() {
         {!loadingCompany && companyDetail && <>
           <div className="sil-company-summary">
             <div><span>Current view</span><b>{activeDecision ? humanDecision(activeDecision.decision) : valueOf(reportContent.recommendation, 'Not evaluated')}</b><p>{valueOf(reportContent.decision_reason || activeDecision?.rationale)}</p></div>
-            <div className="sil-company-score"><strong>{manualTotal === null ? '—' : Math.round(manualTotal)}</strong><span>{manualTotal === null ? 'Not enough evidence' : 'out of 100'}</span></div>
+            <div className="sil-company-score"><strong>{manualTotal === null ? 'Not scored' : Math.round(manualTotal)}</strong><span>{manualTotal === null ? 'Not enough evidence' : 'out of 100'}</span></div>
           </div>
           {missingPoints !== null && <div className="sil-inline-note"><ShieldCheck size={14}/> {missingPoints > 40 ? 'More than 40 score points lack evidence. The total is withheld.' : 'Evidence coverage: ' + (100 - missingPoints) + ' of 100 score points.'}</div>}
           <div className="sil-drawer-action-row">
@@ -972,14 +982,15 @@ export default function RedesignedWorkspace() {
             <div className="sil-section-heading"><div><h3>Score breakdown</h3><p>Team, market, product, traction, defensibility and timing.</p></div></div>
             <div className="sil-score-breakdown">
               {scoreRows.map((line, index) => <div className="sil-score-line" key={String(line.key || index)}>
-                <div><b>{valueOf(line.label)}</b><span>{valueOf(line.evidence_note)}</span>{typeof line.source_url === 'string' && line.source_url.startsWith('http') ? <a href={line.source_url} target="_blank" rel="noreferrer">Evidence source <ArrowUpRight size={12}/></a> : <small>Source not known yet</small>}</div>
+                <div><b>{valueOf(line.label)}</b><span>{valueOf(line.evidence_note)}</span><small>{valueOf(line.source_status, 'Unverified')} · {formatDate(line.source_date)}</small>{typeof line.source_url === 'string' && line.source_url.startsWith('http') ? <a href={line.source_url} target="_blank" rel="noreferrer">Evidence source <ArrowUpRight size={12}/></a> : <small>Source not known yet</small>}</div>
                 <strong>{line.score === null || line.score === undefined ? '—' : String(line.score) + ' / ' + String(line.weight)}</strong>
               </div>)}
             </div>
           </section>}
           <section className="sil-drawer-section">
             <div className="sil-section-heading"><div><h3>Evidence and sources</h3><p>Each claim carries its source, retrieval date and review status.</p></div><span className="sil-section-count">{companyEvidence.length} claims</span></div>
-            {companyEvidence.length === 0 && <div className="sil-empty">No claim-level evidence is attached to this company yet.</div>}
+            {companyEvidence.length === 0 && reportEvidence.length === 0 && <div className="sil-empty">No claim-level evidence is attached to this company yet.</div>}
+            {reportEvidence.map((item, index) => <article className="sil-evidence-row" key={'report-' + index}><p>{valueOf(item.claim)}</p><div><span>Analyst-cited source</span><span>{valueOf(item.confidence)}</span><span>{formatDate(item.retrieved_at)}</span></div>{typeof item.source_url === 'string' && item.source_url.startsWith('http') ? <a href={item.source_url} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={12}/></a> : <small>Source not known yet</small>}</article>)}
             {companyEvidence.map((item, index) => <article className="sil-evidence-row" key={String(item.id || index)}>
               <p>{valueOf(item.claim)}</p><div><span>{item.company_reported ? 'Company claim' : valueOf(item.source_type, 'Third-party source')}</span><span>{valueOf(item.confidence, 'Unverified')}</span><span>{formatDate(item.retrieved_at)}</span></div>
               {typeof item.source_url === 'string' && item.source_url.startsWith('http') ? <a href={item.source_url} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={12}/></a> : <small>Source not known yet</small>}
@@ -987,6 +998,7 @@ export default function RedesignedWorkspace() {
             {Array.isArray(companyReport?.citations) && (companyReport?.citations as Row[]).map((citation, index) => typeof citation.url === 'string' && citation.url.startsWith('http') ? <div className="sil-report-citation" key={index}><a href={String(citation.url)} target="_blank" rel="noreferrer">{valueOf(citation.title, 'Report source')} <ArrowUpRight size={12}/></a></div> : null)}
           </section>
           {companyFailures.length > 0 && <section className="sil-drawer-section"><h3>Similar failures to examine</h3>{companyFailures.map(failure => <div className="sil-similar-failure" key={String(failure.id)}><b>{valueOf(failure.company_name)}</b><p>{valueOf(failure.lessons_for_founders_and_investors || failure.reason)}</p></div>)}</section>}
+          {reportContent.what_different_this_time && <section className="sil-drawer-section"><h3>What is different this time?</h3><p className="sil-difference-copy">{valueOf(reportContent.what_different_this_time)}</p></section>}
           <section className="sil-analyst-editor-entry">
             <div><b>Analyst report</b><p>Record the investment view, score evidence and sources. Publishing marks the report as human-reviewed.</p></div>
             <button type="button" className="sil-button sil-button-primary" onClick={() => session ? openEditor() : setSigninOpen(true)}><Plus size={14}/> Write analyst report</button>
@@ -1006,6 +1018,7 @@ export default function RedesignedWorkspace() {
             <label>Founder background<textarea rows={2} value={editor.founders} onChange={event => updateEditor('founders', event.target.value)}/></label>
             <label>Questions for the founder<textarea rows={3} value={editor.founderQuestions} onChange={event => updateEditor('founderQuestions', event.target.value)} placeholder="One question per line."/></label>
             <label>My view: where I agree or disagree with existing research<textarea rows={3} value={editor.myView} onChange={event => updateEditor('myView', event.target.value)}/></label>
+            <label>What is different this time?<textarea rows={3} value={editor.whatDifferent} onChange={event => updateEditor('whatDifferent', event.target.value)} placeholder="How is this company different from similar past failures?"/></label>
             <div className="sil-editor-score-head"><div><h4>Score breakdown</h4><p>Enter points only when the evidence supports them. Maximum total: 100.</p></div></div>
             {editor.scores.map((line, index) => <div className="sil-editor-score-line" key={line.key}>
               <div className="sil-editor-score-title"><b>{line.label}</b><span>Weight {line.weight}</span></div>
