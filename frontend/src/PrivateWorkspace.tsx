@@ -437,6 +437,9 @@ export default function PrivateWorkspace() {
     const startupId = String(row.id ?? '');
     if (!startupId) return;
     setSelectedStartup(row);
+    setDecisionRationale(String(decisionsByStartup.get(companyId)?.rationale || ''));
+    setActiveFounder(null);
+    setOutreachBody('');
     setStartupDetail(null);
     setLoadingStartupDetail(true);
     setError('');
@@ -741,8 +744,8 @@ export default function PrivateWorkspace() {
         <section className="partner-hero">
           <div className="partner-hero-main">
             <p className="eyebrow">INDIA · EARLY-STAGE COMPANY INTELLIGENCE</p>
-            <h2>From market noise to a clearer founder shortlist.</h2>
-            <p>Discover emerging companies, connect public signals to company context, and see what is ready for deeper investment diligence.</p>
+            <h2>Find the startups worth a first conversation.</h2>
+            <p>Discover emerging companies, validate the evidence, shortlist the strongest opportunities and reach the founders behind them.</p>
             <div className="partner-hero-actions">
               <button className="primary-btn" type="button" onClick={() => setActiveView('startup-radar')}>Explore Startup Radar <ArrowRight size={16}/></button>
               <button className="hero-text-btn" type="button" onClick={() => setActiveView('public-signals')}>Explore market signals <ArrowUpRight size={15}/></button>
@@ -750,7 +753,7 @@ export default function PrivateWorkspace() {
           </div>
           <div className="partner-hero-side">
             <div className="hero-orbit"><span className="orbit-dot dot-a"/><span className="orbit-dot dot-b"/><span className="orbit-dot dot-c"/><div className="orbit-core"><BrainCircuit size={29}/></div></div>
-            <div className="hero-side-caption"><span>THE INVESTMENT WORKFLOW</span><b>Signal <i>→</i> Company <i>→</i> Evidence <i>→</i> Decision</b></div>
+            <div className="hero-side-caption"><span>THE INVESTMENT WORKFLOW</span><b>Discover <i>→</i> Screen <i>→</i> Shortlist <i>→</i> Founder</b></div>
           </div>
         </section>
 
@@ -758,26 +761,26 @@ export default function PrivateWorkspace() {
           <div className="partner-kpi"><span>Companies mapped</span><b>{Number(summary.startup_count || 0).toLocaleString('en-IN')}</b><small>Profiles across the radar</small></div>
           <div className="partner-kpi"><span>Public signals</span><b>{Number(summary.public_signal_count || 0).toLocaleString('en-IN')}</b><small>Market activity captured</small></div>
           <div className="partner-kpi"><span>AI research reports</span><b>{Number(summary.completed_report_count || 0).toLocaleString('en-IN')}</b><small>Completed reports</small></div>
-          <div className="partner-kpi partner-kpi-last"><span>Consumer + AI</span><b>{Number(summary.consumer_ai_count || 0).toLocaleString('en-IN')}</b><small>Current focus universe</small></div>
+          <div className="partner-kpi partner-kpi-last"><span>Partner shortlist</span><b>{Number(decisions.length || 0).toLocaleString('en-IN')}</b><small>Your saved investment decisions</small></div>
         </section>
 
         <section className="partner-home-grid">
           <article className="partner-focus-card">
             <div className="partner-section-head">
-              <div><p className="eyebrow">CURRENT INVESTMENT LENS</p><h3>Consumer + AI</h3><p>Explore the companies currently tagged in this focus area. Open a company record to inspect its profile, founders, evidence and screening history.</p></div>
+              <div><p className="eyebrow">CURRENT SOURCING FOCUS</p><h3>AI-native & Consumer + AI</h3><p>Explore AI-native and consumer-AI companies in the tracked universe. Inspect product, traction, evidence, leadership and contact readiness before taking a view.</p></div>
               <button className="text-action" type="button" onClick={() => { setActiveView('startup-radar'); setSearch(''); }}>Open radar <ArrowUpRight size={14}/></button>
             </div>
             <div className="partner-company-list">
               {loadingData && <div className="partner-empty">Loading company coverage…</div>}
-              {!loadingData && startupPreview.filter(company => company.sector === 'Consumer + AI').length === 0 && <div className="partner-empty">No Consumer + AI profiles are currently tagged in the tracked company universe.</div>}
-              {startupPreview.filter(company => company.sector === 'Consumer + AI').slice(0,3).map((company,index) => (
+              {!loadingData && startupPreview.filter(company => ['AI Native','Consumer + AI'].includes(String(company.sector))).length === 0 && <div className="partner-empty">No AI-native or consumer-AI profiles are currently tagged in the tracked company universe.</div>}
+              {startupPreview.filter(company => ['AI Native','Consumer + AI'].includes(String(company.sector))).slice(0,3).map((company,index) => (
                 <button type="button" className="partner-company-row" key={String(company.id || index)} onClick={() => { setActiveView('startup-radar'); setSearch(String(company.name || '')); }}>
                   <span className="partner-company-monogram">{String(company.name || '?').trim().slice(0,1).toUpperCase()}</span>
                   <span className="partner-company-main"><b>{asText(company.name)}</b><small>{asText(company.description)}</small><em>{asText(company.headquarters)} <i>·</i> {asText(company.stage)}</em></span>
                   <span className="partner-company-state">{asText(company.research_confidence)} confidence <ArrowUpRight size={14}/></span>
                 </button>
               ))}
-              {!loadingData && startupPreview.filter(company => company.sector === 'Consumer + AI').length > 0 && <div className="partner-coverage-note">Coverage records are discovery leads, not ranked meeting recommendations.</div>}
+              {!loadingData && startupPreview.filter(company => ['AI Native','Consumer + AI'].includes(String(company.sector))).length > 0 && <div className="partner-coverage-note">24 profiles across these two focus areas. Coverage records are not ranked recommendations.</div>}
             </div>
           </article>
 
@@ -791,7 +794,10 @@ export default function PrivateWorkspace() {
               <div className="readiness-track"><i style={{width: summary.completed_report_count > 0 ? '100%' : '0%'}}/></div>
             </div>
             <div className="readiness-footer"><span>{summary.incomplete_score_count} incomplete scores withheld</span><span>Evidence-first</span></div>
-            <button type="button" className="readiness-link" onClick={() => setActiveView('research-reports')}>Open research reports <ArrowRight size={14}/></button>
+            <div className="readiness-dual-actions">
+              <button type="button" className="readiness-link" onClick={() => setActiveView('research-reports')}>Open research reports <ArrowRight size={14}/></button>
+              <button type="button" className="readiness-link" onClick={() => setActiveView('investment-shortlist')}>Partner shortlist <ArrowRight size={14}/></button>
+            </div>
           </aside>
         </section>
 
