@@ -570,12 +570,12 @@ function PublicWorkspace() {
       </>}
 
       {activeView !== 'overview' && <>
-        <div className="collection-toolbar">
+        {activeView !== 'decision-studio' && <div className="collection-toolbar">
           <div><p className="eyebrow">{activeView === 'public-signals' ? 'PUBLIC DISCOVERY' : activeView === 'startup-radar' ? 'COMPANY PROFILES' : 'PUBLISHED RESEARCH'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : activeView === 'startup-radar' ? 'companies' : 'reports'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Browse recent articles from public publishers. Each item is a lead to inspect, not an investment recommendation.' : activeView === 'startup-radar' ? 'Filter the company universe, compare screening readiness and open a profile to inspect what is known.' : 'Completed reports only. Open a report to review its thesis, risks and source references.'}</p></div>
           <div className="collection-actions">
             <div className="search-form"><Search size={15}/><input aria-label="Search this view" placeholder={activeView === 'public-signals' ? 'Search headlines or publishers…' : 'Search company or sector…'} value={search} onChange={e => setSearch(e.target.value)}/>{search && <button type="button" onClick={() => setSearch('')}>Clear</button>}</div>
           </div>
-        </div>
+        </div>}
         {activeView === 'startup-radar' && (
           <section className="radar-controls">
             <div className="filter-control"><label htmlFor="sector-filter">Sector</label><select id="sector-filter" value={sectorFilter} onChange={e => setSectorFilter(e.target.value)}><option>All sectors</option>{radarSectors.map(sector => <option key={sector}>{sector}</option>)}</select></div>
@@ -631,6 +631,114 @@ function PublicWorkspace() {
           <p className="research-disclaimer">{asText(activeReport.note)}</p>
         </section>}
 
+        {activeView === 'decision-studio' && <section className="decision-studio">
+          <div className="studio-intro">
+            <div><p className="eyebrow">THE PARTNER WORKBENCH</p><h2>Turn research into a decision.</h2><p>Five focused tools take a company from first signal to a sharper founder conversation. The public demo previews the workflow without changing records.</p></div>
+            <div className="studio-ready"><span><ShieldCheck size={15}/> READ-ONLY PREVIEW</span><b>{studioCompanies.length} company profiles loaded</b></div>
+          </div>
+          <div className="studio-tabs" role="tablist" aria-label="Decision Studio tools">
+            <button type="button" className={studioTab === 'memo' ? 'active' : ''} onClick={() => setStudioTab('memo')}><StickyNote size={16}/> Partner memo</button>
+            <button type="button" className={studioTab === 'compare' ? 'active' : ''} onClick={() => setStudioTab('compare')}><GitCompareArrows size={16}/> Compare</button>
+            <button type="button" className={studioTab === 'devils-advocate' ? 'active' : ''} onClick={() => setStudioTab('devils-advocate')}><Scale size={16}/> Devil's advocate</button>
+            <button type="button" className={studioTab === 'timeline' ? 'active' : ''} onClick={() => setStudioTab('timeline')}><History size={16}/> What changed</button>
+            <button type="button" className={studioTab === 'triage' ? 'active' : ''} onClick={() => setStudioTab('triage')}><SlidersHorizontal size={16}/> Quick triage</button>
+          </div>
+
+          {studioTab === 'memo' && <div className="studio-tool-layout">
+            <aside className="studio-controls">
+              <p className="eyebrow">PARTNER MEMO BUILDER</p><h3>Start with a company.</h3>
+              <label htmlFor="memo-company">Company profile</label>
+              <select id="memo-company" value={memoCompanyId} onChange={e => loadMemoProfile(e.target.value)}>
+                <option value="">Choose a tracked company…</option>
+                {studioCompanies.map(company => <option key={String(company.id)} value={String(company.id)}>{asText(company.name)}</option>)}
+              </select>
+              <p>Builds a one-page brief from information already stored in the company profile. Unknown fields stay visible as unknown.</p>
+              <div className="studio-control-note"><ShieldCheck size={15}/> No AI call or additional API spend is required for this preview.</div>
+              <button className="primary-btn studio-action" type="button" disabled={!memoDetail || memoLoading} onClick={() => window.print()}>Print / Save as PDF <ArrowUpRight size={14}/></button>
+            </aside>
+            <article className="memo-preview">
+              {memoLoading && <div className="studio-empty">Preparing company brief…</div>}
+              {!memoLoading && !memoDetail && <div className="studio-empty"><StickyNote size={25}/><b>Your partner memo will appear here.</b><span>Select a company to create a structured, source-aware one-page brief.</span></div>}
+              {!memoLoading && memoDetail && <>
+                <div className="memo-header"><div><p className="eyebrow">CONFIDENTIAL · SCREENING DRAFT</p><h3>{asText(memoDetail.name)}</h3><p>{asText(memoDetail.description)}</p></div><span className="memo-stage">{asText(memoDetail.stage)}</span></div>
+                <div className="memo-meta"><span>{asText(memoDetail.sector)}</span><span>{asText(memoDetail.headquarters)}</span><span>{asText(memoDetail.mandate_fit)} mandate fit</span><span>{asText(memoDetail.research_confidence)} confidence</span></div>
+                <div className="memo-content-grid">
+                  <section><h4>Product & problem</h4><p>{asText(memoDetail.product_and_problem || memoDetail.description)}</p></section>
+                  <section><h4>Founder context</h4><p>{asText(memoDetail.founder_background)}</p></section>
+                  <section><h4>Customer & distribution</h4><p>{asText(memoDetail.target_customer)}. {asText(memoDetail.distribution_strategy)}</p></section>
+                  <section><h4>Business model</h4><p>{asText(memoDetail.business_model)}</p></section>
+                  <section><h4>Traction signals</h4><p>{asText(memoDetail.traction_signals)}</p></section>
+                  <section><h4>Risks & unknowns</h4><p>{asText(memoDetail.key_risks || memoDetail.key_investment_risks)}</p></section>
+                </div>
+                <div className="memo-evidence"><div><b>Evidence on file</b><span>{Array.isArray(memoDetail.evidence) ? memoDetail.evidence.length : 0} claim records</span></div>
+                  {Array.isArray(memoDetail.evidence) && memoDetail.evidence.length > 0 ? (memoDetail.evidence as RowRecord[]).slice(0,4).map((item,index)=><p key={index}>{asText(item.claim)} <a href={String(item.source_url || '#')} target="_blank" rel="noreferrer">Source ↗</a></p>) : <p>No claim-level evidence attached. Verify material claims before relying on this memo.</p>}
+                </div>
+                <div className="memo-disclaimer">Prepared from the tracked company record · Not an investment recommendation · Human review required</div>
+              </>}
+            </article>
+          </div>}
+
+          {studioTab === 'compare' && <section className="studio-tool-panel">
+            <div className="studio-tool-head"><div><p className="eyebrow">SIDE-BY-SIDE SCREENING</p><h3>Compare company profiles.</h3><p>Compare what is currently known across the same set of fields. Missing information remains visible.</p></div><button className="primary-btn" disabled={compareIds.filter(Boolean).length < 2 || compareLoading} onClick={runComparison}>{compareLoading ? 'Comparing…' : 'Compare companies'}</button></div>
+            <div className="compare-selectors">
+              {[0,1,2].map(index=><label key={index}>Company {index+1}<select value={compareIds[index] || ''} onChange={e=>setCompareIds(previous=>{const next=[...previous];next[index]=e.target.value;return next;})}><option value="">Select company…</option>{studioCompanies.map(company=><option key={String(company.id)} value={String(company.id)}>{asText(company.name)}</option>)}</select></label>)}
+            </div>
+            {compareLoading && <div className="studio-empty">Loading comparable company context…</div>}
+            {!compareLoading && compareProfiles.length > 0 && <div className="compare-grid" style={{gridTemplateColumns:`repeat(${compareProfiles.length}, minmax(0, 1fr))`}}>
+              {compareProfiles.map((profile,index)=><article className="compare-company" key={String(profile.id || index)}>
+                <div className="compare-company-head"><span className="partner-company-monogram">{String(profile.name || '?').slice(0,1).toUpperCase()}</span><h4>{asText(profile.name)}</h4></div>
+                <dl>
+                  {([['Sector','sector'],['Stage','stage'],['Headquarters','headquarters'],['Mandate fit','mandate_fit'],['Research confidence','research_confidence'],['Score readiness','score_status'],['Product','product_and_problem'],['Target customer','target_customer'],['Business model','business_model'],['Traction','traction_signals'],['Key risks','key_risks']] as [string,string][]).map(([label,key])=><div key={key}><dt>{label}</dt><dd>{asText(profile[key] || (key === 'product_and_problem' ? profile.description : null))}</dd></div>)}
+                </dl>
+              </article>)}
+            </div>}
+            {!compareLoading && compareProfiles.length === 0 && <div className="studio-empty"><GitCompareArrows size={25}/><b>Compare two or three companies.</b><span>Select profiles above to see product, stage, mandate fit, evidence readiness, traction and risks side by side.</span></div>}
+          </section>}
+
+          {studioTab === 'devils-advocate' && <section className="studio-tool-panel">
+            <div className="studio-tool-head"><div><p className="eyebrow">BULL CASE / BEAR CASE</p><h3>Try to break the thesis.</h3><p>Start with the company's recorded strengths, risks and evidence gaps. AI challenge synthesis can be activated when API credits are available.</p></div></div>
+            <div className="studio-select-row"><label htmlFor="advocate-company">Company profile</label><select id="advocate-company" value={advocateCompanyId} onChange={e=>loadAdvocateProfile(e.target.value)}><option value="">Choose a tracked company…</option>{studioCompanies.map(company=><option key={String(company.id)} value={String(company.id)}>{asText(company.name)}</option>)}</select></div>
+            {advocateLoading && <div className="studio-empty">Loading the existing company thesis and risk context…</div>}
+            {!advocateLoading && advocateDetail && <div className="advocate-grid">
+              <article className="advocate-card bull"><span className="advocate-label">THE BULL CASE · RECORDED CONTEXT</span><h4>Why this could work</h4><p>{asText(advocateDetail.why_interesting || advocateDetail.investment_thesis || advocateDetail.product_and_problem || advocateDetail.description)}</p><small>Source: tracked company profile. Verify before treating as corroborated.</small></article>
+              <article className="advocate-card bear"><span className="advocate-label">THE BEAR CASE · RECORDED RISKS</span><h4>What could break</h4><p>{asText(advocateDetail.key_risks || advocateDetail.key_investment_risks)}</p><small>Known risks only; this is not a complete failure analysis.</small></article>
+              <article className="advocate-card questions"><span className="advocate-label">PARTNER QUESTIONS · TEMPLATE</span><h4>What should we ask?</h4><ul><li>What repeat customer behaviour proves this is a habit, not a novelty?</li><li>What are contribution margins after acquisition, fulfilment and AI inference costs?</li><li>What would cause users to switch to a general-purpose model or incumbent?</li><li>Which traction metric would disconfirm the current thesis?</li></ul></article>
+              <article className="advocate-card ai-locked"><span className="advocate-label"><Sparkles size={14}/> AI CHALLENGE SYNTHESIS</span><h4>Evidence-linked counter-thesis</h4><p>The AI will assemble the strongest counter-argument, failure analogues, disconfirming evidence and follow-up questions from the research report once provider billing is active.</p><button type="button" disabled>AI synthesis · Awaiting API credits</button></article>
+            </div>}
+            {!advocateLoading && !advocateDetail && <div className="studio-empty"><Scale size={25}/><b>Select a company to challenge its thesis.</b><span>The tool separates recorded company context from AI-generated critique.</span></div>}
+          </section>}
+
+          {studioTab === 'timeline' && <section className="studio-tool-panel">
+            <div className="studio-tool-head"><div><p className="eyebrow">MARKET CHANGE LOG</p><h3>What changed?</h3><p>A time-ordered view of public information entering the research inbox. These signals are not automatically attributed to a company.</p></div></div>
+            <div className="change-timeline">
+              {studioSignals.slice(0,12).map((signal,index)=><article className="change-event" key={String(signal.id || index)}>
+                <span className="timeline-marker"/>
+                <div className="change-event-date">{formatDate(signal.published_at || signal.discovered_at)}</div>
+                <div className="change-event-main"><span>{asText(signal.source_name)} · Public signal</span><b>{asText(signal.article_title)}</b><p>{asText(signal.article_snippet)}</p>{typeof signal.article_url === 'string' && signal.article_url.startsWith('http') ? <a href={signal.article_url} target="_blank" rel="noreferrer">Open original source <ExternalLink size={12}/></a> : null}</div>
+              </article>)}
+              {studioSignals.length === 0 && <div className="studio-empty">No public events are available in the current feed.</div>}
+            </div>
+          </section>}
+
+          {studioTab === 'triage' && <section className="studio-tool-panel">
+            <div className="studio-tool-head"><div><p className="eyebrow">ONE SIGNAL AT A TIME</p><h3>Quick triage.</h3><p>Review a public signal, inspect its source and route it for follow-up. The shared demo shows the workflow; write actions remain disabled.</p></div><span className="triage-count">{studioSignals.length ? triageIndex+1 : 0} / {studioSignals.length}</span></div>
+            {currentTriageSignal ? <article className="triage-card">
+              <div className="triage-card-top"><span>{asText(currentTriageSignal.source_name)}</span><span>{formatDate(currentTriageSignal.published_at)}</span></div>
+              <h3>{asText(currentTriageSignal.article_title)}</h3>
+              <p>{asText(currentTriageSignal.article_snippet)}</p>
+              <div className="triage-source-status"><span>Public source</span><span>Company match not yet verified</span></div>
+              {typeof currentTriageSignal.article_url === 'string' && currentTriageSignal.article_url.startsWith('http') ? <a className="source-link" href={currentTriageSignal.article_url} target="_blank" rel="noreferrer">Read original source <ExternalLink size={13}/></a> : null}
+              <div className="triage-actions">
+                <button type="button" disabled title="Public preview is read-only">Track</button>
+                <button type="button" disabled title="AI research is unavailable until API credits are active">Research</button>
+                <button type="button" disabled title="Public preview is read-only">Dismiss</button>
+                <button type="button" className="triage-next" onClick={()=>setTriageIndex(index=>(index+1)%Math.max(studioSignals.length,1))}>Next signal <ArrowRight size={14}/></button>
+              </div>
+              <div className="triage-readonly-note"><ShieldCheck size={14}/> Track, Research and Dismiss are demonstrated here but cannot alter the shared public data.</div>
+            </article> : <div className="studio-empty">No signals are available to triage.</div>}
+          </section>}
+        </section>}
+
         {activeView === 'public-signals' ? (
           <section className="signal-feed" aria-label="Public startup signals">
             {loadingData && <div className="feed-empty">Loading the discovery inbox…</div>}
@@ -653,7 +761,7 @@ function PublicWorkspace() {
               </article>
             ))}
           </section>
-        ) : (
+        ) : activeView === 'decision-studio' ? null : (
           <div className="table-panel module-table">
             {activeView === 'startup-radar' && <div className="radar-table-intro"><span>{visibleRows.length} profiles shown</span><span>Click a company to open its screening profile</span></div>}
             <div className="table-head" style={{gridTemplateColumns:`repeat(${currentColumns.length}, minmax(110px, 1fr))`}}>
@@ -686,6 +794,15 @@ function PublicWorkspace() {
 
       <footer>STARTUP INTELLIGENCE LAB <span>PUBLIC DEMO · READ-ONLY · EVIDENCE BEFORE CONVICTION</span></footer>
     </section>
+      {commandOpen && <div className="command-backdrop" onClick={()=>{setCommandOpen(false);setCommandQuery('');}}>
+        <section className="command-palette" role="dialog" aria-modal="true" aria-label="Jump to a tool or view" onClick={e=>e.stopPropagation()}>
+          <div className="command-input"><Search size={17}/><input autoFocus value={commandQuery} onChange={e=>setCommandQuery(e.target.value)} placeholder="Search companies, pages and tools…"/><kbd>ESC</kbd></div>
+          <p className="command-caption">NAVIGATION</p>
+          {commandResults.map(item=><button type="button" key={item.view} onClick={()=>{setActiveView(item.view);setCommandOpen(false);setCommandQuery('');}}><span><b>{item.label}</b><small>{item.description}</small></span><ArrowRight size={15}/></button>)}
+          <p className="command-caption">COMPANIES</p>
+          {studioCompanies.filter(company=>String(company.name||'').toLowerCase().includes(commandQuery.toLowerCase())).slice(0,5).map(company=><button type="button" key={String(company.id)} onClick={()=>{setActiveView('startup-radar');setCommandOpen(false);setCommandQuery('');openCompany(company);}}><span><b>{asText(company.name)}</b><small>{asText(company.sector)} · {asText(company.stage)}</small></span><ArrowUpRight size={15}/></button>)}
+        </section>
+      </div>}
       {selectedCompany && <div className="drawer-backdrop" onClick={() => { setSelectedCompany(null); setCompanyDetail(null); }}>
         <aside className="company-drawer" role="dialog" aria-modal="true" aria-label={String(selectedCompany.name || 'Company profile')} onClick={e => e.stopPropagation()}>
           <div className="drawer-head">
