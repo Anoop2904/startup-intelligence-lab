@@ -137,16 +137,48 @@ function makeEmptyEditor(company: Row): ManualEditor {
   };
 }
 
+function extractedMentions(signal: Row): Row[] {
+  return Array.isArray(signal.company_mentions) ? (signal.company_mentions as unknown[]).map(asRow).filter(item => String(item.name || '').trim()) : [];
+}
+
+function investableMentions(signal: Row): Row[] {
+  return extractedMentions(signal).filter(item => item.is_investable_candidate === true);
+}
+
+function normaliseCompanyName(value: unknown): string {
+  return String(value || '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, ' ').trim();
+}
+
+function signalCompanyLabel(signal: Row, matched: Row | null = null): string {
+  if (matched?.name) return String(matched.name);
+  const mentions = extractedMentions(signal);
+  if (mentions.length === 1) return String(mentions[0].name);
+  if (mentions.length > 1) return mentions.slice(0, 2).map(item => String(item.name)).join(', ') + (mentions.length > 2 ? ' +' + (mentions.length - 2) : '');
+  if (signal.article_classification === 'market_analysis') return 'Market insight';
+  if (signal.article_classification === 'ecosystem_news') return 'Startup ecosystem update';
+  if (signal.article_classification === 'not_startup_related') return 'General business coverage';
+  if (signal.company_extraction_status === 'processing' || signal.company_extraction_status === 'pending') return 'Extracting company names…';
+  if (signal.company_extraction_status === 'failed') return 'Company extraction needs retry';
+  if (signal.company_extraction_status === 'completed') return 'No named company in this article';
+  return 'Company identification pending';
+}
+
 function matchCompany(signal: Row, companies: Row[]): Row | null {
   const haystack = (String(signal.article_title || '') + ' ' + String(signal.article_snippet || '')).toLowerCase();
-  if (!haystack.trim()) return null;
   const matches = companies
     .filter(company => String(company.name || '').trim().length > 1)
     .sort((a, b) => String(b.name || '').length - String(a.name || '').length);
-  return matches.find(company => {
+  const directMatch = matches.find(company => {
     const name = String(company.name || '').trim().toLowerCase();
     return name.length > 1 && haystack.includes(name);
-  }) || null;
+  });
+  if (directMatch) return directMatch;
+
+  const extractedNames = extractedMentions(signal).flatMap(mention => [
+    String(mention.name || ''),
+    ...(Array.isArray(mention.aliases) ? mention.aliases.filter((alias): alias is string => typeof alias === 'string') : []),
+  ]).map(normaliseCompanyName).filter(Boolean);
+  return matches.find(company => extractedNames.includes(normaliseCompanyName(company.name))) || null;
 }
 
 function isMarketReading(signal: Row): boolean {
@@ -215,6 +247,7 @@ export default function RedesignedWorkspace() {
   const [signinEmail, setSigninEmail] = useState('');
   const [signinSending, setSigninSending] = useState(false);
   const [signinMessage, setSigninMessage] = useState('');
+  const [extractingCompanies, setExtractingCompanies] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -349,12 +382,22 @@ export default function RedesignedWorkspace() {
   }, [companies, query, sectorFilter, stageFilter, cityFilter, nextStepFilter, sortMode, decisionsByStartup, signals, trackedOnly, trackedStartupIds]);
 
   const companySignalGroups = useMemo(() => {
-    const map = new Map<string, { company: Row | null; items: Row[] }>();
-    const companySignals = signals.filter(signal => !isMarketReading(signal) && !dismissedSignalIds.includes(String(signal.id)));
+    const map = new Map<string, { company: Row | null; candidateName: string; items: Row[] }>();
+    const companySignals = signals.filter(signal =>
+      !isMarketReading(signal)
+      && !['market_analysis', 'ecosystem_news', 'not_startup_related'].includes(String(signal.article_classification || ''))
+      && !dismissedSignalIds.includes(String(signal.id))
+    );
     for (const signal of companySignals) {
       const matched = matchCompany(signal, companies);
-      const key = matched ? 'company:' + String(matched.id) : 'signal:' + String(signal.id);
-      const existing = map.get(key) || { company: matched, items: [] };
+      const candidates = investableMentions(signal);
+      const candidateName = !matched && candidates.length === 1 ? String(candidates[0].name) : '';
+      const key = matched
+        ? 'company:' + String(matched.id)
+        : candidateName
+          ? 'candidate:' + normaliseCompanyName(candidateName)
+          : 'signal:' + String(signal.id);
+      const existing = map.get(key) || { company: matched, candidateName, items: [] };
       existing.items.push(signal);
       map.set(key, existing);
     }
@@ -364,9 +407,16 @@ export default function RedesignedWorkspace() {
   }, [signals, companies, dismissedSignalIds]);
 
   const marketReading = useMemo(
-    () => signals.filter(signal => isMarketReading(signal) && !dismissedSignalIds.includes(String(signal.id))).sort((a, b) => dateValue(b) - dateValue(a)),
+    () => signals.filter(signal =>
+      (isMarketReading(signal) || ['market_analysis', 'ecosystem_news', 'not_startup_related'].includes(String(signal.article_classification || '')))
+      && !dismissedSignalIds.includes(String(signal.id))
+    ).sort((a, b) => dateValue(b) - dateValue(a)),
     [signals, dismissedSignalIds],
   );
+
+  const pendingCompanyExtractions = signals.filter(signal =>
+    ['pending', 'failed'].includes(String(signal.company_extraction_status || ''))
+  ).length;
 
   const decisionCount = (decision: string) => decisions.filter(item => item.decision === decision).length;
   const pipeline = {
@@ -675,6 +725,37 @@ export default function RedesignedWorkspace() {
       : 'Check your email for a secure sign-in link. Only authorised workspace members can publish analyst reports.');
   }
 
+  async function extractCompanyNames() {
+    if (!supabase) {
+      setError('Company extraction is unavailable because Supabase is not configured.');
+      return;
+    }
+    if (!session) {
+      setSigninOpen(true);
+      setSigninMessage('Sign in as an administrator to run the company-name extraction backlog.');
+      return;
+    }
+    setExtractingCompanies(true);
+    setError('');
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('daily-discovery', {
+        body: { mode: 'extract_pending', limit: 25 },
+      });
+      if (invokeError) throw new Error(invokeError.message || 'Company extraction could not be started.');
+      if (data?.detail || data?.error) throw new Error(String(data.detail || data.error));
+      setToast(
+        'Processed ' + Number(data?.processed || 0) + ' articles; extracted ' +
+        Number(data?.candidates_added || 0) + ' new startup candidates. ' +
+        Number(data?.remaining || 0) + ' articles remain.'
+      );
+      await loadWorkspace(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to extract company names.');
+    } finally {
+      setExtractingCompanies(false);
+    }
+  }
+
   async function signOut() {
     await supabase?.auth.signOut();
     setSession(null);
@@ -812,7 +893,7 @@ export default function RedesignedWorkspace() {
               const matched = matchCompany(signal, companies);
               return <article className="sil-change-row" key={String(signal.id)}>
                 <span className="sil-change-date">{formatDate(signal.published_at || signal.discovered_at)}</span>
-                <div className="sil-change-main"><b>{valueOf(signal.article_title)}</b><small>{matched ? valueOf(matched.name) : 'Company not identified yet'} · {valueOf(signal.source_name)}</small></div>
+                <div className="sil-change-main"><b>{valueOf(signal.article_title)}</b><small>{signalCompanyLabel(signal, matched)} · {valueOf(signal.source_name)}</small></div>
                 {typeof signal.article_url === 'string' && signal.article_url.startsWith('http') ? <a href={signal.article_url} target="_blank" rel="noreferrer" className="sil-source-link">Source <ArrowUpRight size={13}/></a> : <span className="sil-muted">Source not known</span>}
               </article>;
             })}
@@ -820,14 +901,19 @@ export default function RedesignedWorkspace() {
         </>}
 
         {view === 'discover' && <>
-          <div className="sil-page-heading"><div><h1>Discover</h1><p>Find company-level signals, read the market context, and decide what merits a closer look.</p></div></div>
+          <div className="sil-page-heading">
+            <div><h1>Discover</h1><p>Company names are extracted from article text, backed by source quotes, then queued for verification before Radar promotion.</p></div>
+            <button type="button" className="sil-button sil-button-primary" onClick={extractCompanyNames} disabled={extractingCompanies || pendingCompanyExtractions === 0}>
+              <Sparkles size={15}/>{extractingCompanies ? 'Extracting names…' : 'Extract names' + (pendingCompanyExtractions ? ' (' + pendingCompanyExtractions + ')' : '')}
+            </button>
+          </div>
           <div className="sil-tabs" role="tablist" aria-label="Discover sections">
             <button type="button" role="tab" aria-selected={discoverTab === 'signals'} className={discoverTab === 'signals' ? 'active' : ''} onClick={() => setDiscoverTab('signals')}>Company signals <span>{companySignalGroups.length}</span></button>
             <button type="button" role="tab" aria-selected={discoverTab === 'reading'} className={discoverTab === 'reading' ? 'active' : ''} onClick={() => setDiscoverTab('reading')}>Market reading <span>{marketReading.length}</span></button>
             <button type="button" role="tab" aria-selected={discoverTab === 'trends'} className={discoverTab === 'trends' ? 'active' : ''} onClick={() => setDiscoverTab('trends')}>Trends <span>{trends.length}</span></button>
           </div>
           {discoverTab === 'signals' && <>
-            <div className="sil-inline-note"><ShieldCheck size={15}/> Signals are grouped only when a tracked company name appears in the source text. Unmatched signals stay separate.</div>
+            <div className="sil-inline-note"><ShieldCheck size={15}/> AI reads the article text and extracts named companies with supporting quotes. Private startup candidates are queued for analyst verification; public companies, investors and market commentary stay distinct. {pendingCompanyExtractions > 0 ? pendingCompanyExtractions + ' articles await extraction.' : 'The visible signal backlog has been processed.'}</div>
             {companySignalGroups.length === 0 && <div className="sil-empty-card"><div><b>No company signals to show</b><p>New signals will appear here when they are collected. Dismissed items are hidden only in this browser.</p></div></div>}
             <div className="sil-discover-list">
               {companySignalGroups.map(group => {
@@ -837,9 +923,19 @@ export default function RedesignedWorkspace() {
                   <div className="sil-discover-date">{formatDate(latest.published_at || latest.discovered_at)}</div>
                   <div className="sil-discover-content">
                     <div className="sil-discover-meta"><span>{valueOf(latest.source_name)}</span><span>{group.items.length > 1 ? group.items.length + ' signals' : 'Latest signal'}</span></div>
-                    <h3>{matched ? valueOf(matched.name) : 'Company not identified yet'}</h3>
+                    <h3>{matched ? valueOf(matched.name) : group.candidateName || signalCompanyLabel(latest)}</h3>
                     <p>{valueOf(latest.article_title)}</p>
                     {matched && <small>{valueOf(matched.description)}</small>}
+                    {extractedMentions(latest).length > 0 && <div className="sil-company-mentions">
+                      <span className="sil-company-mentions-label">Companies in article</span>
+                      {extractedMentions(latest).slice(0, 6).map((mention, index) => <span className={mention.is_investable_candidate ? 'sil-company-mention candidate' : 'sil-company-mention'} key={String(mention.name) + index}>
+                        {String(mention.name)}{mention.is_investable_candidate ? ' · candidate' : ''}
+                      </span>)}
+                    </div>}
+                    {latest.company_extraction_status === 'completed' && extractedMentions(latest).length > 0 && <small className="sil-extraction-proof">
+                      {String(extractedMentions(latest)[0].confidence || 'low').toUpperCase()} confidence · source quote attached
+                    </small>}
+                    {latest.company_extraction_status === 'failed' && <small className="sil-extraction-error">Company extraction failed. Use “Extract names” to retry.</small>}
                     {typeof latest.article_url === 'string' && latest.article_url.startsWith('http') ? <a href={latest.article_url} target="_blank" rel="noreferrer" className="sil-source-link">Open source <ArrowUpRight size={13}/></a> : null}
                     {group.items.length > 1 && <details className="sil-older-signals"><summary>View {group.items.length - 1} earlier signals</summary>
                       {group.items.slice(1).map(item => <div className="sil-older-signal" key={String(item.id)}><span>{formatDate(item.published_at || item.discovered_at)}</span><b>{valueOf(item.article_title)}</b>{typeof item.article_url === 'string' && item.article_url.startsWith('http') ? <a href={item.article_url} target="_blank" rel="noreferrer">Source <ArrowUpRight size={12}/></a> : null}</div>)}
