@@ -822,7 +822,7 @@ function PublicWorkspace() {
           <p className="command-caption">NAVIGATION</p>
           {commandResults.map(item=><button type="button" key={item.view} onClick={()=>{setActiveView(item.view);setCommandOpen(false);setCommandQuery('');}}><span><b>{item.label}</b><small>{item.description}</small></span><ArrowRight size={15}/></button>)}
           <p className="command-caption">COMPANIES</p>
-          {studioCompanies.filter(company=>String(company.name||'').toLowerCase().includes(commandQuery.toLowerCase())).slice(0,5).map(company=><button type="button" key={String(company.id)} onClick={()=>{setActiveView('startup-radar');setCommandOpen(false);setCommandQuery('');openCompany(company);}}><span><b>{asText(company.name)}</b><small>{asText(company.sector)} · {asText(company.stage)}</small></span><ArrowUpRight size={15}/></button>)}
+          {(studioCompanies.length ? studioCompanies : startupPreview).filter(company=>String(company.name||'').toLowerCase().includes(commandQuery.toLowerCase())).slice(0,5).map(company=><button type="button" key={String(company.id)} onClick={()=>{setActiveView('startup-radar');setCommandOpen(false);setCommandQuery('');openCompany(company);}}><span><b>{asText(company.name)}</b><small>{asText(company.sector)} · {asText(company.stage)}</small></span><ArrowUpRight size={15}/></button>)}
         </section>
       </div>}
       {selectedCompany && <div className="drawer-backdrop" onClick={() => { setSelectedCompany(null); setCompanyDetail(null); }}>
