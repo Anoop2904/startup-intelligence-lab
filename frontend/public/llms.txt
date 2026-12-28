@@ -35,3 +35,20 @@ As of 28 December 2026, the workspace contains 34 tracked company profiles and 1
 ## Access
 
 The public demo requires no sign-in or email verification.
+
+## Partner decision tools
+
+The public Decision Studio previews five workflows without writing to the shared database:
+
+- Partner memo: formats tracked company data and linked evidence into a one-page screening brief.
+- Compare: side-by-side comparison of tracked company profiles.
+- Devil's advocate: separates recorded thesis context from recorded risks and reusable diligence prompts. AI challenge synthesis waits for API credits.
+- What changed: time-ordered public market signals. Signal-to-company attribution is not assumed unless verified.
+- Quick triage: one-signal-at-a-time review. Track, Research and Dismiss are disabled in the public read-only demo.
+
+## Public demo safeguards
+
+- Numeric scores are hidden whenever the stored score record is marked evidence-incomplete.
+- The public demo does not fabricate meeting recommendations.
+- AI report generation is restricted to the private owner workspace.
+- Partner memos can be printed from current tracked data, with missing fields marked Unknown.
