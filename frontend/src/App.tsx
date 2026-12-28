@@ -1022,15 +1022,11 @@ function PublicWorkspace() {
 
 
 export default function App() {
-  const isPrivateWorkspace = new URLSearchParams(window.location.search).get('workspace') === 'private';
-
-  if (isPrivateWorkspace) {
-    return (
-      <Suspense fallback={<main className="auth-shell"><section className="auth-card"><p className="eyebrow">PRIVATE WORKSPACE</p><h1>Loading owner tools…</h1></section></main>}>
-        <PrivateWorkspace />
-      </Suspense>
-    );
-  }
-
-  return <PublicWorkspace />;
+  // One product, one workspace. The same full application is available at the
+  // recruiter URL; signed-in owners simply retain their existing admin session.
+  return (
+    <Suspense fallback={<main className="auth-shell"><section className="auth-card"><p className="eyebrow">STARTUP INTELLIGENCE LAB</p><h1>Loading workspace…</h1></section></main>}>
+      <PrivateWorkspace />
+    </Suspense>
+  );
 }
