@@ -320,7 +320,7 @@ async function extractPendingCompanyMentions(requestedLimit = 15) {
     .from("source_items")
     .select("id,source_name,article_title,article_url,article_snippet,published_at,company_extraction_status")
     .in("company_extraction_status", ["pending", "failed"])
-    .order("discovered_at", { ascending: true })
+    .order("discovered_at", { ascending: false })
     .limit(limit);
 
   if (pendingError) throw new Error("Unable to load signals awaiting company extraction: " + pendingError.message);
