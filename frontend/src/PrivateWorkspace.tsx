@@ -600,7 +600,7 @@ export default function PrivateWorkspace() {
       if (!data?.report) throw new Error(data?.detail || 'The research engine returned an empty report.');
       setActiveReport(data as RowRecord);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to research this public signal.');
+      setError(e instanceof Error ? e.message : 'Unable to research this article.');
     } finally {
       setResearchingSignalId(null);
     }
@@ -759,7 +759,7 @@ export default function PrivateWorkspace() {
 
         <section className="partner-kpi-strip" aria-label="Research coverage">
           <div className="partner-kpi"><span>Companies mapped</span><b>{Number(summary.startup_count || 0).toLocaleString('en-IN')}</b><small>Profiles across the radar</small></div>
-          <div className="partner-kpi"><span>Company & market news</span><b>{Number(summary.public_signal_count || 0).toLocaleString('en-IN')}</b><small>Market activity captured</small></div>
+          <div className="partner-kpi"><span>Company & market articles</span><b>{Number(summary.public_signal_count || 0).toLocaleString('en-IN')}</b><small>Market activity captured</small></div>
           <div className="partner-kpi"><span>AI research reports</span><b>{Number(summary.completed_report_count || 0).toLocaleString('en-IN')}</b><small>Completed reports</small></div>
           <div className="partner-kpi partner-kpi-last"><span>Partner shortlist</span><b>{Number(decisions.length || 0).toLocaleString('en-IN')}</b><small>Your saved investment decisions</small></div>
         </section>
@@ -831,7 +831,7 @@ export default function PrivateWorkspace() {
 
       {activeView !== 'overview' && <>
         <div className="collection-toolbar">
-          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'WORKSPACE MODULE'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : 'records'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Scan the headlines. Open the source. Research only the companies that merit attention.' : 'Search and review the records in this workspace module.'}</p></div>
+          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'WORKSPACE MODULE'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'articles' : 'records'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Scan the headlines. Open the source. Research only companies that merit attention.' : 'Search and review the records in this workspace module.'}</p></div>
           <div className="collection-actions">
             <div className="search-form"><Search size={15}/><input aria-label="Filter current records" placeholder={activeView === 'public-signals' ? 'Search companies, articles or publishers…' : 'Filter current records…'} value={search} onChange={e => setSearch(e.target.value)}/>{search && <button type="button" onClick={() => setSearch('')}>Clear</button>}</div>
             {activeView === 'discovery-queue' && <button className="primary-compact" onClick={() => setShowLeadForm(v => !v)}><Plus size={15}/> Add lead</button>}
@@ -844,7 +844,7 @@ export default function PrivateWorkspace() {
             <label>Company name<input required value={leadName} onChange={e => setLeadName(e.target.value)} placeholder="e.g. Acme AI"/></label>
             <label>Discovery URL<input type="url" value={leadUrl} onChange={e => setLeadUrl(e.target.value)} placeholder="https://…"/></label>
             <label>Source<input value={leadSource} onChange={e => setLeadSource(e.target.value)} placeholder="Company blog, funding article…"/></label>
-            <label className="wide-field">Article context<textarea value={leadSignal} onChange={e => setLeadSignal(e.target.value)} placeholder="What about this article makes the company worth verifying?"/></label>
+            <label className="wide-field">Article context<textarea value={leadSignal} onChange={e => setLeadSignal(e.target.value)} placeholder="What article makes this startup worth verifying?"/></label>
           </div>
           <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Saving lead…' : 'Save to discovery queue'}</button>
         </form>}
@@ -858,7 +858,7 @@ export default function PrivateWorkspace() {
             </div>
             <button className="icon-btn" type="button" onClick={() => setActiveReport(null)} title="Close report"><X size={16}/></button>
           </div>
-          {activeReport.status === 'failed' && <div className="inline-alert"><CircleAlert size={17}/><span>{asText(activeReport.error_summary || 'This research attempt failed. Retry from Public Signals.')}</span></div>}
+          {activeReport.status === 'failed' && <div className="inline-alert"><CircleAlert size={17}/><span>{asText(activeReport.error_summary || 'This research attempt failed. Retry from Company & Market Articles.')}</span></div>}
           <div className="research-tags">
             <span>{asText((activeReport.report as RowRecord).sector)}</span>
             <span>{asText((activeReport.report as RowRecord).mandate_fit)}</span>
@@ -900,7 +900,7 @@ export default function PrivateWorkspace() {
         </section>}
 
         {activeView === 'public-signals' ? (
-          <section className="signal-feed" aria-label="Public startup signals">
+          <section className="signal-feed" aria-label="Startup articles">
             {loadingData && <div className="feed-empty">Loading the discovery inbox…</div>}
             {!loadingData && filteredRows.length === 0 && <div className="feed-empty"><Rss size={24}/><b>No matching articles</b><span>Try a different search or clear the filter.</span></div>}
             {!loadingData && filteredRows.map((row,index) => (
@@ -1043,7 +1043,7 @@ export default function PrivateWorkspace() {
               {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
             </div>
             {loadingData && <div className="empty-state">Loading records…</div>}
-            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Add a source article to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
+            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a article to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
             {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns: "repeat(" + currentColumns.length + ", minmax(110px, 1fr))"}}>
               {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' || col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => col.key === 'research_action' ? researchSignal(row) : openSavedResearchReport(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Opening…' : col.key === 'research_action' ? 'Research with AI' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
             </div>)}
