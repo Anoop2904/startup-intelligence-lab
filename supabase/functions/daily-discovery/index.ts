@@ -302,12 +302,192 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
-async function extractPendingCompanyMentions(requestedLimit = 15) {
-  const apiKey = Deno.env.get("OPENAI_API_KEY") ?? "";
-  if (!apiKey) {
-    return { processed: 0, completed: 0, failed: 0, candidates_added: 0, error: "OPENAI_API_KEY is not configured." };
+
+
+const RULE_BASED_NON_STARTUP_ENTITIES = new Set([
+  "accel", "speciale invest", "sofina", "sharrp ventures", "negen capital",
+  "a91 partners", "roots ventures", "antler", "lightspeed", "lightrock",
+  "unilever ventures", "aavishkaar capital", "eicher motors", "amazon",
+  "meta", "aws", "google", "microsoft", "apple", "lam research",
+  "meity", "nabard", "cii", "iit guwahati", "iit delhi", "rbi", "cert in",
+]);
+
+function ruleBasedCompanyMentions(item: ArticleForExtraction, existingCompanies: Array<{ id: string; name: string }>) {
+  const title = String(item.article_title ?? "");
+  const snippet = decodeXml(String(item.article_snippet ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim());
+  const body = String(item.article_text ?? "");
+  const sourceText = [title, snippet, body].filter(Boolean).join("\n");
+  const normalisedSource = normaliseMentionText(sourceText);
+  const properName = "[A-Z][A-Za-z0-9&.'’()-]*(?:\\s+[A-Z][A-Za-z0-9&.'’()-]*){0,3}";
+  const action = "(?:raises?|raised|bags?|bagged|secures?|secured|nets?|closes?|closed|lands?|gets?|files?|filed|launches?|launched|acquires?|acquired|reports?|reported|records?|recorded|clocks?|posts?|posted|expands?|expanded|crosses?|hits?|surges?|offloads?|announces?|announced|opens?|entered|enters?|brings?|introduces?|unveils?)";
+  const candidates = new Map<string, { name: string; role: string; cue: string }>();
+
+  const add = (rawName: string, role: string, cue: string) => {
+    const name = rawName.replace(/^[\\s"'“”‘’.,:;]+|[\\s"'“”‘’.,:;]+$/g, "").replace(/\\s+/g, " ").trim();
+    const key = normaliseMentionText(name);
+    if (!name || name.length < 2 || name.length > 120 || !key || RULE_BASED_NON_STARTUP_ENTITIES.has(key)) return;
+    if (/^(the|this|that|indian|india|startup|company|business|series|funding|revenue|profit|market|ai|saas)$/i.test(name)) return;
+    if (/(capital|ventures|partners|investment fund|accelerator|university|institute|government|department|authority)$/i.test(name)) return;
+    if (!normalisedSource.includes(key)) return;
+    if (!candidates.has(key)) candidates.set(key, { name, role, cue });
+  };
+
+  const patterns: Array<{ regex: RegExp; role: string }> = [
+    {
+      regex: new RegExp("^\\s*(" + properName + ")\\s*:\\s*(?=.{0,240}\\b(?:startup|company|brand|platform|business)\\b)", "g"),
+      role: "Company named at the start of the article headline",
+    },
+    {
+      regex: new RegExp("(?:^|[:.!?]\\s*)(?:Exclusive:\\s*)?(" + properName + ")\\s+(?:has\\s+)?" + action + "\\b", "g"),
+      role: "Named subject of the company update",
+    },
+    {
+      regex: new RegExp("\\b(?:startup|company|brand|platform|insurtech|fintech|healthtech|deep-tech|D2C)\\s+(" + properName + ")\\s+(?:has\\s+)?" + action + "\\b", "g"),
+      role: "Company named in an operating or funding update",
+    },
+    {
+      regex: new RegExp("\\b(?:first\\s+)?investment\\s+in\\s+(" + properName + ")\\b", "g"),
+      role: "Company receiving an investment",
+    },
+    {
+      regex: new RegExp("\\b(?:acquisition\\s+of|acquires?|acquired)\\s+(" + properName + ")\\b", "g"),
+      role: "Company named in an acquisition update",
+    },
+  ];
+
+  for (const pattern of patterns) {
+    for (const match of sourceText.matchAll(pattern.regex)) {
+      const name = String(match[1] ?? "").trim();
+      if (name) add(name, pattern.role, String(match[0] ?? name));
+    }
   }
 
+  // Include exact mentions of companies already in the Lab.
+  for (const company of existingCompanies) {
+    const name = String(company.name ?? "").trim();
+    if (name.length > 1 && normalisedSource.includes(normaliseMentionText(name))) {
+      add(name, "Existing company in the Lab mentioned by this article", name);
+    }
+  }
+
+  const mentions = Array.from(candidates.values()).slice(0, 20).map((candidate) => {
+    const index = sourceText.toLocaleLowerCase().indexOf(candidate.name.toLocaleLowerCase());
+    const start = Math.max(0, index - 45);
+    const end = Math.min(sourceText.length, index + candidate.name.length + 85);
+    const evidenceQuote = sourceText.slice(start, end).replace(/\\s+/g, " ").trim();
+    const isExisting = existingCompanies.some(company =>
+      normaliseMentionText(company.name) === normaliseMentionText(candidate.name)
+    );
+    const isCandidate = !isExisting && candidate.role !== "Existing company in the Lab mentioned by this article";
+    return {
+      name: candidate.name,
+      aliases: [],
+      entity_type: "private_company",
+      role_in_article: candidate.role,
+      sector_hypothesis: "",
+      stage_hypothesis: "",
+      investment_relevance: isCandidate ? "medium" : "low",
+      is_investable_candidate: isCandidate,
+      evidence_quote: evidenceQuote,
+      confidence: "medium",
+    };
+  });
+
+  let articleClassification = "not_startup_related";
+  if (mentions.length > 1) articleClassification = "multi_company_roundup";
+  else if (mentions.length === 1) articleClassification = "company_specific";
+  else if (/\\b(startup|founder|venture|funding|ecosystem|incubator|accelerator)\\b/i.test(sourceText)) articleClassification = "ecosystem_news";
+  else if (/\\b(market|industry|sector|landscape|trend|outlook|analysis|roundup|weekly)\\b/i.test(title + " " + snippet)) articleClassification = "market_analysis";
+
+  return {
+    mentions,
+    articleClassification,
+    summary: mentions.length
+      ? "Company names matched using explicit headline/article wording. Each mention has a supporting source excerpt; verify before promotion."
+      : "No high-confidence company name could be extracted using explicit company/action wording. This article was retained without inventing a name.",
+  };
+}
+
+async function saveRuleBasedExtraction(items: ArticleForExtraction[], reason: string) {
+  const startupsResult = await admin.from("startups").select("id,name").limit(1000);
+  if (startupsResult.error) throw new Error("Unable to load the existing company catalogue: " + startupsResult.error.message);
+  const existingCompanies = (startupsResult.data ?? []) as Array<{ id: string; name: string }>;
+  const existingNames = new Set(existingCompanies.map(company => normaliseMentionText(company.name)));
+  const queuePayloadByName = new Map<string, Record<string, unknown>>();
+  let completed = 0;
+  let failed = 0;
+
+  for (const item of items) {
+    const extracted = ruleBasedCompanyMentions(item, existingCompanies);
+    const { error: saveError } = await admin.from("source_items").update({
+      company_mentions: extracted.mentions,
+      article_classification: extracted.articleClassification,
+      company_extraction_summary: extracted.summary,
+      company_extraction_status: "completed",
+      company_extraction_model: "rule_based_fallback",
+      company_extracted_at: new Date().toISOString(),
+      company_extraction_started_at: null,
+      company_extraction_error: null,
+    }).eq("id", item.id);
+
+    if (saveError) {
+      failed++;
+      await admin.from("source_items").update({
+        company_extraction_status: "failed",
+        company_extraction_error: "Rule-based extraction could not be saved: " + saveError.message.slice(0, 250),
+        company_extraction_started_at: null,
+      }).eq("id", item.id);
+      continue;
+    }
+
+    completed++;
+    for (const mention of extracted.mentions) {
+      if (mention.is_investable_candidate !== true) continue;
+      const key = normaliseMentionText(mention.name);
+      if (!key || existingNames.has(key) || queuePayloadByName.has(key)) continue;
+      queuePayloadByName.set(key, {
+        company_name: mention.name,
+        source_item_id: item.id,
+        discovery_url: item.article_url,
+        discovery_source: item.source_name,
+        discovery_signal: mention.evidence_quote,
+        sector_hypothesis: null,
+        stage_hypothesis: null,
+        status: "Queued",
+        verification_status: "Rule-extracted; analyst verification required",
+        verification_notes: "The name was matched to explicit company/action wording in the article. Verify the company identity before adding it to Radar.",
+        promoted_to_radar: false,
+      });
+    }
+  }
+
+  let candidatesAdded = 0;
+  const candidates = Array.from(queuePayloadByName.values());
+  if (candidates.length) {
+    const { data: added, error: queueError } = await admin.from("discovery_queue")
+      .upsert(candidates, { onConflict: "company_name_key", ignoreDuplicates: true })
+      .select("id");
+    if (queueError) console.error("Rule-based company candidate queue insert failed:", queueError.message);
+    else candidatesAdded = added?.length ?? 0;
+  }
+
+  const { count: remaining } = await admin.from("source_items")
+    .select("id", { count: "exact", head: true })
+    .in("company_extraction_status", ["pending", "failed"]);
+
+  return {
+    processed: items.length,
+    completed,
+    failed,
+    candidates_added: candidatesAdded,
+    remaining: remaining ?? 0,
+    provider: "rule_based_fallback",
+    fallback_reason: reason,
+  };
+}
+
+async function extractPendingCompanyMentions(requestedLimit = 15) {
+  const apiKey = Deno.env.get("OPENAI_API_KEY") ?? "";
   const limit = Math.max(1, Math.min(30, Math.floor(requestedLimit)));
   const staleCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   await admin.from("source_items").update({
@@ -323,7 +503,7 @@ async function extractPendingCompanyMentions(requestedLimit = 15) {
     .order("discovered_at", { ascending: false })
     .limit(limit);
 
-  if (pendingError) throw new Error("Unable to load signals awaiting company extraction: " + pendingError.message);
+  if (pendingError) throw new Error("Unable to load articles awaiting company-name extraction: " + pendingError.message);
   const items = (pending ?? []) as ArticleForExtraction[];
   if (!items.length) {
     const { count } = await admin.from("source_items").select("id", { count: "exact", head: true })
@@ -338,13 +518,17 @@ async function extractPendingCompanyMentions(requestedLimit = 15) {
     company_extraction_started_at: startedAt,
     company_extraction_error: null,
   }).in("id", ids);
-  if (lockError) throw new Error("Unable to reserve signals for company extraction: " + lockError.message);
+  if (lockError) throw new Error("Unable to reserve articles for company-name extraction: " + lockError.message);
 
   try {
     const enriched = await mapWithConcurrency(items, 5, async (item) => ({
       ...item,
       article_text: await getArticleText(item.article_url),
     }));
+
+    if (!apiKey) {
+      return await saveRuleBasedExtraction(enriched, "OPENAI_API_KEY is not configured.");
+    }
 
     const model = Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna";
     const articleInput = enriched.map((item) => ({
@@ -402,6 +586,13 @@ async function extractPendingCompanyMentions(requestedLimit = 15) {
 
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 900);
+      if (response.status === 429 || response.status >= 500) {
+        console.error("AI company extraction unavailable; using source-matched fallback:", response.status, detail);
+        return await saveRuleBasedExtraction(
+          enriched,
+          "AI extraction unavailable (HTTP " + response.status + "); used explicit article wording instead."
+        );
+      }
       throw new Error("Company extraction model request failed (HTTP " + response.status + "): " + detail);
     }
 
@@ -687,7 +878,7 @@ Deno.serve(async (req: Request) => {
     const publishers = new Set(payload.map((item) => item.source_name)).size;
     // Extract company names from the oldest unprocessed articles so that newly
     // ingested signals and the historical backlog use one consistent pipeline.
-    const extraction = await extractPendingCompanyMentions(15);
+    const extraction = await extractPendingCompanyMentions(25);
     const status = errors.length === 0 ? "completed" : (queriesSucceeded > 0 ? "partial" : "failed");
     await admin.from("research_runs").update({
       status,

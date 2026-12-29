@@ -90,7 +90,7 @@ const collectionPaths: Partial<Record<View, string>> = {
 const pageMeta: Record<View, { eyebrow: string; title: string; description: string }> = {
   overview: {
     eyebrow: 'INVESTMENT INTELLIGENCE',
-    title: 'The signal desk',
+    title: 'Startup Intelligence',
     description: 'A focused view of emerging companies, early traction and the evidence behind each opportunity.',
   },
   'startup-radar': {
@@ -101,17 +101,17 @@ const pageMeta: Record<View, { eyebrow: string; title: string; description: stri
   'investment-shortlist': {
     eyebrow: 'PARTNER PIPELINE',
     title: 'Partner Shortlist',
-    description: 'Companies you have personally marked for deeper diligence, kept separate from unreviewed market signals.',
+    description: 'Companies you have personally marked for deeper diligence, kept separate from unreviewed market news.',
   },
   'discovery-queue': {
-    eyebrow: 'INCOMING PUBLIC SIGNALS',
+    eyebrow: 'LATEST COMPANY & MARKET COVERAGE',
     title: 'Discovery Queue',
     description: 'Capture promising leads before they are verified and promoted into the startup radar.',
   },
   'public-signals': {
     eyebrow: 'DISCOVERY INBOX',
     title: 'Discover',
-    description: 'A curated stream of startup, funding and market signals. Open the source, identify the company and decide what deserves deeper research.',
+    description: 'A curated stream of startup news, funding announcements and market coverage. Open the source, identify the company and decide what deserves deeper research.',
   },
   'research-reports': {
     eyebrow: 'PERSISTED AI-ASSISTED DILIGENCE',
@@ -124,7 +124,7 @@ const pageMeta: Record<View, { eyebrow: string; title: string; description: stri
     description: 'Trace research claims back to source URLs, retrieval dates and confidence levels.',
   },
   'market-trends': {
-    eyebrow: 'SECTOR AND MARKET SIGNALS',
+    eyebrow: 'MARKET UPDATES & SECTOR SHIFTS',
     title: 'Market Trends',
     description: 'Track emerging customer behaviour, market shifts and whitespace opportunities.',
   },
@@ -168,7 +168,7 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
   ],
   'discovery-queue': [
     { label: 'Lead', key: 'company_name', wide: true },
-    { label: 'Signal source', key: 'discovery_source' },
+    { label: 'Article source', key: 'discovery_source' },
     { label: 'Sector hypothesis', key: 'sector_hypothesis' },
     { label: 'Verification', key: 'verification_status' },
     { label: 'Discovered', key: 'discovered_at' },
@@ -199,7 +199,7 @@ const columns: Partial<Record<View, ColumnSpec[]>> = {
     { label: 'Trend', key: 'title', wide: true },
     { label: 'Sector', key: 'sector' },
     { label: 'Geography', key: 'geography' },
-    { label: 'Signal strength', key: 'signal_strength' },
+    { label: 'Evidence strength', key: 'signal_strength' },
     { label: 'Source', key: 'source_url' },
   ],
   'investment-research': [
@@ -600,7 +600,7 @@ export default function PrivateWorkspace() {
       if (!data?.report) throw new Error(data?.detail || 'The research engine returned an empty report.');
       setActiveReport(data as RowRecord);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to research this public signal.');
+      setError(e instanceof Error ? e.message : 'Unable to research this article.');
     } finally {
       setResearchingSignalId(null);
     }
@@ -661,7 +661,7 @@ export default function PrivateWorkspace() {
   const selectedDecision = selectedStartup ? decisionsByStartup.get(String(selectedStartup.id)) : undefined;
   const metrics = [
     { label: 'Companies mapped', value: summary.startup_count, icon: Building2, note: 'Tracked company profiles' },
-    { label: 'Market signals', value: summary.public_signal_count, icon: Rss, note: 'Public articles captured' },
+    { label: 'Market articles', value: summary.public_signal_count, icon: Rss, note: 'Public articles captured' },
     { label: 'Completed research', value: summary.completed_report_count, icon: Sparkles, note: 'AI research reports published' },
     { label: 'Open verification', value: summary.evidence_review_count, icon: FileSearch, note: 'Claims awaiting verification' },
   ];
@@ -748,7 +748,7 @@ export default function PrivateWorkspace() {
             <p>Discover emerging companies, validate the evidence, shortlist the strongest opportunities and reach the founders behind them.</p>
             <div className="partner-hero-actions">
               <button className="primary-btn" type="button" onClick={() => setActiveView('startup-radar')}>Explore Startup Radar <ArrowRight size={16}/></button>
-              <button className="hero-text-btn" type="button" onClick={() => setActiveView('public-signals')}>Explore market signals <ArrowUpRight size={15}/></button>
+              <button className="hero-text-btn" type="button" onClick={() => setActiveView('public-signals')}>Explore market news <ArrowUpRight size={15}/></button>
             </div>
           </div>
           <div className="partner-hero-side">
@@ -759,7 +759,7 @@ export default function PrivateWorkspace() {
 
         <section className="partner-kpi-strip" aria-label="Research coverage">
           <div className="partner-kpi"><span>Companies mapped</span><b>{Number(summary.startup_count || 0).toLocaleString('en-IN')}</b><small>Profiles across the radar</small></div>
-          <div className="partner-kpi"><span>Public signals</span><b>{Number(summary.public_signal_count || 0).toLocaleString('en-IN')}</b><small>Market activity captured</small></div>
+          <div className="partner-kpi"><span>Company & market articles</span><b>{Number(summary.public_signal_count || 0).toLocaleString('en-IN')}</b><small>Market activity captured</small></div>
           <div className="partner-kpi"><span>AI research reports</span><b>{Number(summary.completed_report_count || 0).toLocaleString('en-IN')}</b><small>Completed reports</small></div>
           <div className="partner-kpi partner-kpi-last"><span>Partner shortlist</span><b>{Number(decisions.length || 0).toLocaleString('en-IN')}</b><small>Your saved investment decisions</small></div>
         </section>
@@ -787,8 +787,8 @@ export default function PrivateWorkspace() {
           <aside className="partner-readiness-card">
             <div className="readiness-icon"><ShieldCheck size={19}/></div>
             <p className="eyebrow">DECISION READINESS</p>
-            <h3>{summary.completed_report_count > 0 ? 'Research is available for review' : 'Research begins with a signal'}</h3>
-            <p>{summary.completed_report_count > 0 ? 'Open a completed report to review the investment thesis, source citations, traction, market context and key risks.' : 'Choose a market signal and run AI research. The report is saved in this workspace so the team can review the same evidence and analysis.'}</p>
+            <h3>{summary.completed_report_count > 0 ? 'Research is available for review' : 'Research begins with a company update'}</h3>
+            <p>{summary.completed_report_count > 0 ? 'Open a completed report to review the investment thesis, source citations, traction, market context and key risks.' : 'Choose an article and run AI research. The report is saved in this workspace so the team can review the same evidence and analysis.'}</p>
             <div className="readiness-progress">
               <div><span>Completed AI research</span><b>{Number(summary.completed_report_count || 0)}</b></div>
               <div className="readiness-track"><i style={{width: summary.completed_report_count > 0 ? '100%' : '0%'}}/></div>
@@ -804,17 +804,17 @@ export default function PrivateWorkspace() {
         <section className="partner-bottom-grid">
           <article className="partner-signal-card">
             <div className="partner-section-head compact">
-              <div><p className="eyebrow">WHAT CHANGED IN THE MARKET</p><h3>Latest public signals</h3></div>
-              <button className="text-action" type="button" onClick={() => setActiveView('public-signals')}>Explore all signals <ArrowUpRight size={14}/></button>
+              <div><p className="eyebrow">WHAT CHANGED IN THE MARKET</p><h3>Latest company and market updates</h3></div>
+              <button className="text-action" type="button" onClick={() => setActiveView('public-signals')}>Explore all updates <ArrowUpRight size={14}/></button>
             </div>
             <div className="partner-signal-list">
-              {loadingData && <div className="partner-empty">Loading recent signals…</div>}
-              {!loadingData && recentSignals.length === 0 && <div className="partner-empty">No recent public signals are available.</div>}
+              {loadingData && <div className="partner-empty">Loading recent articles…</div>}
+              {!loadingData && recentSignals.length === 0 && <div className="partner-empty">No recent articles are available.</div>}
               {recentSignals.slice(0,3).map((signal,index) => (
                 <div className="partner-signal-row" key={String(signal.id || index)}>
                   <span className="partner-signal-date">{formatDate(signal.published_at)}</span>
                   <span className="partner-signal-main"><b>{asText(signal.article_title)}</b><small>{asText(signal.source_name)} · Public source · Not yet screened</small></span>
-                  <button type="button" className="signal-inline-action" onClick={() => { setActiveView('public-signals'); setSearch(String(signal.article_title || '')); }}>Review signal <ArrowRight size={13}/></button>
+                  <button type="button" className="signal-inline-action" onClick={() => { setActiveView('public-signals'); setSearch(String(signal.article_title || '')); }}>Review article <ArrowRight size={13}/></button>
                 </div>
               ))}
             </div>
@@ -823,7 +823,7 @@ export default function PrivateWorkspace() {
             <p className="eyebrow">WHY THIS PRODUCT EXISTS</p>
             <h3>Less time assembling fragments. More time exercising investment judgement.</h3>
             <div className="value-flow"><span>Discover</span><i>→</i><span>Verify</span><i>→</i><span>Prioritise</span></div>
-            <p>One workspace connects market signals, company profiles, source evidence, market trends and investment research—so the next diligence action is easier to see.</p>
+            <p>One workspace connects market updates, company profiles, source evidence, market trends and investment research—so the next diligence action is easier to see.</p>
             <button className="text-action" type="button" onClick={() => setActiveView('investment-research')}>Explore investment research <ArrowRight size={14}/></button>
           </article>
         </section>
@@ -831,7 +831,7 @@ export default function PrivateWorkspace() {
 
       {activeView !== 'overview' && <>
         <div className="collection-toolbar">
-          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'WORKSPACE MODULE'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'signals' : 'records'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Scan the headlines. Open the source. Research only the companies that merit attention.' : 'Search and review the records in this workspace module.'}</p></div>
+          <div><p className="eyebrow">{activeView === 'public-signals' ? 'INCOMING RESEARCH' : 'WORKSPACE MODULE'}</p><h3>{pageCount.toLocaleString('en-IN')} {activeView === 'public-signals' ? 'articles' : 'records'}</h3><p className="toolbar-description">{activeView === 'public-signals' ? 'Scan the headlines. Open the source. Research only companies that merit attention.' : 'Search and review the records in this workspace module.'}</p></div>
           <div className="collection-actions">
             <div className="search-form"><Search size={15}/><input aria-label="Filter current records" placeholder={activeView === 'public-signals' ? 'Search companies, articles or publishers…' : 'Filter current records…'} value={search} onChange={e => setSearch(e.target.value)}/>{search && <button type="button" onClick={() => setSearch('')}>Clear</button>}</div>
             {activeView === 'discovery-queue' && <button className="primary-compact" onClick={() => setShowLeadForm(v => !v)}><Plus size={15}/> Add lead</button>}
@@ -844,7 +844,7 @@ export default function PrivateWorkspace() {
             <label>Company name<input required value={leadName} onChange={e => setLeadName(e.target.value)} placeholder="e.g. Acme AI"/></label>
             <label>Discovery URL<input type="url" value={leadUrl} onChange={e => setLeadUrl(e.target.value)} placeholder="https://…"/></label>
             <label>Source<input value={leadSource} onChange={e => setLeadSource(e.target.value)} placeholder="Company blog, funding article…"/></label>
-            <label className="wide-field">Discovery signal<textarea value={leadSignal} onChange={e => setLeadSignal(e.target.value)} placeholder="What public signal makes this startup worth verifying?"/></label>
+            <label className="wide-field">Article context<textarea value={leadSignal} onChange={e => setLeadSignal(e.target.value)} placeholder="What article makes this startup worth verifying?"/></label>
           </div>
           <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Saving lead…' : 'Save to discovery queue'}</button>
         </form>}
@@ -858,7 +858,7 @@ export default function PrivateWorkspace() {
             </div>
             <button className="icon-btn" type="button" onClick={() => setActiveReport(null)} title="Close report"><X size={16}/></button>
           </div>
-          {activeReport.status === 'failed' && <div className="inline-alert"><CircleAlert size={17}/><span>{asText(activeReport.error_summary || 'This research attempt failed. Retry from Public Signals.')}</span></div>}
+          {activeReport.status === 'failed' && <div className="inline-alert"><CircleAlert size={17}/><span>{asText(activeReport.error_summary || 'This research attempt failed. Retry from Company & Market Articles.')}</span></div>}
           <div className="research-tags">
             <span>{asText((activeReport.report as RowRecord).sector)}</span>
             <span>{asText((activeReport.report as RowRecord).mandate_fit)}</span>
@@ -870,7 +870,7 @@ export default function PrivateWorkspace() {
             <article><h4>Product and problem</h4><p>{asText((activeReport.report as RowRecord).product_and_problem)}</p></article>
             <article><h4>Market opportunity</h4><p>{asText((activeReport.report as RowRecord).market_opportunity)}</p></article>
             <article><h4>Business model</h4><p>{asText((activeReport.report as RowRecord).business_model)}</p></article>
-            <article><h4>Traction signals</h4><p>{asText((activeReport.report as RowRecord).traction_summary)}</p></article>
+            <article><h4>Traction evidence</h4><p>{asText((activeReport.report as RowRecord).traction_summary)}</p></article>
             <article><h4>Funding context</h4><p>{asText((activeReport.report as RowRecord).funding_summary)}</p></article>
             <article><h4>Competitive landscape</h4><p>{asText((activeReport.report as RowRecord).competitive_landscape)}</p></article>
             <article><h4>Key risks</h4><p>{Array.isArray((activeReport.report as RowRecord).key_risks) ? ((activeReport.report as RowRecord).key_risks as string[]).join(' • ') : 'Not established'}</p></article>
@@ -881,7 +881,7 @@ export default function PrivateWorkspace() {
             {(() => {
               const sourceContext = activeReport.source_context as RowRecord | undefined;
               return typeof sourceContext?.article_url === 'string' && sourceContext.article_url.startsWith('http')
-                ? <p><a href={sourceContext.article_url} target="_blank" rel="noreferrer">Original discovery signal: {asText(sourceContext.article_title)} <ArrowUpRight size={12}/></a></p>
+                ? <p><a href={sourceContext.article_url} target="_blank" rel="noreferrer">Original source article: {asText(sourceContext.article_title)} <ArrowUpRight size={12}/></a></p>
                 : null;
             })()}
             <div className="citation-list">
@@ -900,15 +900,15 @@ export default function PrivateWorkspace() {
         </section>}
 
         {activeView === 'public-signals' ? (
-          <section className="signal-feed" aria-label="Public startup signals">
+          <section className="signal-feed" aria-label="Startup articles">
             {loadingData && <div className="feed-empty">Loading the discovery inbox…</div>}
-            {!loadingData && filteredRows.length === 0 && <div className="feed-empty"><Rss size={24}/><b>No matching signals</b><span>Try a different search or clear the filter.</span></div>}
+            {!loadingData && filteredRows.length === 0 && <div className="feed-empty"><Rss size={24}/><b>No matching articles</b><span>Try a different search or clear the filter.</span></div>}
             {!loadingData && filteredRows.map((row,index) => (
               <article className="signal-card" key={String(row.id || index)}>
                 <div className="signal-card-main">
                   <div className="signal-card-meta"><span className="publisher-label">{asText(row.source_name)}</span><span>·</span><span>{formatDate(row.published_at)}</span><span className="signal-status">{asText(row.status || 'New')}</span></div>
                   <h3>{asText(row.article_title)}</h3>
-                  {row.article_snippet ? <p>{asText(row.article_snippet)}</p> : <p className="signal-muted">Open the original article to review the full signal.</p>}
+                  {row.article_snippet ? <p>{asText(row.article_snippet)}</p> : <p className="signal-muted">Open the original article to review the full article.</p>}
                   <div className="signal-card-actions">
                     {typeof row.article_url === 'string' && row.article_url.startsWith('http') ? <a className="source-link" href={row.article_url} target="_blank" rel="noreferrer">Read original source <ArrowUpRight size={13}/></a> : null}
                     <span className="signal-review-note">Unverified · Review before promotion</span>
@@ -1043,13 +1043,13 @@ export default function PrivateWorkspace() {
               {currentColumns.map(col => <span key={col.key}>{col.label}</span>)}
             </div>
             {loadingData && <div className="empty-state">Loading records…</div>}
-            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a public signal to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
+            {!loadingData && filteredRows.length === 0 && <div className="empty-state"><Layers3 size={22}/><b>No records in this view</b><span>{activeView === 'discovery-queue' ? 'Capture a article to start a verification workflow.' : 'Records will appear here as research is added.'}</span></div>}
             {!loadingData && filteredRows.map((row,index) => <div className="table-row" key={String(row.id || index)} style={{gridTemplateColumns: "repeat(" + currentColumns.length + ", minmax(110px, 1fr))"}}>
               {currentColumns.map(col => <div className={col.wide ? 'wide-cell' : ''} key={col.key}>{col.key === 'research_action' || col.key === 'open_report' ? <button className="primary-compact research-action" type="button" onClick={() => col.key === 'research_action' ? researchSignal(row) : openSavedResearchReport(row)} disabled={researchingSignalId === String(row.id)}><Sparkles size={14}/>{researchingSignalId === String(row.id) ? 'Opening…' : col.key === 'research_action' ? 'Research with AI' : 'View report'}</button> : <>{renderValue(row,col.key)}{col.key === 'name' || col.key === 'title' || col.key === 'company_name' ? <small>{String(row.id || '').slice(0,8)}</small> : null}</>}</div>)}
             </div>)}
           </div>
         )}
-        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from a signal. Reports remain drafts until human review.' : activeView === 'research-reports' ? 'Saved reports remain drafts until human review. Open a report to inspect its analysis and citations.' : 'Records are loaded from the Supabase database.'}</p>
+        <p className="module-footnote">{activeView === 'evidence' ? 'Imported source links are marked Unverified until independently checked.' : activeView === 'startup-radar' ? 'Historical scores are preserved, but imported score records remain evidence-incomplete until reassessed.' : activeView === 'public-signals' ? 'Generate a sourced company brief from an article. Reports remain drafts until human review.' : activeView === 'research-reports' ? 'Saved reports remain drafts until human review. Open a report to inspect its analysis and citations.' : 'Records are loaded from the Supabase database.'}</p>
       </>}
 
       {selectedStartup && <div className="drawer-backdrop startup-drawer-backdrop" onClick={() => {setSelectedStartup(null);setStartupDetail(null);setActiveFounder(null);setOutreachBody('');}}>
@@ -1092,7 +1092,7 @@ export default function PrivateWorkspace() {
               <section><h3>Founder background</h3><p>{asText(startupDetailRecord.founder_background)}</p></section>
               <section><h3>Target customer</h3><p>{asText(startupDetailRecord.target_customer)}</p></section>
               <section><h3>Business model & distribution</h3><p>{asText(startupDetailRecord.business_model)} · {asText(startupDetailRecord.distribution_strategy)}</p></section>
-              <section><h3>Traction signals</h3><p>{asText(startupDetailRecord.traction_signals)}</p></section>
+              <section><h3>Traction evidence</h3><p>{asText(startupDetailRecord.traction_signals)}</p></section>
               <section><h3>Competitive landscape</h3><p>{asText(startupDetailRecord.competitors)}</p></section>
               <section><h3>Investment thesis</h3><p>{asText(startupDetailRecord.why_interesting || startupDetailRecord.investment_thesis)}</p></section>
               <section><h3>Key risks</h3><p>{asText(startupDetailRecord.key_risks || startupDetailRecord.key_investment_risks)}</p></section>

@@ -158,9 +158,14 @@ function signalCompanyLabel(signal: Row, matched: Row | null = null): string {
   if (signal.article_classification === 'ecosystem_news') return 'Startup ecosystem update';
   if (signal.article_classification === 'not_startup_related') return 'General business coverage';
   if (signal.company_extraction_status === 'processing' || signal.company_extraction_status === 'pending') return 'Extracting company names…';
-  if (signal.company_extraction_status === 'failed') return 'Company extraction needs retry';
-  if (signal.company_extraction_status === 'completed') return 'No named company in this article';
-  return 'Company identification pending';
+  if (signal.company_extraction_status === 'failed') return 'Company name review required';
+  if (signal.company_extraction_status === 'completed') {
+    if (signal.article_classification === 'market_analysis') return 'Market / industry coverage';
+    if (signal.article_classification === 'ecosystem_news') return 'Startup ecosystem update';
+    if (signal.article_classification === 'not_startup_related') return 'General business coverage';
+    return 'Company name needs review';
+  }
+  return 'Company name extraction pending';
 }
 
 function matchCompany(signal: Row, companies: Row[]): Row | null {
@@ -514,7 +519,7 @@ export default function RedesignedWorkspace() {
       setToast('Research report created. It will remain a draft until an analyst reviews it.');
       await loadWorkspace(false);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to research this signal.');
+      setError(reason instanceof Error ? reason.message : 'Unable to research this article.');
     } finally {
       setResearchingSignalId('');
     }
@@ -523,7 +528,7 @@ export default function RedesignedWorkspace() {
   function addToRadar(signal: Row) {
     const company = matchCompany(signal, companies);
     if (!company?.id) {
-      setToast('No exact company match found. Research the signal before tracking a company.');
+      setToast('No exact company match found. Research the article before tracking a company.');
       return;
     }
     const id = String(company.id);
@@ -535,7 +540,7 @@ export default function RedesignedWorkspace() {
     const id = String(signal.id || '');
     if (!id) return;
     setDismissedSignalIds(current => current.includes(id) ? current : [id, ...current]);
-    setToast('Signal dismissed in this browser.');
+    setToast('Article hidden in this browser.');
   }
 
   function saveRadarView() {
@@ -590,7 +595,7 @@ export default function RedesignedWorkspace() {
   }
 
   function exportRadarCsv() {
-    const headers = ['Company', 'Description', 'Sector', 'Stage', 'Fit', 'Confidence', 'Next step', 'Last signal', 'Score'];
+    const headers = ['Company', 'Description', 'Sector', 'Stage', 'Fit', 'Confidence', 'Next step', 'Latest update', 'Score'];
     const lines = filteredCompanies.map(company => {
       const decision = decisionsByStartup.get(String(company.id));
       const signal = latestSignalFor(company);
@@ -833,7 +838,7 @@ export default function RedesignedWorkspace() {
         <div className="sil-topbar-actions">
           <span className="sil-data-counts">
             {Number(summary.startup_count || companies.length).toLocaleString('en-IN')} companies
-            {' · '}{Number(summary.public_signal_count || signals.length).toLocaleString('en-IN')} signals
+            {' · '}{Number(summary.public_signal_count || signals.length).toLocaleString('en-IN')} articles
           </span>
           <button type="button" className="sil-icon-button" title="Refresh workspace" onClick={() => loadWorkspace(false)} disabled={refreshing}><RefreshCw size={16} className={refreshing ? 'sil-spin' : ''}/></button>
         </div>
@@ -844,12 +849,12 @@ export default function RedesignedWorkspace() {
       <main className="sil-page">
         {view === 'week' && <>
           <div className="sil-page-heading">
-            <div><h1>Founders worth meeting this week</h1><p>Reviewed companies, the signal behind the timing, and the risk to test first.</p></div>
+            <div><h1>Founders worth meeting this week</h1><p>Reviewed companies, the news behind the timing, and the risk to test first.</p></div>
             <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>Open Radar <ArrowRight size={15}/></button>
           </div>
           <section className="sil-pipeline" aria-label="Decision pipeline">
             {[
-              { label: 'New signals', value: pipeline.fresh, tone: 'neutral' },
+              { label: 'New articles', value: pipeline.fresh, tone: 'neutral' },
               { label: 'Researching', value: pipeline.researching, tone: 'neutral' },
               { label: 'Meet', value: pipeline.meet, tone: 'meet' },
               { label: 'Watch', value: pipeline.watch, tone: 'watch' },
@@ -890,8 +895,8 @@ export default function RedesignedWorkspace() {
             </div>}
           </section>
           <section className="sil-section sil-what-changed">
-            <div className="sil-section-heading"><div><h2>What changed</h2><p>The five most recent source signals in the tracked market.</p></div><button type="button" className="sil-text-link" onClick={() => { setView('discover'); setDiscoverTab('signals'); }}>All signals <ArrowRight size={14}/></button></div>
-            {signals.length === 0 && !loading && <div className="sil-empty">No public signals have been captured yet.</div>}
+            <div className="sil-section-heading"><div><h2>What changed</h2><p>The five most recent company and market articles.</p></div><button type="button" className="sil-text-link" onClick={() => { setView('discover'); setDiscoverTab('signals'); }}>All updates <ArrowRight size={14}/></button></div>
+            {signals.length === 0 && !loading && <div className="sil-empty">No new articles have been collected yet.</div>}
             {signals.slice().sort((a, b) => dateValue(b) - dateValue(a)).slice(0, 5).map(signal => {
               const matched = matchCompany(signal, companies);
               return <article className="sil-change-row" key={String(signal.id)}>
@@ -911,13 +916,13 @@ export default function RedesignedWorkspace() {
             </button>
           </div>
           <div className="sil-tabs" role="tablist" aria-label="Discover sections">
-            <button type="button" role="tab" aria-selected={discoverTab === 'signals'} className={discoverTab === 'signals' ? 'active' : ''} onClick={() => setDiscoverTab('signals')}>Company signals <span>{companySignalGroups.length}</span></button>
+            <button type="button" role="tab" aria-selected={discoverTab === 'signals'} className={discoverTab === 'signals' ? 'active' : ''} onClick={() => setDiscoverTab('signals')}>Company updates <span>{companySignalGroups.length}</span></button>
             <button type="button" role="tab" aria-selected={discoverTab === 'reading'} className={discoverTab === 'reading' ? 'active' : ''} onClick={() => setDiscoverTab('reading')}>Market reading <span>{marketReading.length}</span></button>
             <button type="button" role="tab" aria-selected={discoverTab === 'trends'} className={discoverTab === 'trends' ? 'active' : ''} onClick={() => setDiscoverTab('trends')}>Trends <span>{trends.length}</span></button>
           </div>
           {discoverTab === 'signals' && <>
-            <div className="sil-inline-note"><ShieldCheck size={15}/> AI reads the article text and extracts named companies with supporting quotes. Private startup candidates are queued for analyst verification; public companies, investors and market commentary stay distinct. {pendingCompanyExtractions > 0 ? pendingCompanyExtractions + ' articles await extraction.' : 'The visible signal backlog has been processed.'}</div>
-            {companySignalGroups.length === 0 && <div className="sil-empty-card"><div><b>No company signals to show</b><p>New signals will appear here when they are collected. Dismissed items are hidden only in this browser.</p></div></div>}
+            <div className="sil-inline-note"><ShieldCheck size={15}/> AI reads the article text and extracts named companies with supporting quotes. Private startup candidates are queued for analyst verification; public companies, investors and market commentary stay distinct. {pendingCompanyExtractions > 0 ? pendingCompanyExtractions + ' articles await extraction.' : 'All queued articles have been processed.'}</div>
+            {companySignalGroups.length === 0 && <div className="sil-empty-card"><div><b>No company updates to show</b><p>New articles will appear here when they are collected. Dismissed items are hidden only in this browser.</p></div></div>}
             <div className="sil-discover-list">
               {companySignalGroups.map(group => {
                 const latest = group.items[0] || {};
@@ -925,7 +930,7 @@ export default function RedesignedWorkspace() {
                 return <article className="sil-discover-row" key={matched ? String(matched.id) : String(latest.id)}>
                   <div className="sil-discover-date">{formatDate(latest.published_at || latest.discovered_at)}</div>
                   <div className="sil-discover-content">
-                    <div className="sil-discover-meta"><span>{valueOf(latest.source_name)}</span><span>{group.items.length > 1 ? group.items.length + ' signals' : 'Latest signal'}</span></div>
+                    <div className="sil-discover-meta"><span>{valueOf(latest.source_name)}</span><span>{group.items.length > 1 ? group.items.length + ' articles' : 'Latest article'}</span></div>
                     <h3>{matched ? valueOf(matched.name) : group.candidateName || signalCompanyLabel(latest)}</h3>
                     <p>{valueOf(latest.article_title)}</p>
                     {matched && <small>{valueOf(matched.description)}</small>}
@@ -940,7 +945,7 @@ export default function RedesignedWorkspace() {
                     </small>}
                     {latest.company_extraction_status === 'failed' && <small className="sil-extraction-error">Company extraction failed. Use “Extract names” to retry.</small>}
                     {typeof latest.article_url === 'string' && latest.article_url.startsWith('http') ? <a href={latest.article_url} target="_blank" rel="noreferrer" className="sil-source-link">Open source <ArrowUpRight size={13}/></a> : null}
-                    {group.items.length > 1 && <details className="sil-older-signals"><summary>View {group.items.length - 1} earlier signals</summary>
+                    {group.items.length > 1 && <details className="sil-older-signals"><summary>View {group.items.length - 1} earlier articles</summary>
                       {group.items.slice(1).map(item => <div className="sil-older-signal" key={String(item.id)}><span>{formatDate(item.published_at || item.discovered_at)}</span><b>{valueOf(item.article_title)}</b>{typeof item.article_url === 'string' && item.article_url.startsWith('http') ? <a href={item.article_url} target="_blank" rel="noreferrer">Source <ArrowUpRight size={12}/></a> : null}</div>)}
                     </details>}
                   </div>
@@ -991,7 +996,7 @@ export default function RedesignedWorkspace() {
             <div className="sil-filter-grid">
               <label>City<select value={cityFilter} onChange={event => setCityFilter(event.target.value)}><option value="">All cities</option>{radarCities.map(city => <option key={city} value={city}>{city}</option>)}</select></label>
               <label>Next step<select value={nextStepFilter} onChange={event => setNextStepFilter(event.target.value)}><option value="">All decisions</option><option value="Meet">Meet</option><option value="Watch">Watch</option><option value="Pass">Pass</option><option value="New">New</option></select></label>
-              <label>Sort by<select value={sortMode} onChange={event => setSortMode(event.target.value)}><option value="score">Fit score</option><option value="recent">Last signal</option><option value="name">Company name</option><option value="confidence">Confidence</option></select></label>
+              <label>Sort by<select value={sortMode} onChange={event => setSortMode(event.target.value)}><option value="score">Fit score</option><option value="recent">Latest update</option><option value="name">Company name</option><option value="confidence">Confidence</option></select></label>
             </div>
             <div className="sil-saved-views">
               <div><Bookmark size={14}/><select aria-label="Saved views" value={selectedSavedView} onChange={event => applyRadarView(event.target.value)}><option value="">Saved views ({savedViews.length})</option>{savedViews.map((item, index) => <option value={item.name} key={item.name + index}>{item.name}</option>)}</select></div>
@@ -1015,12 +1020,12 @@ export default function RedesignedWorkspace() {
                   <div className="sil-radar-mobile-title"><span className="sil-company-avatar">{String(company.name || '?').trim().slice(0, 1).toUpperCase()}</span><span><b>{valueOf(company.name)}</b><small>{valueOf(company.description)}</small></span><ArrowUpRight size={15}/></div>
                   <div className="sil-radar-mobile-meta"><span>{valueOf(company.sector)}</span><span>{valueOf(company.stage)}</span>{tracked && <span className="sil-tracked-label">Tracked</span>}</div>
                   <div className="sil-radar-mobile-stats"><span><small>Mandate fit</small><b>{valueOf(company.mandate_fit, 'Not known yet')}</b></span><span><small>Confidence</small><b>{valueOf(company.research_confidence)}</b></span><span><small>Next step</small><b><span className={'sil-decision-pill ' + humanDecision(decision?.decision).toLowerCase()}>{humanDecision(decision?.decision)}</span></b></span></div>
-                  <div className="sil-radar-mobile-signal">{signal ? 'Latest signal · ' + formatDate(signal.published_at || signal.discovered_at) : 'No recent signal found'}</div>
+                  <div className="sil-radar-mobile-signal">{signal ? 'Latest article · ' + formatDate(signal.published_at || signal.discovered_at) : 'No recent article found'}</div>
                 </button>;
               })}
             </div>
             <table className="sil-radar-table">
-              <thead><tr><th>Company</th><th>Sector</th><th>Stage</th><th>Fit</th><th>Confidence</th><th>Next step</th><th>Last signal</th></tr></thead>
+              <thead><tr><th>Company</th><th>Sector</th><th>Stage</th><th>Fit</th><th>Confidence</th><th>Next step</th><th>Latest update</th></tr></thead>
               <tbody>
                 {filteredCompanies.map(company => {
                   const decision = decisionsByStartup.get(String(company.id));
@@ -1058,7 +1063,7 @@ export default function RedesignedWorkspace() {
                   return <article className="sil-shortlist-card" key={String(item.id)}>
                     <div className="sil-discover-meta"><span>{valueOf(company.sector)}</span><span>{formatDate(item.updated_at)}</span></div>
                     <h3>{valueOf(company.name)}</h3><p>{valueOf(company.description)}</p>
-                    <div className="sil-shortlist-rationale"><b>Decision rationale</b><p>{valueOf(item.rationale)}</p><small>Next action: {item.decision === 'recommended_for_diligence' ? 'Prepare a focused founder conversation.' : item.decision === 'watchlist' ? 'Revisit when a new signal or milestone is verified.' : 'Reconsider only if new evidence changes the thesis.'}</small></div>
+                    <div className="sil-shortlist-rationale"><b>Decision rationale</b><p>{valueOf(item.rationale)}</p><small>Next action: {item.decision === 'recommended_for_diligence' ? 'Prepare a focused founder conversation.' : item.decision === 'watchlist' ? 'Revisit when a new development or milestone is verified.' : 'Reconsider only if new evidence changes the thesis.'}</small></div>
                     <button type="button" className="sil-text-link" onClick={() => openCompany(company)}>Open company <ArrowRight size={14}/></button>
                     <button type="button" className="sil-remove-link" onClick={() => removeDecision(String(item.startup_id))} disabled={savingDecision}>Remove from shortlist</button>
                   </article>;
