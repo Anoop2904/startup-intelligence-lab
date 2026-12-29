@@ -833,7 +833,7 @@ export default function RedesignedWorkspace() {
         <div className="sil-topbar-actions">
           <span className="sil-data-counts">
             {Number(summary.startup_count || companies.length).toLocaleString('en-IN')} companies
-            {' · '}{Number(summary.public_signal_count || signals.length).toLocaleString('en-IN')} signals
+            {' · '}{Number(summary.public_signal_count || signals.length).toLocaleString('en-IN')} articles
           </span>
           <button type="button" className="sil-icon-button" title="Refresh workspace" onClick={() => loadWorkspace(false)} disabled={refreshing}><RefreshCw size={16} className={refreshing ? 'sil-spin' : ''}/></button>
         </div>
@@ -925,7 +925,7 @@ export default function RedesignedWorkspace() {
                 return <article className="sil-discover-row" key={matched ? String(matched.id) : String(latest.id)}>
                   <div className="sil-discover-date">{formatDate(latest.published_at || latest.discovered_at)}</div>
                   <div className="sil-discover-content">
-                    <div className="sil-discover-meta"><span>{valueOf(latest.source_name)}</span><span>{group.items.length > 1 ? group.items.length + ' signals' : 'Latest article'}</span></div>
+                    <div className="sil-discover-meta"><span>{valueOf(latest.source_name)}</span><span>{group.items.length > 1 ? group.items.length + ' articles' : 'Latest article'}</span></div>
                     <h3>{matched ? valueOf(matched.name) : group.candidateName || signalCompanyLabel(latest)}</h3>
                     <p>{valueOf(latest.article_title)}</p>
                     {matched && <small>{valueOf(matched.description)}</small>}
@@ -1015,7 +1015,7 @@ export default function RedesignedWorkspace() {
                   <div className="sil-radar-mobile-title"><span className="sil-company-avatar">{String(company.name || '?').trim().slice(0, 1).toUpperCase()}</span><span><b>{valueOf(company.name)}</b><small>{valueOf(company.description)}</small></span><ArrowUpRight size={15}/></div>
                   <div className="sil-radar-mobile-meta"><span>{valueOf(company.sector)}</span><span>{valueOf(company.stage)}</span>{tracked && <span className="sil-tracked-label">Tracked</span>}</div>
                   <div className="sil-radar-mobile-stats"><span><small>Mandate fit</small><b>{valueOf(company.mandate_fit, 'Not known yet')}</b></span><span><small>Confidence</small><b>{valueOf(company.research_confidence)}</b></span><span><small>Next step</small><b><span className={'sil-decision-pill ' + humanDecision(decision?.decision).toLowerCase()}>{humanDecision(decision?.decision)}</span></b></span></div>
-                  <div className="sil-radar-mobile-signal">{signal ? 'Latest article · ' + formatDate(signal.published_at || signal.discovered_at) : 'No recent signal found'}</div>
+                  <div className="sil-radar-mobile-signal">{signal ? 'Latest article · ' + formatDate(signal.published_at || signal.discovered_at) : 'No recent article found'}</div>
                 </button>;
               })}
             </div>
