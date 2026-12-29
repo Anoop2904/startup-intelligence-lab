@@ -314,7 +314,7 @@ const RULE_BASED_NON_STARTUP_ENTITIES = new Set([
 
 function ruleBasedCompanyMentions(item: ArticleForExtraction, existingCompanies: Array<{ id: string; name: string }>) {
   const title = String(item.article_title ?? "");
-  const snippet = cleanArticleHtml(String(item.article_snippet ?? ""));
+  const snippet = decodeXml(String(item.article_snippet ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\\s+/g, " ").trim());
   const body = String(item.article_text ?? "");
   const sourceText = [title, snippet, body].filter(Boolean).join("\n");
   const normalisedSource = normaliseMentionText(sourceText);
@@ -334,19 +334,19 @@ function ruleBasedCompanyMentions(item: ArticleForExtraction, existingCompanies:
 
   const patterns: Array<{ regex: RegExp; role: string }> = [
     {
-      regex: new RegExp("(?:^|[:.!?]\s*)(?:Exclusive:\s*)?(" + properName + ")\s+(?:has\s+)?" + action + "\b", "g"),
+      regex: new RegExp("(?:^|[:.!?]\\s*)(?:Exclusive:\\s*)?(" + properName + ")\\s+(?:has\\s+)?" + action + "\\b", "g"),
       role: "Named subject of the company update",
     },
     {
-      regex: new RegExp("\b(?:startup|company|brand|platform|insurtech|fintech|healthtech|deep-tech|D2C)\s+(" + properName + ")\s+(?:has\s+)?" + action + "\b", "g"),
+      regex: new RegExp("\\b(?:startup|company|brand|platform|insurtech|fintech|healthtech|deep-tech|D2C)\\s+(" + properName + ")\\s+(?:has\\s+)?" + action + "\\b", "g"),
       role: "Company named in an operating or funding update",
     },
     {
-      regex: new RegExp("\b(?:first\s+)?investment\s+in\s+(" + properName + ")\b", "g"),
+      regex: new RegExp("\\b(?:first\\s+)?investment\\s+in\\s+(" + properName + ")\\b", "g"),
       role: "Company receiving an investment",
     },
     {
-      regex: new RegExp("\b(?:acquisition\s+of|acquires?|acquired)\s+(" + properName + ")\b", "g"),
+      regex: new RegExp("\\b(?:acquisition\\s+of|acquires?|acquired)\\s+(" + properName + ")\\b", "g"),
       role: "Company named in an acquisition update",
     },
   ];
