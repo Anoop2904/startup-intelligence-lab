@@ -314,12 +314,12 @@ const RULE_BASED_NON_STARTUP_ENTITIES = new Set([
 
 function ruleBasedCompanyMentions(item: ArticleForExtraction, existingCompanies: Array<{ id: string; name: string }>) {
   const title = String(item.article_title ?? "");
-  const snippet = decodeXml(String(item.article_snippet ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\\s+/g, " ").trim());
+  const snippet = decodeXml(String(item.article_snippet ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim());
   const body = String(item.article_text ?? "");
   const sourceText = [title, snippet, body].filter(Boolean).join("\n");
   const normalisedSource = normaliseMentionText(sourceText);
   const properName = "[A-Z][A-Za-z0-9&.'’()-]*(?:\\s+[A-Z][A-Za-z0-9&.'’()-]*){0,3}";
-  const action = "(?:raises?|raised|bags?|bagged|secures?|secured|nets?|closes?|closed|lands?|gets?|files?|filed|launches?|launched|acquires?|acquired|reports?|reported|records?|recorded|clocks?|posts?|posted|expands?|expanded|crosses?|hits?|surges?|offloads?|announces?|announced|opens?|entered|enters?)";
+  const action = "(?:raises?|raised|bags?|bagged|secures?|secured|nets?|closes?|closed|lands?|gets?|files?|filed|launches?|launched|acquires?|acquired|reports?|reported|records?|recorded|clocks?|posts?|posted|expands?|expanded|crosses?|hits?|surges?|offloads?|announces?|announced|opens?|entered|enters?|brings?|introduces?|unveils?)";
   const candidates = new Map<string, { name: string; role: string; cue: string }>();
 
   const add = (rawName: string, role: string, cue: string) => {
@@ -333,6 +333,10 @@ function ruleBasedCompanyMentions(item: ArticleForExtraction, existingCompanies:
   };
 
   const patterns: Array<{ regex: RegExp; role: string }> = [
+    {
+      regex: new RegExp("^\\s*(" + properName + ")\\s*:\\s*(?=.{0,240}\\b(?:startup|company|brand|platform|business)\\b)", "g"),
+      role: "Company named at the start of the article headline",
+    },
     {
       regex: new RegExp("(?:^|[:.!?]\\s*)(?:Exclusive:\\s*)?(" + properName + ")\\s+(?:has\\s+)?" + action + "\\b", "g"),
       role: "Named subject of the company update",
