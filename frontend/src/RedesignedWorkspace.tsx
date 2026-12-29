@@ -158,8 +158,13 @@ function signalCompanyLabel(signal: Row, matched: Row | null = null): string {
   if (signal.article_classification === 'ecosystem_news') return 'Startup ecosystem update';
   if (signal.article_classification === 'not_startup_related') return 'General business coverage';
   if (signal.company_extraction_status === 'processing' || signal.company_extraction_status === 'pending') return 'Extracting company names…';
-  if (signal.company_extraction_status === 'failed') return 'Company extraction needs retry';
-  if (signal.company_extraction_status === 'completed') return 'Market / industry coverage';
+  if (signal.company_extraction_status === 'failed') return 'Company name review required';
+  if (signal.company_extraction_status === 'completed') {
+    if (signal.article_classification === 'market_analysis') return 'Market / industry coverage';
+    if (signal.article_classification === 'ecosystem_news') return 'Startup ecosystem update';
+    if (signal.article_classification === 'not_startup_related') return 'General business coverage';
+    return 'Company name needs review';
+  }
   return 'Company name extraction pending';
 }
 
