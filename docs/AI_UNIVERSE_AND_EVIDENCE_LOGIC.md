@@ -41,6 +41,10 @@ AI-assisted research confidence is capped deterministically by the validated evi
 
 The model's self-assessed confidence can be lower than this cap, but cannot exceed it. Research confidence describes evidence coverage and source diversity—not company quality or investment attractiveness.
 
+## Funding data provenance
+
+For 91 companies, the database stores the cumulative funding total and investor names reported in Inc42's tracker as of **20 February 2026**, alongside the tracker-reported stage and source URL. These are explicitly marked **Secondary-source**. The amount is cumulative funding since incorporation as reported by the tracker; it is not the latest round, valuation, revenue, or a primary-verified current total. Research runs should re-check for newer company and investor announcements before using the amount in an investment memo.
+
 ## Current seed sources
 
 - Inc42, *Indian AI Startup Tracker: 170+ Startups Putting India On The Global AI Map* (20 February 2026): https://inc42.com/startups/indian-ai-startup-tracker/
