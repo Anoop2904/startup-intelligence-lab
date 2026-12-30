@@ -384,11 +384,26 @@ function listOf(value: unknown): Row[] {
   return Array.isArray(value) ? value.map(asRow) : [];
 }
 
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/&rsquo;|&#8217;|&#x2019;/gi, '’')
+    .replace(/&lsquo;|&#8216;|&#x2018;/gi, '‘')
+    .replace(/&rdquo;|&#8221;|&#x201d;/gi, '”')
+    .replace(/&ldquo;|&#8220;|&#x201c;/gi, '“')
+    .replace(/&mdash;|&#8212;/gi, '—')
+    .replace(/&ndash;|&#8211;/gi, '–')
+    .replace(/&hellip;|&#8230;/gi, '…')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&#039;/gi, "'")
+    .replace(/&nbsp;/gi, ' ');
+}
+
 function cleanText(value: unknown, fallback = '—'): string {
   if (value === null || value === undefined || value === '') return fallback;
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'object') return fallback;
-  const text = String(value).trim();
+  const text = decodeHtmlEntities(String(value).trim());
   if (!text) return fallback;
   if (/^(not known yet|no funding figure is stored|date not known)/i.test(text)) return fallback;
   return text;
@@ -744,7 +759,7 @@ function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: strin
   const groups = new Map<string, DeduplicatedSignalGroup>();
   for (const signal of filtered) {
     const matched = matchCompany(signal, companies);
-    const title = String(signal.article_title || '').trim();
+    const title = decodeHtmlEntities(String(signal.article_title || '').trim());
     if (!title) continue;
     const fp = storyFingerprint(title);
     const key = 'story:' + fp;
@@ -754,7 +769,7 @@ function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: strin
       title,
       url: String(signal.article_url || ''),
       sourceName: String(signal.source_name || 'Source'),
-      snippet: String(signal.article_snippet || '').trim(),
+      snippet: decodeHtmlEntities(String(signal.article_snippet || '').trim()),
       publishedAt: formatDate(signal.published_at || signal.discovered_at),
       classification: String(signal.article_classification || ''),
       raw: signal,
