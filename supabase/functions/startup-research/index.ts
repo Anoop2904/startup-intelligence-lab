@@ -431,9 +431,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
             schema: researchSchema
           }
         },
-        // The strict research schema includes identity, founders, market, risks and evidence.
-        // 4,500 tokens reduces truncated JSON while remaining inexpensive on GPT-6 Luna.
-        max_output_tokens: 4500,
+        max_output_tokens: 3000,
         store: false
       }),
       signal: AbortSignal.timeout(70000)
@@ -446,17 +444,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         throw new Error("OpenAI rejected the API key. Check that OPENAI_API_KEY is a valid, active project key in Supabase Edge Function Secrets.");
       }
       if (openAIResponse.status === 429) {
-        let providerCode = "";
-        let providerType = "";
-        try {
-          const parsed = JSON.parse(errorText) as { error?: { code?: string; type?: string } };
-          providerCode = String(parsed.error?.code ?? "");
-          providerType = String(parsed.error?.type ?? "");
-        } catch { /* keep the public error generic */ }
-        if (providerCode === "insufficient_quota" || providerType === "insufficient_quota") {
-          throw new Error("The OpenAI API project has no available credit or has reached its monthly spend limit. Check the API project's billing and limits; the app did not retry.");
-        }
-        throw new Error("The OpenAI API rate limit was reached. Wait before retrying; the app did not automatically retry or create another paid request.");
+        throw new Error("OpenAI API quota or rate limit was reached. Check the OpenAI Platform billing, usage and project limits. The app does not automatically retry or enable paid billing.");
       }
       throw new Error("OpenAI research failed (HTTP " + openAIResponse.status + "). Check model access and the API project.");
     }
