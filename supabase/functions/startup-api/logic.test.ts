@@ -110,7 +110,7 @@ Deno.test("source-domain normalization collapses subdomains for source-diversity
 
 Deno.test("traction value verification accepts exact values and common scale suffixes", () => {
   assertEquals(claimContainsMetricValue("The platform crossed 1.2M users", 1200000), true);
-  assertEquals(claimContainsMetricValue("Revenue reached INR 2.5 crore", 25000000), false);
+  assertEquals(claimContainsMetricValue("Revenue reached INR 2.5 crore", 25000000), true);
   assertEquals(claimContainsMetricValue("Processed 12,500 orders", 12500), true);
   assertEquals(claimContainsMetricValue("Reached 1.2M users", 120000), false);
 });
