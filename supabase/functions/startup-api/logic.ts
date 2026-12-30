@@ -213,7 +213,12 @@ export function claimContainsMetricValue(rawClaim: string, metricValue: number):
 
 export function claimSupportsTractionCategory(rawClaim: string, category: string): boolean {
   const pattern = TRACTION_CATEGORY_PATTERNS[category];
-  return Boolean(pattern?.test(rawClaim));
+  if (!pattern?.test(rawClaim)) return false;
+  if (category === "revenue" && /\\b(funding|raised|fundraise|investment round|valuation|investor)\\b/i.test(rawClaim)
+    && !/\\b(arr|mrr|revenue|sales|gmv|gross merchandise value|bookings)\\b/i.test(rawClaim)) {
+    return false;
+  }
+  return true;
 }
 
 export function calculateEvidenceBackedScreening(
