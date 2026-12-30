@@ -50,17 +50,6 @@ type ManualEditor = {
   sourcesReviewed: boolean;
 };
 
-type CuratedSeed = {
-  decision: DecisionCode;
-  rationale: string;
-  whyNow: string;
-  keyRisk: string;
-  openQuestion: string;
-  nextStep: string;
-  thesis: [string, string, string];
-  questions: [string, string, string];
-};
-
 type SignalArticle = {
   id: string;
   title: string;
@@ -95,139 +84,6 @@ const API = import.meta.env.VITE_API_BASE_URL || API_BASE + '/functions/v1/start
 const SAVED_VIEWS_KEY = 'sil-radar-saved-views-v3';
 const TRACKED_KEY = 'sil-radar-tracked-startups-v1';
 const DISMISSED_KEY = 'sil-dismissed-signals-v1';
-const REMOVED_SEED_KEY = 'sil-removed-seed-decisions-v1';
-
-const PRIORITY_NAMES = ['Oolka', 'Equal AI', 'Arivihan'];
-
-const CURATED_PORTFOLIO_SEEDS: Record<string, CuratedSeed> = {
-  Oolka: {
-    decision: 'recommended_for_diligence',
-    rationale: 'Memory-backed personal finance agent Dhruva already handling 60M monthly messages across 15M+ registered users with fresh $45M Series B conviction.',
-    whyNow: '$45M Series B (Dec 2026); 60M monthly agent messages',
-    keyRisk: 'Loan-partner conflict & repeat utility retention',
-    openQuestion: 'What % of 15M registered users actively transact or return at D30 without credit-pull incentives?',
-    nextStep: 'Send founder intro email for Monday partner call',
-    thesis: [
-      'Indian retail borrowers juggle fragmented credit cards, EMIs, and opaque loan offers without a neutral financial copilot.',
-      'Dhruva pairs persistent personal-finance memory with consent-based execution across 30+ bank/NBFC partners.',
-      'Longitudinal household cash-flow context + embedded partner rails create switching costs beyond generic chatbots.',
-    ],
-    questions: [
-      'What share of the 60M monthly AI-agent messages translate into recurring D30 retention vs. one-time credit checks?',
-      'How do you preserve consumer trust when monetising via bank/NBFC loan distribution?',
-      'What is contribution margin per active borrower after LLM inference and servicing costs?',
-    ],
-  },
-  'Equal AI': {
-    decision: 'recommended_for_diligence',
-    rationale: 'High-frequency daily consumer wedge (AI call screening) scaling to 1M+ MAU / 350K+ DAU, backed by a $30M Series B.',
-    whyNow: '$30M Series B; 350K+ DAU on daily voice call wedge',
-    keyRisk: 'iOS/Android OS restrictions & parent enterprise focus',
-    openQuestion: 'How defensible is call-screening distribution if Google/Apple bundle native AI call screening at OS level?',
-    nextStep: 'Schedule product demo + test latency on Indian accents',
-    thesis: [
-      'Indian smartphone users face relentless spam, delivery, and unknown-caller interruptions every day.',
-      'An AI call-screening assistant captures a high-frequency daily habit loop with immediate time savings.',
-      'Owning the live voice layer opens follow-on personal concierge workflows if OS permissions hold.',
-    ],
-    questions: [
-      'How much of engineering and founder bandwidth sits on Equal AI vs. the parent enterprise identity business?',
-      'What happens to Android/iOS call interception reliability across OEM skins and OS updates?',
-      'Which monetisation or follow-on task workflows show the highest willingness to pay beyond screening?',
-    ],
-  },
-  Arivihan: {
-    decision: 'recommended_for_diligence',
-    rationale: 'Vernacular AI tutor reaching 80% Tier-4/rural subscribers at structurally lower cost, validated by a $10M Prosus/Accel Series A.',
-    whyNow: '$10M Series A (Prosus/Accel); 80% Tier-4 reach',
-    keyRisk: 'Exam-accuracy hallucinations & student renewal CAC',
-    openQuestion: 'What do multi-term paid renewal rates and board-exam score improvements look like outside test-prep peaks?',
-    nextStep: 'Request cohort retention data & vernacular accuracy evals',
-    thesis: [
-      'Tier 2–4 and rural students lack affordable, personalised doubt-solving and structured exam coaching.',
-      'Low-cost vernacular AI tutoring delivers 1:1 curriculum guidance at a fraction of live coaching fees.',
-      'State-board localisation and word-of-mouth density in smaller towns lower CAC vs. metro edtech.',
-    ],
-    questions: [
-      'What is the measured hallucination / syllabus-mismatch rate across state-board Hindi and regional curricula?',
-      'How do 6-month and 12-month paid renewals compare against seasonal exam-month spikes?',
-      'What is net payback period on Tier-4 paid acquisition?',
-    ],
-  },
-  'Lymph Labs': {
-    decision: 'watchlist',
-    rationale: 'High-stakes clinical evidence retrieval wedge for Indian doctors with ₹38 Cr upGrad backing; awaiting primary clinician retention proof.',
-    whyNow: '₹38 Cr backing (Dec 2026); clinical evidence niche',
-    keyRisk: 'Citation hallucination liability & doctor paid conversion',
-    openQuestion: 'How many doctors/hospitals pay out-of-pocket and retain at D90 vs. free trial usage?',
-    nextStep: 'Track Q1 paid hospital pilots & retrieval precision benchmarks',
-    thesis: [
-      'Indian clinicians lack fast, India-guideline-aware medical evidence retrieval at point of care.',
-      'Source-linked answers grounded in clinical trials and Indian treatment protocols reduce lookup friction.',
-      'Specialty workflow integration and trusted clinical citation quality can build doctor habit loops.',
-    ],
-    questions: [
-      'How many doctors or hospitals are currently paying customers vs. free active users?',
-      'What unsupported-claim rate did internal clinical audits measure on Indian guideline queries?',
-      'What is your hospital procurement cycle vs. individual clinician subscription split?',
-    ],
-  },
-  SpeakX: {
-    decision: 'watchlist',
-    rationale: 'Proven $16M funding and reported 200K+ paid learners for spoken-English AI coaching; watching 2026 cohort retention.',
-    whyNow: '$16M round; 200K+ paid subscribers reported',
-    keyRisk: 'Post-novelty churn & voice inference unit economics',
-    openQuestion: 'Have 2026 net dollar retention and fluency outcomes held steady as free general voice models improved?',
-    nextStep: 'Verify 2026 ARR trajectory & speech-latency margin',
-    thesis: [
-      'Millions of Indian job-seekers need spoken-English fluency for career mobility without expensive human tutors.',
-      'Interactive voice roleplay turns passive grammar learning into a daily confidence-building habit.',
-      'Structured curriculum progression and vernacular scaffolding differentiate from generic chat apps.',
-    ],
-    questions: [
-      'What is 90-day and 180-day paid subscriber retention after the initial fluency push?',
-      'What is gross margin per active learner after real-time speech-to-speech inference costs?',
-      'How does paid CAC compare across Tier-2/3 organic vs. performance channels?',
-    ],
-  },
-  Zoomedo: {
-    decision: 'passed',
-    rationale: 'Fixed-price elective surgery booking platform; outside core AI-native mandate with heavy offline operational take-rate risk.',
-    whyNow: 'Pre-seed/seed activity in elective surgery packs',
-    keyRisk: 'Outside AI mandate; low software defensibility',
-    openQuestion: 'Is there any proprietary clinical AI moat beyond hospital lead aggregation?',
-    nextStep: 'Pass — archive unless an AI-native clinical wedge emerges',
-    thesis: [
-      'Patients in Tier-2 cities face opaque pricing for elective surgical procedures.',
-      'Standardised fixed-price surgery packages bundle hospital discovery and financing.',
-      'Primarily an offline healthcare marketplace rather than an AI-native software compounder.',
-    ],
-    questions: [
-      'What percentage of gross margin is retained after hospital channel commissions?',
-      'How do repeat interactions work once a one-time elective surgery is completed?',
-      'Where does software or AI create defensibility over incumbent medical aggregators?',
-    ],
-  },
-  Supernova: {
-    decision: 'passed',
-    rationale: 'Strong consumer download scale (10M+ Play downloads), but reported funding discussions remain unclosed and voice-tutor churn risk is high.',
-    whyNow: '10M+ downloads; unclosed Sep 2026 round reports',
-    keyRisk: 'Unverified round; thin moat vs. frontier voice AI',
-    openQuestion: 'Do paid learners retain beyond month 2 without heavy ad spend?',
-    nextStep: 'Pass for now — revisit only with audited D30 retention',
-    thesis: [
-      'Vernacular learners seek low-judgment spoken-English practice on mobile.',
-      'Nova AI tutor pairs voice conversation with structured pronunciation drills.',
-      'Consumer edtech distribution is strong, but defensibility against native multimodal models needs proof.',
-    ],
-    questions: [
-      'What share of 10M+ downloads convert to multi-month paid subscriptions?',
-      'What is organic vs. paid-marketing contribution to current ARR?',
-      'Did the reported September 2026 financing round close, and at what terms?',
-    ],
-  },
-};
-
 const scoreWeights = [
   { key: 'team', label: 'Team', weight: 25 },
   { key: 'problem_market', label: 'Problem and market', weight: 20 },
@@ -388,29 +244,25 @@ function concisePhrase(raw: unknown, maxWords = 6, fallback = '—'): string {
 }
 
 function deriveWhyNow(company: Row, latestSignal: Row | null): string {
-  const name = String(company.name || '');
-  if (CURATED_PORTFOLIO_SEEDS[name]?.whyNow) return CURATED_PORTFOLIO_SEEDS[name].whyNow;
   const funding = extractFundingSnippet(company.funding_stage_verified || company.traction_signals);
   const stage = cleanText(company.stage, '');
-  if (funding && stage) return `${funding} ${stage} momentum`;
-  if (funding) return `${funding} funding signal`;
+  if (funding && stage) return funding + ' · ' + stage;
+  if (funding) return funding + ' funding reported';
   if (latestSignal?.article_title) return concisePhrase(latestSignal.article_title, 6);
   const interesting = concisePhrase(company.why_interesting, 6, '');
   if (interesting) return interesting;
   const traction = concisePhrase(company.traction_signals, 6, '');
   if (traction) return traction;
-  return `${cleanText(company.sector, 'Early AI')} mandate fit`;
+  return 'No recent catalyst documented';
 }
 
 function deriveKeyRisk(company: Row): string {
-  const name = String(company.name || '');
-  if (CURATED_PORTFOLIO_SEEDS[name]?.keyRisk) return CURATED_PORTFOLIO_SEEDS[name].keyRisk;
   const candidates = [company.key_investment_risks, company.key_risks]
     .map(val => concisePhrase(val, 5, ''))
     .filter(text => text && !/^(?:strong|early funding|useful|relevant|emerging)\b/i.test(text));
   if (candidates.length > 0) return candidates[0];
   if (String(company.mandate_fit || '') === 'Outside Mandate') return 'Outside core AI mandate';
-  return 'Retention & unit economics check';
+  return 'Key risk not yet documented';
 }
 
 function confidenceInfo(value: unknown): { label: 'High' | 'Med' | 'Low'; tone: 'high' | 'med' | 'low' } {
@@ -435,8 +287,6 @@ function decisionCodeFromLabel(label: string): DecisionCode | 'removed' {
 }
 
 function deriveThesisBullets(company: Row, reportContent: Row): [string, string, string] {
-  const name = String(company.name || '');
-  if (CURATED_PORTFOLIO_SEEDS[name]?.thesis) return CURATED_PORTFOLIO_SEEDS[name].thesis;
   const problem = cleanText(
     reportContent.product || company.product_and_problem || company.description,
     `${cleanText(company.name, 'The company')} targets workflow friction in ${cleanText(company.sector, 'its target sector')}.`,
@@ -457,7 +307,6 @@ function deriveFounderQuestions(company: Row, reportContent: Row): string[] {
     return (reportContent.founder_questions as unknown[]).map(item => String(item)).slice(0, 3);
   }
   const name = String(company.name || '');
-  if (CURATED_PORTFOLIO_SEEDS[name]?.questions) return CURATED_PORTFOLIO_SEEDS[name].questions;
   return [
     cleanText(company.next_milestone, `What are the clearest 90-day retention and paid-conversion milestones for ${name || 'this product'}?`),
     `How do you defend against incumbent or foundation-model bundling given: ${deriveKeyRisk(company).toLowerCase()}?`,
@@ -671,7 +520,6 @@ export default function RedesignedWorkspace() {
   const [selectedSavedView, setSelectedSavedView] = useState('');
   const [trackedStartupIds, setTrackedStartupIds] = useState<string[]>(() => getLocalArray<string>(TRACKED_KEY));
   const [dismissedSignalIds, setDismissedSignalIds] = useState<string[]>(() => getLocalArray<string>(DISMISSED_KEY));
-  const [removedSeedIds, setRemovedSeedIds] = useState<string[]>(() => getLocalArray<string>(REMOVED_SEED_KEY));
   const [selectedTriageKey, setSelectedTriageKey] = useState('');
 
   // Drawer & editor
@@ -706,10 +554,6 @@ export default function RedesignedWorkspace() {
   useEffect(() => {
     try { window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(dismissedSignalIds)); } catch { /* ignore */ }
   }, [dismissedSignalIds]);
-  useEffect(() => {
-    try { window.localStorage.setItem(REMOVED_SEED_KEY, JSON.stringify(removedSeedIds)); } catch { /* ignore */ }
-  }, [removedSeedIds]);
-
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(''), 3200);
@@ -773,31 +617,15 @@ export default function RedesignedWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.access_token, workspaceId]);
 
-  // Merge user-saved decisions with curated portfolio baseline picks so reviewers never see an empty shell
+  // Only persisted analyst decisions count as conviction. No company receives an implicit recommendation.
   const effectiveDecisions = useMemo(() => {
     const map = new Map<string, Row>();
-    for (const company of companies) {
-      const id = String(company.id || '');
-      const name = String(company.name || '');
-      const seed = CURATED_PORTFOLIO_SEEDS[name];
-      if (id && seed && !removedSeedIds.includes(id)) {
-        map.set(id, {
-          id: 'curated-' + id,
-          startup_id: id,
-          decision: seed.decision,
-          rationale: seed.rationale,
-          updated_at: company.created_at || new Date().toISOString(),
-          startups: company,
-          is_curated_seed: true,
-        });
-      }
-    }
     for (const item of decisions) {
       const id = String(item.startup_id || '');
       if (id) map.set(id, item);
     }
     return map;
-  }, [companies, decisions, removedSeedIds]);
+  }, [decisions]);
 
   const effectiveDecisionsList = useMemo(() => Array.from(effectiveDecisions.values()), [effectiveDecisions]);
 
@@ -812,34 +640,27 @@ export default function RedesignedWorkspace() {
       .sort((a, b) => dateValue(b) - dateValue(a))[0] || null;
   };
 
-  // Screen 1: Priority Reviews (3-card grid seeded with Oolka, Equal AI, Arivihan + any human-reviewed reports)
+  // Show only companies with an explicitly saved analyst decision.
   const priorityCards = useMemo(() => {
-    const reviewedByStartup = new Map<string, Row>();
-    for (const report of reports) {
-      if (report.status === 'completed' && report.human_reviewed === true && report.startup_id) {
-        reviewedByStartup.set(String(report.startup_id), report);
-      }
-    }
-    const ordered = [
-      ...PRIORITY_NAMES.map(name => companies.find(c => String(c.name || '') === name)).filter((c): c is Row => Boolean(c)),
-      ...companies.filter(c => reviewedByStartup.has(String(c.id)) && !PRIORITY_NAMES.includes(String(c.name || ''))),
-    ];
+    const ordered = companies
+      .filter(company => effectiveDecisions.has(String(company.id || '')))
+      .sort((a, b) => {
+        const da = effectiveDecisions.get(String(a.id || ''));
+        const db = effectiveDecisions.get(String(b.id || ''));
+        return dateValue(db || {}) - dateValue(da || {});
+      });
     return ordered.slice(0, 3).map(company => {
-      const name = String(company.name || '');
-      const seed = CURATED_PORTFOLIO_SEEDS[name];
-      const report = reviewedByStartup.get(String(company.id));
-      const preview = asRow(report?.preview);
-      const decisionRow = effectiveDecisions.get(String(company.id));
+      const decisionRow = effectiveDecisions.get(String(company.id || ''));
       return {
         company,
         stageFunding: formatStageFunding(company),
-        oneLiner: cleanText(preview.one_liner || company.description, 'Early-stage Indian AI startup.'),
-        whyNow: cleanText(preview.why_now || seed?.whyNow || deriveWhyNow(company, latestSignalFor(company))),
-        keyRisk: cleanText(preview.biggest_risk || seed?.keyRisk || deriveKeyRisk(company)),
-        decision: humanDecision(decisionRow?.decision || preview.recommendation || 'Meet'),
+        oneLiner: cleanText(company.description, 'Company description not yet documented.'),
+        whyNow: deriveWhyNow(company, latestSignalFor(company)),
+        keyRisk: deriveKeyRisk(company),
+        decision: humanDecision(decisionRow?.decision),
       };
     });
-  }, [companies, reports, effectiveDecisions, signals]);
+  }, [companies, effectiveDecisions, signals]);
 
   // Deduplicated What Changed (top 5 stories on This Week)
   const whatChangedGroups = useMemo(
@@ -933,14 +754,13 @@ export default function RedesignedWorkspace() {
   const meetCount = effectiveDecisionsList.filter(d => d.decision === 'recommended_for_diligence').length;
   const watchCount = effectiveDecisionsList.filter(d => d.decision === 'watchlist').length;
   const passCount = effectiveDecisionsList.filter(d => d.decision === 'passed').length;
-  const inDiligenceCount = meetCount + watchCount + reports.filter(r => r.status === 'running').length;
 
   async function openCompany(company: Row) {
     setSelectedCompany(company);
     setCompanyDetail(null);
     setCompanyReport(null);
     const activeDec = effectiveDecisions.get(String(company.id || ''));
-    setDecisionRationale(String(activeDec?.rationale || CURATED_PORTFOLIO_SEEDS[String(company.name || '')]?.rationale || ''));
+    setDecisionRationale(String(activeDec?.rationale || ''));
     setLoadingCompany(true);
     setError('');
     try {
@@ -971,11 +791,6 @@ export default function RedesignedWorkspace() {
     setSavingDecision(true);
     setError('');
     try {
-      if (decision === 'removed') {
-        setRemovedSeedIds(current => current.includes(startupId) ? current : [...current, startupId]);
-      } else {
-        setRemovedSeedIds(current => current.filter(id => id !== startupId));
-      }
       await apiFetch('/api/startup-decisions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1100,8 +915,7 @@ export default function RedesignedWorkspace() {
   async function copyPartnerBrief(company: Row, reportContent: Row, warning: { companyName: string; rule: string } | null) {
     const name = cleanText(company.name, 'Startup');
     const decisionRow = effectiveDecisions.get(String(company.id || ''));
-    const decision = humanDecision(decisionRow?.decision || reportContent.recommendation);
-    const seed = CURATED_PORTFOLIO_SEEDS[name];
+    const decision = humanDecision(decisionRow?.decision);
     const [problem, wedge] = deriveThesisBullets(company, reportContent);
     const lines = [
       `*${name}* (${formatStageFunding(company)} · ${formatHqPill(company.headquarters)}) — *Decision: ${decision}*`,
@@ -1109,7 +923,7 @@ export default function RedesignedWorkspace() {
       `• *Why Now:* ${deriveWhyNow(company, latestSignalFor(company))}`,
       `• *Key Risk:* ${deriveKeyRisk(company)}`,
       `• *Graveyard Check (${warning?.companyName || 'Sector'}):* ${warning?.rule || 'Validate D30 retention & unit economics.'}`,
-      `• *Next Step:* ${seed?.nextStep || cleanText(company.next_milestone, 'Schedule founder intro & verify cohort metrics.')}`,
+      `• *Next Step:* ${cleanText(company.next_milestone, 'Define the next evidence milestone before outreach.')}`,
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -1359,46 +1173,55 @@ export default function RedesignedWorkspace() {
           <div className="sil-page-heading">
             <div>
               <h1>This week</h1>
-              <p>Monday partner memo: priority companies in diligence, timing triggers, and key risks to test first.</p>
+              <p>India Consumer AI intelligence: track emerging companies, review evidence, and record investment decisions only when the case is supported.</p>
             </div>
             <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>
               Open Radar <ArrowRight size={14}/>
             </button>
           </div>
 
-          <section className="sil-kpi-strip" aria-label="Investment decision pipeline">
+          <section className="sil-mandate-strip" aria-label="Investment mandate">
+            <div><span className="sil-mandate-eyebrow">Investment mandate</span><strong>India · Consumer AI-native</strong><p>Seed to Series A focus. Prioritise products where AI is central to the consumer experience, not a feature added to an existing business.</p></div>
+            <div className="sil-mandate-workflow"><span>Discover</span><b>→</b><span>Verify</span><b>→</b><span>Assess</span><b>→</b><span>Decide</span></div>
+          </section>
+
+          <section className="sil-kpi-strip" aria-label="Recorded investment decisions">
             <div className="sil-kpi-item">
-              <span className="sil-kpi-label">In Diligence</span>
-              <b className="tone-neutral">{inDiligenceCount.toLocaleString('en-IN')}</b>
-              <small>Active founder reviews</small>
+              <span className="sil-kpi-label">Active decisions</span>
+              <b className="tone-neutral">{(meetCount + watchCount + passCount).toLocaleString('en-IN')}</b>
+              <small>Explicitly recorded</small>
             </div>
             <div className="sil-kpi-item">
               <span className="sil-kpi-label">Meet</span>
               <b className="tone-meet">{meetCount.toLocaleString('en-IN')}</b>
-              <small>Priority partner calls</small>
+              <small>Manually marked Meet</small>
             </div>
             <div className="sil-kpi-item">
               <span className="sil-kpi-label">Watch</span>
               <b className="tone-watch">{watchCount.toLocaleString('en-IN')}</b>
-              <small>Tracking milestones</small>
+              <small>Manually marked Watch</small>
             </div>
             <div className="sil-kpi-item">
               <span className="sil-kpi-label">Pass</span>
               <b className="tone-pass">{passCount.toLocaleString('en-IN')}</b>
-              <small>Out of mandate / risk</small>
+              <small>Manually marked Pass</small>
             </div>
           </section>
 
           <section className="sil-section">
             <div className="sil-section-heading">
               <div>
-                <h2>Priority Reviews</h2>
-                <p>Curated early-stage AI companies ready for Monday partner discussion.</p>
+                <h2>Recorded decisions</h2>
+                <p>Only companies with a saved analyst decision appear here. New companies are not automatically recommended.</p>
               </div>
-              <span className="sil-section-count">{priorityCards.length} of 3</span>
+              <span className="sil-section-count">{priorityCards.length} shown</span>
             </div>
 
             {loading && <div className="sil-empty"><RefreshCw size={17} className="sil-spin"/> Loading priority briefs…</div>}
+            {!loading && priorityCards.length === 0 && <div className="sil-empty-card">
+              <div><b>No investment decisions recorded yet</b><p>Review a company in Radar and explicitly mark it Meet, Watch or Pass. This dashboard will only show decisions that have actually been saved.</p></div>
+              <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>Review Radar</button>
+            </div>}
             {!loading && priorityCards.length > 0 && <div className="sil-week-grid">
               {priorityCards.map(({ company, stageFunding, oneLiner, whyNow, keyRisk, decision }, index) => (
                 <article className={'sil-week-card ' + (index === 0 ? 'sil-week-card-featured' : '')} key={String(company.id)}>
@@ -1798,7 +1621,7 @@ export default function RedesignedWorkspace() {
                           className={'sil-inline-decision ' + decision.toLowerCase()}
                           value={decision}
                           disabled={savingDecision}
-                          onChange={e => saveDecision(id, decisionCodeFromLabel(e.target.value), CURATED_PORTFOLIO_SEEDS[String(company.name || '')]?.rationale || '')}
+                          onChange={e => saveDecision(id, decisionCodeFromLabel(e.target.value), '')}
                         >
                           <option value="New">New</option>
                           <option value="Meet">Meet</option>
@@ -1818,8 +1641,8 @@ export default function RedesignedWorkspace() {
         {view === 'shortlist' && <>
           <div className="sil-page-heading">
             <div>
-              <h1>Partner Shortlist</h1>
-              <p>Opinionated Monday conviction board across Meet, Watch, and Pass lanes.</p>
+              <h1>Investment decisions</h1>
+              <p>Your saved Meet, Watch and Pass decisions, with rationale and the next evidence milestone.</p>
             </div>
             <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>
               Add from Radar <Plus size={14}/>
@@ -1843,15 +1666,8 @@ export default function RedesignedWorkspace() {
                   {items.map(item => {
                     const company = companies.find(c => String(c.id) === String(item.startup_id)) || asRow(item.startups);
                     const name = cleanText(company.name);
-                    const seed = CURATED_PORTFOLIO_SEEDS[name];
-                    const openQuestion = seed?.openQuestion || deriveFounderQuestions(company, {})[0];
-                    const nextStep = seed?.nextStep || (
-                      item.decision === 'recommended_for_diligence'
-                        ? 'Send founder intro email'
-                        : item.decision === 'watchlist'
-                          ? 'Track next quarterly milestone'
-                          : 'Archive unless thesis changes'
-                    );
+                    const openQuestion = deriveFounderQuestions(company, {})[0];
+                    const nextStep = cleanText(company.next_milestone, 'Define the next evidence milestone.');
                     return (
                       <article className="sil-shortlist-card" key={String(item.startup_id)}>
                         <div className="sil-shortlist-card-meta">
@@ -1861,7 +1677,7 @@ export default function RedesignedWorkspace() {
                         <h3>{name}</h3>
                         <div className="sil-shortlist-block">
                           <b>Rationale</b>
-                          <p>{cleanText(item.rationale || seed?.rationale, cleanText(company.why_interesting))}</p>
+                          <p>{cleanText(item.rationale || company.why_interesting, 'No rationale recorded.')}</p>
                         </div>
                         <div className="sil-shortlist-block">
                           <b>#1 Open Question</b>
