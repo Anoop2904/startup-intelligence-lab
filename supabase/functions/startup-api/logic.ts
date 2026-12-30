@@ -17,8 +17,9 @@ export function normalizeCompanyName(value: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
     .replace(/\b(private limited|private ltd|pvt ltd|pvt limited|limited|ltd|incorporated|inc|llp|llc|corp|corporation)\b/g, " ")
-    .replace(/[^a-z0-9]+/g, "")
+    .replace(/\s+/g, "")
     .trim();
 }
 
