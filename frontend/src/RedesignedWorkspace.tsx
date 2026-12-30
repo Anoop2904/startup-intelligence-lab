@@ -714,6 +714,18 @@ export default function RedesignedWorkspace() {
     [signals, companies, dismissedSignalIds],
   );
 
+  // Editorial homepage candidates: only companies tied to an actual recent signal are featured.
+  const attentionCards = useMemo(() => companies
+    .filter(isAICompany)
+    .map(company => ({ company, signal: latestSignalFor(company) }))
+    .filter((item): item is { company: Row; signal: Row } => Boolean(item.signal))
+    .sort((a, b) => dateValue(b.signal) - dateValue(a.signal))
+    .slice(0, 3)
+    .map(item => ({
+      ...item,
+      summary: cleanText(item.signal.article_snippet, 'Open the source to review the reported development.'),
+    })), [companies, signals]);
+
   // Discover Triage Queue (deduplicated startup signals)
   const triageQueue = useMemo(
     () => buildSignalGroups(signals, companies, dismissedSignalIds, true),
@@ -1163,10 +1175,10 @@ export default function RedesignedWorkspace() {
   }
 
   const navItems: { id: View; label: string; icon: typeof Activity }[] = [
-    { id: 'week', label: 'Investment brief', icon: Activity },
-    { id: 'discover', label: 'Discover', icon: Sparkles },
-    { id: 'radar', label: 'Radar', icon: Target },
-    { id: 'shortlist', label: 'Shortlist', icon: Bookmark },
+    { id: 'week', label: 'Home', icon: Activity },
+    { id: 'discover', label: 'Signals', icon: Sparkles },
+    { id: 'radar', label: 'Explore', icon: Target },
+    { id: 'shortlist', label: 'My Research', icon: Bookmark },
     ...(graveyard.length >= 5 ? [{ id: 'graveyard' as View, label: 'Graveyard', icon: ArrowDownRight }] : []),
   ];
 
@@ -1256,137 +1268,83 @@ export default function RedesignedWorkspace() {
       </div>}
 
       <main className="sil-page">
-        {/* SCREEN 1: THIS WEEK — MONDAY PARTNER MEMO */}
+        {/* SCREEN 1: EDITORIAL STARTUP DISCOVERY HOME */}
         {view === 'week' && <>
-          <div className="sil-page-heading">
-            <div>
-              <h1>Investment brief</h1>
-              <p>Track promising AI companies, review evidence and manage investment decisions.</p>
-            </div>
-            <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>
-              Open Radar <ArrowRight size={14}/>
-            </button>
-          </div>
-
-
-          <section className="sil-kpi-strip" aria-label="Recorded investment decisions">
-            <div className="sil-kpi-item">
-              <span className="sil-kpi-label">Active decisions</span>
-              <b className="tone-neutral">{(meetCount + watchCount + passCount).toLocaleString('en-IN')}</b>
-
-            </div>
-            <div className="sil-kpi-item">
-              <span className="sil-kpi-label">Meet</span>
-              <b className="tone-meet">{meetCount.toLocaleString('en-IN')}</b>
-
-            </div>
-            <div className="sil-kpi-item">
-              <span className="sil-kpi-label">Watch</span>
-              <b className="tone-watch">{watchCount.toLocaleString('en-IN')}</b>
-
-            </div>
-            <div className="sil-kpi-item">
-              <span className="sil-kpi-label">Pass</span>
-              <b className="tone-pass">{passCount.toLocaleString('en-IN')}</b>
-
+          <section className="sil-home-hero">
+            <div className="sil-home-eyebrow">STARTUP INTELLIGENCE LAB <span>·</span> INDIA AI ECOSYSTEM</div>
+            <h1>Find the companies <em>worth understanding.</em></h1>
+            <p>Signals, company intelligence and evidence-led investment research — brought together in one place.</p>
+            <form className="sil-home-search" onSubmit={event => { event.preventDefault(); submitGlobalSearch(); }}>
+              <Search size={19}/>
+              <input value={globalQuery} onChange={event => setGlobalQuery(event.target.value)} placeholder="Ask a question or search companies, e.g. Indian AI startups with revenue traction" aria-label="Search the startup ecosystem"/>
+              <button type="submit">Explore <ArrowRight size={15}/></button>
+            </form>
+            <div className="sil-home-search-hints">
+              <span>Try:</span>
+              {['Consumer AI', 'AI healthcare', 'Revenue traction', 'Agentic AI'].map(term => (
+                <button type="button" key={term} onClick={() => { setGlobalQuery(term); setQuery(term); setView('radar'); }}>{term}</button>
+              ))}
             </div>
           </section>
 
-
-          <section className="sil-section">
-            <div className="sil-section-heading">
-              <div>
-                <h2>Recorded decisions</h2>
-                <p>Companies you have marked Meet, Watch or Pass.</p>
-              </div>
-              <span className="sil-section-count">{priorityCards.length} shown</span>
+          <section className="sil-home-section">
+            <div className="sil-home-section-head">
+              <div><span className="sil-home-kicker">THE EDITOR'S DESK</span><h2>Worth your attention</h2><p>Companies connected to recent developments in the ecosystem. Open the evidence before forming a view.</p></div>
+              <button type="button" className="sil-home-link" onClick={() => setView('radar')}>Explore all companies <ArrowRight size={14}/></button>
             </div>
-
-            {loading && <div className="sil-empty"><RefreshCw size={17} className="sil-spin"/> Loading priority briefs…</div>}
-            {!loading && priorityCards.length === 0 && <div className="sil-empty-card">
-              <div><b>No investment decisions recorded yet</b><p>Review a company in Radar and explicitly mark it Meet, Watch or Pass. This dashboard will only show decisions that have actually been saved.</p></div>
-              <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>Review Radar</button>
-            </div>}
-            {!loading && priorityCards.length > 0 && <div className="sil-week-grid">
-              {priorityCards.map(({ company, stageFunding, oneLiner, whyNow, keyRisk, decision }, index) => (
-                <article className={'sil-week-card ' + (index === 0 ? 'sil-week-card-featured' : '')} key={String(company.id)}>
-                  <div className="sil-card-topline">
-                    <span className="sil-stage-badge">{stageFunding}</span>
-                    <span className="sil-hq-pill">{formatHqPill(company.headquarters)}</span>
-                  </div>
-                  <button type="button" className="sil-company-name" onClick={() => openCompany(company)}>
-                    {cleanText(company.name)} <ArrowUpRight size={15}/>
-                  </button>
-                  <p className="sil-company-one-liner">{oneLiner}</p>
-                  <div className="sil-why-now">
-                    <span>Why now</span>
-                    <p>{whyNow}</p>
-                  </div>
-                  <div className="sil-risk-line">
-                    <span>Key risk</span>
-                    <p>{keyRisk}</p>
-                  </div>
-                  <div className="sil-week-card-footer">
-                    <span className={'sil-decision-pill ' + decision.toLowerCase()}>{decision}</span>
-                    <button type="button" className="sil-text-link" onClick={() => openCompany(company)}>
-                      Inspect Brief <ArrowRight size={14}/>
-                    </button>
-                  </div>
+            {loading && <div className="sil-empty">Finding relevant company updates…</div>}
+            {!loading && attentionCards.length === 0 && <div className="sil-home-empty"><b>No company-linked updates to feature right now.</b><span>Explore the company universe or check the latest market signals.</span><button type="button" onClick={() => setView('radar')}>Explore companies <ArrowRight size={14}/></button></div>}
+            {attentionCards.length > 0 && <div className="sil-home-company-grid">
+              {attentionCards.map(({company, signal, summary}) => (
+                <article className="sil-home-company-card" key={String(company.id)}>
+                  <div className="sil-home-card-meta"><span>{cleanText(company.sector, 'AI company')}</span><span>{formatDate(signal.published_at || signal.discovered_at || signal.created_at)}</span></div>
+                  <button type="button" className="sil-home-company-title" onClick={() => openCompany(company)}>{cleanText(company.name)} <ArrowUpRight size={15}/></button>
+                  <p className="sil-home-company-desc">{cleanText(company.description, 'Company profile is being researched.')}</p>
+                  <div className="sil-home-evidence"><span>RECENT DEVELOPMENT</span><p>{cleanText(signal.article_title, summary)}</p><small>{cleanText(signal.source_name || signal.publisher, 'Source recorded in research feed')}</small></div>
+                  <div className="sil-home-card-footer"><span>{formatStageFunding(company)}</span><button type="button" onClick={() => openCompany(company)}>View company <ArrowRight size={13}/></button></div>
                 </article>
               ))}
             </div>}
           </section>
 
-          <section className="sil-section">
-            <div className="sil-section-heading">
-              <div>
-                <h2>What changed</h2>
-                <p>Deduplicated startup and ecosystem developments across Indian tech media.</p>
-              </div>
-              <button type="button" className="sil-text-link" onClick={() => { setView('discover'); setDiscoverTab('signals'); }}>
-                Open triage queue <ArrowRight size={14}/>
-              </button>
+          <section className="sil-home-section sil-home-market">
+            <div className="sil-home-section-head">
+              <div><span className="sil-home-kicker">MARKET PULSE</span><h2>What’s changing</h2><p>Deduplicated developments, with the original sources kept close to the story.</p></div>
+              <button type="button" className="sil-home-link" onClick={() => { setView('discover'); setDiscoverTab('signals'); }}>See all signals <ArrowRight size={14}/></button>
             </div>
-            {whatChangedGroups.length === 0 && !loading && <div className="sil-empty">No recent market updates available.</div>}
-            {whatChangedGroups.length > 0 && <div className="sil-change-list">
+            {whatChangedGroups.length === 0 && !loading && <div className="sil-home-empty"><b>No recent market updates available.</b><span>Refresh the workspace to check for new research.</span></div>}
+            {whatChangedGroups.length > 0 && <div className="sil-home-stories">
               {whatChangedGroups.map(group => (
-                <article className="sil-change-row" key={group.key}>
-                  <span className="sil-change-date">{group.date}</span>
-                  <div className="sil-change-main">
-                    <span className="sil-change-title">{group.headline}</span>
-                    <div className="sil-change-meta">
-                      <span className="sil-thesis-tag">{group.thesisTag}</span>
-                      {group.company && <span className="sil-company-mention candidate">{cleanText(group.company.name)}</span>}
-                      {group.articles.map(article => (
-                        <a
-                          key={article.id}
-                          href={article.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="sil-source-chip"
-                        >
-                          {article.sourceName} <ArrowUpRight size={10}/>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="sil-text-link"
-                    onClick={() => {
-                      setSelectedTriageKey(group.key);
-                      setView('discover');
-                      setDiscoverTab('signals');
-                    }}
-                  >
-                    Triage <ArrowRight size={13}/>
-                  </button>
+                <article className="sil-home-story" key={group.key}>
+                  <div className="sil-home-story-date">{group.date}</div>
+                  <div className="sil-home-story-body"><h3>{group.headline}</h3><div className="sil-home-story-meta"><span>{group.thesisTag}</span>{group.company && <span>{cleanText(group.company.name)}</span>}{group.articles.slice(0,2).map(article => <a key={article.id} href={article.url} target="_blank" rel="noreferrer">{article.sourceName} <ArrowUpRight size={10}/></a>)}</div></div>
+                  <button type="button" className="sil-home-story-action" onClick={() => { setSelectedTriageKey(group.key); setView('discover'); setDiscoverTab('signals'); }}>Review <ArrowRight size={13}/></button>
                 </article>
               ))}
             </div>}
+          </section>
+
+          <section className="sil-home-explore">
+            <div><span className="sil-home-kicker">GO DEEPER</span><h2>Explore the ecosystem</h2><p>Start with a category, then investigate the companies and evidence behind it.</p></div>
+            <div className="sil-home-category-grid">
+              {[
+                {label:'Consumer AI',detail:'AI-native products for everyday users'},
+                {label:'AI infrastructure',detail:'Models, tooling and compute'},
+                {label:'Enterprise AI',detail:'Workflow and productivity applications'},
+                {label:'Vertical AI',detail:'Industry-specific AI businesses'},
+              ].map(item => <button type="button" key={item.label} onClick={() => { setQuery(item.label === 'Consumer AI' ? item.label : item.label.replace(' AI','')); setAiCategoryFilter(item.label === 'Consumer AI' ? 'Consumer AI' : ''); setView('radar'); }}><span>{item.label}</span><small>{item.detail}</small><ArrowUpRight size={15}/></button>)}
+            </div>
+          </section>
+
+          <section className="sil-home-research">
+            <div><span className="sil-home-kicker">YOUR WORKSPACE</span><h2>Continue your research</h2><p>Return to saved searches, pinned companies and your investment decisions.</p></div>
+            <div className="sil-home-research-actions">
+              <button type="button" onClick={() => setView('radar')}><Target size={17}/><span><b>Explore companies</b><small>Search and compare the AI universe</small></span><ArrowRight size={15}/></button>
+              <button type="button" onClick={() => setView('shortlist')}><Bookmark size={17}/><span><b>My research</b><small>Review your saved decisions</small></span><ArrowRight size={15}/></button>
+              <button type="button" onClick={() => { setView('discover'); setDiscoverTab('verification'); }}><ShieldCheck size={17}/><span><b>Verification queue</b><small>Review new company candidates</small></span><ArrowRight size={15}/></button>
+            </div>
           </section>
         </>}
-
         {/* SCREEN 2: DISCOVER — SPLIT-VIEW EVIDENCE QUEUE */}
         {view === 'discover' && <>
           <div className="sil-page-heading">
