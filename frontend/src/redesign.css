@@ -1990,3 +1990,22 @@ a { color: var(--accent); }
 .sil-home-empty button { display:inline-flex; align-items:center; gap:6px; margin-top:5px; padding:0; border:0; background:transparent; color:#754762; font-size:11px; font-weight:700; cursor:pointer; }
 @media (max-width:900px) { .sil-home-company-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .sil-home-company-card:last-child:nth-child(odd) { display:none; } .sil-home-explore,.sil-home-research { grid-template-columns:1fr; gap:17px; } }
 @media (max-width:620px) { .sil-home-hero { padding:25px 18px; border-radius:15px; } .sil-home-search { gap:8px; padding-left:10px; } .sil-home-search button { padding:10px; font-size:0; } .sil-home-search button svg { width:16px; height:16px; } .sil-home-company-grid { grid-template-columns:1fr; } .sil-home-company-card:last-child:nth-child(odd) { display:flex; } .sil-home-section-head { align-items:flex-start; flex-direction:column; gap:8px; } .sil-home-story { grid-template-columns:1fr auto; gap:5px 10px; } .sil-home-story-date { grid-column:1/-1; } .sil-home-story-body { min-width:0; } .sil-home-category-grid { grid-template-columns:1fr; } .sil-home-explore,.sil-home-research { padding:17px; } }
+
+
+/* Investor-oriented market pulse */
+.sil-home-market .sil-home-stories { border-top:1px solid #e7e1e6; }
+.sil-home-market .sil-home-story { grid-template-columns:88px minmax(0,1fr) auto; align-items:start; gap:18px; padding:19px 3px; }
+.sil-home-market .sil-home-story-date { padding-top:3px; font-variant-numeric:tabular-nums; }
+.sil-home-market .sil-home-story-body { min-width:0; }
+.sil-home-market .sil-home-story-body h3 { margin:0; color:#332936; font-size:14px; font-weight:700; line-height:1.45; }
+.sil-home-story-context { max-width:760px; margin:7px 0 10px; color:#756d75; font-size:11px; line-height:1.6; }
+.sil-home-market .sil-home-story-meta { gap:6px; }
+.sil-home-market .sil-home-story-meta .sil-home-story-company { background:#eee7ed; color:#5c3b54; font-weight:700; }
+.sil-home-market .sil-home-story-meta .sil-home-story-source-count { background:#f4f2ef; color:#766d65; }
+.sil-home-market .sil-home-story-meta a { background:#f8f6f4; color:#6d5968; }
+.sil-home-market .sil-home-story-action { margin-top:0; padding-top:3px; white-space:nowrap; }
+@media (max-width:620px) {
+  .sil-home-market .sil-home-story { grid-template-columns:1fr auto; gap:7px 12px; }
+  .sil-home-market .sil-home-story-date { grid-column:1/-1; }
+  .sil-home-story-context { margin:6px 0 9px; }
+}
