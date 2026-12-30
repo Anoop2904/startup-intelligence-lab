@@ -2040,7 +2040,6 @@ export default function RedesignedWorkspace() {
                 <p><a href={companyRecord.funding_source_url} target="_blank" rel="noreferrer">Funding source <ExternalLink size={10}/></a></p>
               )}
             </section>
-          </div>
             <section>
               <h3>Founders</h3>
               {companyFounders.length > 0 ? companyFounders.map((founder, idx) => (
