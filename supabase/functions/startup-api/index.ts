@@ -150,11 +150,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
         admin.from("startups").select("id", { count: "exact", head: true }),
         admin.from("source_items").select("id", { count: "exact", head: true }),
         admin.from("startup_research_reports").select("id", { count: "exact", head: true }).eq("status", "completed"),
-        admin.from("startups").select("id", { count: "exact", head: true }).eq("sector", "Consumer + AI"),
+        admin.from("startups").select("id", { count: "exact", head: true }).eq("ai_category", "Consumer AI"),
         admin.from("startup_scores").select("id", { count: "exact", head: true }).eq("evidence_complete", false),
         admin.from("startups")
-          .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at")
-          .eq("sector", "Consumer + AI")
+          .select("id,name,website,description,sector,sub_sector,ai_category,ai_nativity,funding_total_reported_usd,funding_investors_reported,funding_source_url,funding_source_date,funding_data_confidence,funding_data_note,stage,headquarters,mandate_fit,research_confidence,status,created_at")
           .order("created_at", { ascending: false })
           .limit(5),
         admin.from("source_items")
@@ -191,7 +190,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const startupId = publicStartupMatch[1];
       const [startupResult, evidenceResult] = await Promise.all([
         admin.from("startups")
-          .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,evidence_count,evidence_quality,last_researched,last_verified")
+          .select("id,name,website,description,sector,sub_sector,ai_category,ai_nativity,funding_total_reported_usd,funding_investors_reported,funding_source_url,funding_source_date,funding_data_confidence,funding_data_note,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,evidence_count,evidence_quality,last_researched,last_verified")
           .eq("id", startupId)
           .maybeSingle(),
         admin.from("evidence")
@@ -215,11 +214,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (path === "/api/public/startups") {
-      const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
+      const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 500);
       const offset = safeInteger(url.searchParams.get("offset"), 0, 0, 1_000_000);
       const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
       let query = admin.from("startups").select(
-        "id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,evidence_count,evidence_quality,last_researched,last_verified",
+        "id,name,website,description,sector,sub_sector,ai_category,ai_nativity,funding_total_reported_usd,funding_investors_reported,funding_source_url,funding_source_date,funding_data_confidence,funding_data_note,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,evidence_count,evidence_quality,last_researched,last_verified",
         { count: "exact" },
       );
       if (q) query = query.ilike("name", `%${q}%`);
@@ -252,7 +251,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (path === "/api/public/research-reports") {
-      const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
+      const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 500);
       const { data, error, count } = await admin.from("startup_research_reports")
         .select("id,company_name,status,report,citations,created_at", { count: "exact" })
         .eq("status", "completed")
@@ -333,7 +332,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       admin.from("startup_research_reports").select("id", { count: "exact", head: true }),
       admin.from("evidence").select("id", { count: "exact", head: true }).eq("confidence", "Unverified"),
       admin.from("discovery_queue").select("id", { count: "exact", head: true }).eq("status", "Queued"),
-      admin.from("startups").select("id", { count: "exact", head: true }).eq("sector", "Consumer + AI"),
+      admin.from("startups").select("id", { count: "exact", head: true }).eq("ai_category", "Consumer AI"),
       admin.from("startup_scores").select("id", { count: "exact", head: true }).eq("evidence_complete", false),
     ]);
     const failed = [all, publicSignals, completedReports, totalReports, evidenceToVerify, queue, consumerAi, incompleteScores].find((item) => item.error)?.error;
@@ -360,7 +359,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const offset = safeInteger(url.searchParams.get("offset"), 0, 0, 1_000_000);
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
     let query = admin.from("startups").select(
-      "id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,evidence_count,evidence_quality,last_researched,last_verified,startup_scores(total,category,evidence_complete,scored_at)",
+      "id,name,website,description,sector,sub_sector,ai_category,ai_nativity,funding_total_reported_usd,funding_investors_reported,funding_source_url,funding_source_date,funding_data_confidence,funding_data_note,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,evidence_count,evidence_quality,last_researched,last_verified,startup_scores(total,category,evidence_complete,scored_at)",
       { count: "exact" },
     );
     if (q) query = query.ilike("name", `%${q}%`);
@@ -391,7 +390,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const startupId = publicStartupIdMatch[1];
     const [startupResult, founderResult, evidenceResult, scoresResult] = await Promise.all([
       admin.from("startups")
-        .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,updated_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,funding_stage_verified,research_stage,score_breakdown_text,evidence_count,evidence_quality,last_researched,last_verified")
+        .select("id,name,website,description,sector,sub_sector,ai_category,ai_nativity,funding_total_reported_usd,funding_investors_reported,funding_source_url,funding_source_date,funding_data_confidence,funding_data_note,stage,headquarters,mandate_fit,research_confidence,status,created_at,updated_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,funding_stage_verified,research_stage,score_breakdown_text,evidence_count,evidence_quality,last_researched,last_verified")
         .eq("id", startupId).maybeSingle(),
       admin.from("founders").select("id,name,role,profile_url,public_email,contact_url,contact_source_url,contact_confidence,contact_verified_at").eq("startup_id", startupId),
       admin.from("evidence").select("id,claim,source_url,source_type,company_reported,retrieved_at,confidence,notes").eq("startup_id", startupId).order("retrieved_at", { ascending: false }).limit(50),
@@ -503,7 +502,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const publicCollections: Record<string, { table: string; select: string; order: string; ascending?: boolean }> = {
     "/api/discovery-queue": {
       table: "discovery_queue",
-      select: "id,company_name,discovery_url,discovery_source,status,discovered_at,discovery_signal,sector_hypothesis,stage_hypothesis,verification_status,verification_notes,canonical_startup_record_id,promoted_to_radar",
+      select: "id,company_name,discovery_url,discovery_source,status,discovered_at,discovery_signal,sector_hypothesis,stage_hypothesis,ai_category,ai_nativity,verification_status,verification_notes,canonical_startup_record_id,promoted_to_radar",
       order: "discovered_at",
     },
     "/api/evidence": {
@@ -573,14 +572,22 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const quotaRow = Array.isArray(quota.data) ? quota.data[0] : null;
     if (!quotaRow?.allowed) return response({ detail: "The public lead-creation limit has been reached for today. Try again tomorrow." }, 429);
 
+    const validAICategories = ["Consumer AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","Other AI","AI Data & Evaluation","Industry AI","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Unclear","Not AI"];
+    const validAINativities = ["AI-native","AI-enabled","AI-adjacent","Unclear","Not AI"];
+    const requestedCategory = typeof body.ai_category === "string" ? body.ai_category : "";
+    const requestedNativity = typeof body.ai_nativity === "string" ? body.ai_nativity : "";
+    if (requestedCategory && !validAICategories.includes(requestedCategory)) return response({ detail: "Invalid AI category." }, 422);
+    if (requestedNativity && !validAINativities.includes(requestedNativity)) return response({ detail: "Invalid AI nativity." }, 422);
     const { data, error } = await admin.from("discovery_queue").insert({
       company_name: companyName,
       discovery_url: discoveryUrl || null,
       discovery_source: typeof body.discovery_source === "string" ? body.discovery_source.slice(0, 200) : null,
       discovery_signal: typeof body.discovery_signal === "string" ? body.discovery_signal.slice(0, 4000) : null,
+      ai_category: requestedCategory || null,
+      ai_nativity: requestedNativity || null,
       verification_status: "Unverified",
       status: "Queued",
-    }).select("id,company_name,discovery_url,discovery_source,status,discovered_at,discovery_signal,sector_hypothesis,stage_hypothesis,verification_status,verification_notes,canonical_startup_record_id,promoted_to_radar").single();
+    }).select("id,company_name,discovery_url,discovery_source,status,discovered_at,discovery_signal,sector_hypothesis,stage_hypothesis,ai_category,ai_nativity,verification_status,verification_notes,canonical_startup_record_id,promoted_to_radar").single();
     if (error || !data) {
       console.error("Public discovery lead insert failed:", error?.message);
       return response({ detail: "Unable to add this lead to the discovery queue." }, 400);
@@ -852,7 +859,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const offset = safeInteger(url.searchParams.get("offset"), 0, 0, 1_000_000);
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
     let query = admin.from("startups").select(
-      "id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,startup_scores(total,category,scored_at)",
+      "id,name,website,description,sector,sub_sector,ai_category,ai_nativity,funding_total_reported_usd,funding_investors_reported,funding_source_url,funding_source_date,funding_data_confidence,funding_data_note,stage,headquarters,mandate_fit,research_confidence,status,created_at,startup_scores(total,category,scored_at)",
       { count: "exact" },
     );
     if (q) query = query.ilike("name", `%${q}%`);
@@ -961,6 +968,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       discovery_signal: typeof payload.discovery_signal === "string" ? payload.discovery_signal : null,
       sector_hypothesis: typeof payload.sector_hypothesis === "string" ? payload.sector_hypothesis : null,
       stage_hypothesis: typeof payload.stage_hypothesis === "string" ? payload.stage_hypothesis : null,
+      ai_category: typeof payload.ai_category === "string" ? payload.ai_category : null,
+      ai_nativity: typeof payload.ai_nativity === "string" ? payload.ai_nativity : null,
       verification_status: typeof payload.verification_status === "string" ? payload.verification_status : "Unverified",
       verification_notes: typeof payload.verification_notes === "string" ? payload.verification_notes : null,
     }).select("*").single();
@@ -1001,12 +1010,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (!["Core AI", "AI-Adjacent", "Outside Mandate", "Unclear"].includes(mandate)) {
       return response({ detail: "Invalid mandate_fit value." }, 422);
     }
+    const validAICategories = ["Consumer AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","Other AI","AI Data & Evaluation","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Unclear","Not AI"];
+    const validAINativities = ["AI-native","AI-enabled","AI-adjacent","Unclear","Not AI"];
+    const aiCategory = typeof payload.ai_category === "string" ? payload.ai_category : "";
+    const aiNativity = typeof payload.ai_nativity === "string" ? payload.ai_nativity : "";
+    if (aiCategory && !validAICategories.includes(aiCategory)) return response({ detail: "Invalid AI category." }, 422);
+    if (aiNativity && !validAINativities.includes(aiNativity)) return response({ detail: "Invalid AI nativity." }, 422);
     const { data, error } = await admin.from("startups").insert({
       name,
       website: typeof payload.website === "string" ? payload.website : null,
       description: typeof payload.description === "string" ? payload.description : null,
       sector: typeof payload.sector === "string" ? payload.sector : null,
       sub_sector: typeof payload.sub_sector === "string" ? payload.sub_sector : null,
+      ai_category: aiCategory || null,
+      ai_nativity: aiNativity || null,
       stage: typeof payload.stage === "string" ? payload.stage : null,
       headquarters: typeof payload.headquarters === "string" ? payload.headquarters : null,
       mandate_fit: mandate,

@@ -72,6 +72,8 @@ const researchSchema = {
     description: { type: "string" },
     sector: { type: "string" },
     sub_sector: { type: "string" },
+    ai_category: { type: "string", enum: ["Consumer AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","AI Data & Evaluation","Industry AI","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Other AI","Unclear"] },
+    ai_nativity: { type: "string", enum: ["AI-native","AI-enabled","AI-adjacent","Unclear"] },
     stage: { type: "string" },
     headquarters: { type: "string" },
     founded_year: { type: "string" },
@@ -124,7 +126,7 @@ const researchSchema = {
   },
   required: [
     "company_name", "company_identity_status", "website", "description", "sector",
-    "sub_sector", "stage", "headquarters", "founded_year", "founders",
+    "sub_sector", "ai_category", "ai_nativity", "stage", "headquarters", "founded_year", "founders",
     "product_and_problem", "target_customer", "business_model", "distribution_strategy",
     "traction_summary", "funding_summary", "competitive_landscape", "market_opportunity",
     "investment_thesis", "key_risks", "diligence_questions", "mandate_fit",
@@ -298,7 +300,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   if (hasStartup) {
     const { data, error } = await admin.from("startups")
-      .select("id,name,website,description,sector,sub_sector,stage,headquarters,founder_background,product_and_problem,target_customer,business_model,traction_signals")
+      .select("id,name,website,description,sector,sub_sector,ai_category,ai_nativity,funding_total_reported_usd,funding_investors_reported,funding_source_url,funding_source_date,funding_data_confidence,funding_data_note,stage,headquarters,founder_background,product_and_problem,target_customer,business_model,traction_signals")
       .eq("id", startupId).maybeSingle();
     if (error || !data) return json({ detail: "The selected startup could not be found." }, 404);
     startupContext = data as Record<string, unknown>;
@@ -389,9 +391,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
       "You MUST use live web search. Search for the exact company identity first, then corroborate the most decision-relevant details using the company's own website, founder/company announcements, reputable funding or business publications, credible customer or partner sources, and relevant sector sources.",
       "Use up to three web-search tool calls. Prefer primary sources for company identity, product, founders, customers, funding and metrics. Prefer reputable secondary sources for market context and competitors. Search for the company website, founders and background, product/customer/use case, business model, public traction, funding, competitors, and market timing.",
       "Do not use model memory as a factual source. Do not invent facts, founders, customers, funding rounds, revenue, ARR, employee counts, dates, market sizes or valuation. If a fact cannot be established from the web sources, say it is not publicly established.",
+      "If the supplied profile contains Inc42-reported cumulative funding dated 20 Feb 2026, treat it as historical secondary-source context only. Independently search for newer funding announcements and do not present the tracker amount as the latest round, valuation or verified current total.",
       "Distinguish company-reported claims, investor-reported claims, media-reported claims and independently corroborated facts. A press article repeating a company announcement is not independent verification. Label analytical conclusions as hypotheses.",
       "If the signal is about a large incumbent, funding roundup, unrelated event or an ambiguous company, set company_identity_status accordingly. Do not force every article into an investable startup profile.",
-      "Assess mandate fit for an India-focused early-stage investor with a particular interest in AI and AI-adjacent businesses. Explain the reason; do not assume that any technology company is an AI company.",
+      "Assess mandate fit for an India-focused early-stage investor with a broad AI-company universe. Explain the reason; do not assume that any technology company is an AI company.",
+      "Classify the primary AI product category independently of mandate fit: Consumer AI for products primarily used by individuals; otherwise choose the closest enterprise, healthcare, fintech, voice, developer, infrastructure, research/model, media, marketing, sales or productivity category. Use Other AI or Unclear when appropriate.",
+      "Classify AI nativity: AI-native when AI is the core product or operating model; AI-enabled when AI materially powers an existing product; AI-adjacent when it is a minor feature or secondary capability; Unclear when evidence is insufficient. Never label a company AI-native merely because it markets AI features.",
       "Write an analytical, non-promotional investment thesis: the potential wedge, what would need to be true, why the opportunity may exist now, and what could invalidate the thesis.",
       "For every factual evidence item, use a source URL actually returned by web search and cited in your response. Never guess or construct URLs. Mark unsupported items Unverified. Add source titles that match the cited pages.",
       "FOUNDER CONTACT RULES: Identify founders, CEO and relevant business leaders from official company pages, credible interviews, accelerator/investor profiles or public professional profiles. Only return a LinkedIn/profile URL, work email or official contact page when it is explicitly published by a source you actually searched. Never guess email formats, infer personal emails, invent LinkedIn URLs, use data behind login walls or include private phone numbers. If a contact method is not explicitly published, leave it blank and mark Not found. For every returned contact route, include the exact source URL supporting it. Prefer an official company email/contact page over a personal address.",
@@ -542,9 +547,39 @@ Deno.serve(async (req: Request): Promise<Response> => {
       report.company_name = String(startupContext.name);
     }
     const companyName = String(report.company_name ?? "").trim();
-    const confidence = String(report.research_confidence ?? "Insufficient");
-    if (confidence === "High" && citations.length < 3) report.research_confidence = "Medium";
-    if (citations.length < 2 && report.research_confidence === "Medium") report.research_confidence = "Low";
+    const modelConfidence = String(report.research_confidence ?? "Insufficient");
+    const confidenceRank: Record<string, number> = { Insufficient: 0, Low: 1, Medium: 2, High: 3 };
+    const validatedEvidence = Array.isArray(report.evidence)
+      ? (report.evidence as Array<Record<string, unknown>>).filter(item =>
+          Boolean(normaliseUrl(String(item.source_url ?? "")))
+          && String(item.confidence ?? "Unverified") !== "Unverified")
+      : [];
+    const evidenceDomains = new Set<string>();
+    let independentEvidenceCount = 0;
+    let companyReportedEvidenceCount = 0;
+    for (const item of validatedEvidence) {
+      try {
+        evidenceDomains.add(new URL(normaliseUrl(String(item.source_url))).hostname.toLowerCase().replace(/^www\./, ""));
+      } catch { /* malformed sources were already downgraded to Unverified */ }
+      if (item.company_reported === true) companyReportedEvidenceCount++;
+      else independentEvidenceCount++;
+    }
+    let evidenceConfidence = "Insufficient";
+    if (validatedEvidence.length >= 1) evidenceConfidence = "Low";
+    if (validatedEvidence.length >= 3 && evidenceDomains.size >= 2 && independentEvidenceCount >= 1) {
+      evidenceConfidence = "Medium";
+    }
+    if (validatedEvidence.length >= 6 && evidenceDomains.size >= 4
+      && independentEvidenceCount >= 3 && companyReportedEvidenceCount >= 1) {
+      evidenceConfidence = "High";
+    }
+    report.research_confidence = (confidenceRank[modelConfidence] ?? 0) <= (confidenceRank[evidenceConfidence] ?? 0)
+      ? modelConfidence
+      : evidenceConfidence;
+    report.research_confidence_basis =
+      validatedEvidence.length + " cited claims across " + evidenceDomains.size + " unique domains; "
+      + independentEvidenceCount + " independent-source claims and "
+      + companyReportedEvidenceCount + " company-reported claims. This is evidence coverage, not investment attractiveness.";
 
     const rawUsage = payload.usage && typeof payload.usage === "object"
       ? payload.usage as Record<string, unknown>
@@ -668,6 +703,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
         const reportConfidence = String(report.research_confidence ?? "Insufficient");
         if ((confidenceRank[reportConfidence] ?? 0) > (confidenceRank[currentConfidence] ?? 0)) {
           profilePatch.research_confidence = reportConfidence;
+        }
+        const reportCategory = String(report.ai_category ?? "Unclear");
+        const validCategories = ["Consumer AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","AI Data & Evaluation","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Other AI","Unclear"];
+        if ((!currentProfile.ai_category || currentProfile.ai_category === "Unclear") && validCategories.includes(reportCategory)) {
+          profilePatch.ai_category = reportCategory;
+        }
+        const reportNativity = String(report.ai_nativity ?? "Unclear");
+        if ((!currentProfile.ai_nativity || currentProfile.ai_nativity === "Unclear") && ["AI-native","AI-enabled","AI-adjacent","Unclear"].includes(reportNativity)) {
+          profilePatch.ai_nativity = reportNativity;
         }
         const reportMandate = String(report.mandate_fit ?? "Unclear");
         if ((!currentProfile.mandate_fit || currentProfile.mandate_fit === "Unclear") && ["Core AI", "AI-Adjacent", "Outside Mandate", "Unclear"].includes(reportMandate)) {

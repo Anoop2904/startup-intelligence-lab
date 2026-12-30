@@ -162,6 +162,8 @@ export type Database = {
       }
       discovery_queue: {
         Row: {
+          ai_category: string | null
+          ai_nativity: string | null
           airtable_source_record_id: string | null
           airtable_source_table_id: string | null
           canonical_startup_record_id: string | null
@@ -180,6 +182,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_category?: string | null
+          ai_nativity?: string | null
           airtable_source_record_id?: string | null
           airtable_source_table_id?: string | null
           canonical_startup_record_id?: string | null
@@ -197,6 +201,8 @@ export type Database = {
           verification_status?: string | null
         }
         Update: {
+          ai_category?: string | null
+          ai_nativity?: string | null
           airtable_source_record_id?: string | null
           airtable_source_table_id?: string | null
           canonical_startup_record_id?: string | null
@@ -832,6 +838,8 @@ export type Database = {
       }
       startups: {
         Row: {
+          ai_category: string | null
+          ai_nativity: string | null
           airtable_source_record_id: string | null
           airtable_source_table_id: string | null
           business_model: string | null
@@ -844,7 +852,13 @@ export type Database = {
           evidence_quality: string | null
           founded_year: number | null
           founder_background: string | null
+          funding_data_confidence: string | null
+          funding_data_note: string | null
+          funding_investors_reported: string | null
+          funding_source_date: string | null
+          funding_source_url: string | null
           funding_stage_verified: string | null
+          funding_total_reported_usd: number | null
           headquarters: string | null
           id: string
           investment_thesis: string | null
@@ -883,7 +897,15 @@ export type Database = {
           evidence_quality?: string | null
           founded_year?: number | null
           founder_background?: string | null
+          ai_category?: string | null
+          ai_nativity?: string | null
+          funding_data_confidence?: string | null
+          funding_data_note?: string | null
+          funding_investors_reported?: string | null
+          funding_source_date?: string | null
+          funding_source_url?: string | null
           funding_stage_verified?: string | null
+          funding_total_reported_usd?: number | null
           headquarters?: string | null
           id?: string
           investment_thesis?: string | null
@@ -921,7 +943,15 @@ export type Database = {
           evidence_quality?: string | null
           founded_year?: number | null
           founder_background?: string | null
+          ai_category?: string | null
+          ai_nativity?: string | null
+          funding_data_confidence?: string | null
+          funding_data_note?: string | null
+          funding_investors_reported?: string | null
+          funding_source_date?: string | null
+          funding_source_url?: string | null
           funding_stage_verified?: string | null
+          funding_total_reported_usd?: number | null
           headquarters?: string | null
           id?: string
           investment_thesis?: string | null
