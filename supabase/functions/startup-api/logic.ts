@@ -189,7 +189,7 @@ const TRACTION_CATEGORY_PATTERNS: Record<string, RegExp> = {
   growth: /\b(growth|grew|increased?|doubled|tripled|yoy|mom|month.on.month)\b/i,
   unit_economics: /\b(cac|ltv|gross margin|contribution margin|payback|cost per)\b/i,
   partnerships: /\b(partner(ship)?|partnered|integration|alliance|reseller)\b/i,
-  product_adoption: /\b(pilot|deployment|rollout|contract|launched|adopted|production)\b/i,
+  product_adoption: /\b(pilot|deploy(?:ed|ment|ments)|rollout|contract|launched|adopted|production)\b/i,
   other: /\b(traction|adoption|usage|customers?|users?)\b/i,
 };
 
