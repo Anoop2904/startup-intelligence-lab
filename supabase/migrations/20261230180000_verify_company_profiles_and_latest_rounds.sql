@@ -1,6 +1,6 @@
 -- Add verified company URLs, recent funding-round provenance and founder records.
 update public.startups
-set website='https://atomcrest.com',
+set website=null,
     ai_category='Industry AI',
     sub_sector='Industrial materials intelligence and process control',
     updated_at=now()
@@ -91,7 +91,7 @@ select s.id, 'Official company website describes the company and product: '||s.d
        s.website,'Official company website',true,now(),'Medium',
        'Primary company source. Product and founder claims remain company-reported unless independently corroborated.'
 from public.startups s
-where s.name in ('AtomCrest','CLARC AI','humanizetech.ai','Plutas.ai')
+where s.name in ('CLARC AI','humanizetech.ai','Plutas.ai')
 and not exists(select 1 from public.evidence e where e.startup_id=s.id and e.source_url=s.website);
 
 insert into public.evidence(startup_id,claim,source_url,source_type,company_reported,retrieved_at,confidence,notes)
