@@ -787,6 +787,7 @@ export default function RedesignedWorkspace() {
   const watchCount = effectiveDecisionsList.filter(d => d.decision === 'watchlist').length;
   const passCount = effectiveDecisionsList.filter(d => d.decision === 'passed').length;
   const aiCompanies = companies.filter(company => Boolean(String(company.ai_category || '').trim()) || String(company.sector || '').toLowerCase().includes('ai'));
+  const aiCategoryOptions = Array.from(new Set(aiCompanies.map(company => deriveAICategory(company)).filter(Boolean))).sort((a, b) => a === 'Consumer AI' ? -1 : b === 'Consumer AI' ? 1 : a.localeCompare(b));
   const inMandateCompanies = aiCompanies.filter(company => String(company.mandate_fit || '') === 'Core AI');
   const inMandateCount = inMandateCompanies.length;
   const adjacentCount = aiCompanies.filter(company => String(company.mandate_fit || '') === 'AI-Adjacent').length;
@@ -1601,19 +1602,7 @@ export default function RedesignedWorkspace() {
 
             <select aria-label="AI category" className="sil-compact-select" value={aiCategoryFilter} onChange={e => setAiCategoryFilter(e.target.value)}>
               <option value="">AI Focus: All</option>
-              <option value="Consumer AI">Consumer AI</option>
-              <option value="Enterprise AI">Enterprise AI</option>
-              <option value="Healthcare AI">Healthcare AI</option>
-              <option value="Fintech AI">Fintech AI</option>
-              <option value="Voice AI">Voice AI</option>
-              <option value="Developer Tools">Developer Tools</option>
-              <option value="AI Infrastructure">AI Infrastructure</option>
-              <option value="AI Research & Models">AI Research &amp; Models</option>
-              <option value="Media & Creativity AI">Media &amp; Creativity AI</option>
-              <option value="Marketing AI">Marketing AI</option>
-              <option value="Sales AI">Sales AI</option>
-              <option value="Productivity AI">Productivity AI</option>
-              <option value="Other AI">Other AI</option>
+              {aiCategoryOptions.map(category => <option key={category} value={category}>{category}</option>) }
             </select>
 
             <select aria-label="Thesis Fit" className="sil-compact-select" value={fitFilter} onChange={e => setFitFilter(e.target.value)}>
