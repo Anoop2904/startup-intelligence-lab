@@ -568,6 +568,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       estimated_cost_usd: estimatedCostUsd,
       pricing_basis: "gpt-6-luna standard input/output rates plus $0.01 per web search action; estimate, not an invoice"
     };
+    const profileSync = { evidence_added: 0, fields_updated: [] as string[] };
     const sourceContext = {
       publisher,
       article_title: articleTitle,
@@ -588,7 +589,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       targetStartupId = String(matchedStartup?.id ?? "");
     }
 
-    const profileSync = { evidence_added: 0, fields_updated: [] as string[] };
     if (targetStartupId && report.company_identity_status === "identified") {
       // Persist only claim-level evidence whose URL was actually returned by web search.
       // Unverified or unsupported claims remain in the report for review, not the evidence ledger.
