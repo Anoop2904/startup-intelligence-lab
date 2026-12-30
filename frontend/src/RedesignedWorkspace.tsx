@@ -2036,7 +2036,7 @@ export default function RedesignedWorkspace() {
               {typeof companyRecord.funding_data_note === 'string' && companyRecord.funding_data_note && (
                 <small>{companyRecord.funding_data_note}</small>
               )}
-              {typeof companyRecord.funding_source_url === 'string' && /^https?:\\/\\//i.test(companyRecord.funding_source_url) && (
+              {typeof companyRecord.funding_source_url === 'string' && (companyRecord.funding_source_url.startsWith('https://') || companyRecord.funding_source_url.startsWith('http://')) && (
                 <p><a href={companyRecord.funding_source_url} target="_blank" rel="noreferrer">Funding source <ExternalLink size={10}/></a></p>
               )}
             </section>
