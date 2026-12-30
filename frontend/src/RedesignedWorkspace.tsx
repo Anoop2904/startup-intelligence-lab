@@ -266,11 +266,16 @@ function deriveKeyRisk(company: Row): string {
   return 'Key risk not yet documented';
 }
 
+function isAICompany(company: Row): boolean {
+  return Boolean(String(company.ai_category || '').trim())
+    || String(company.sector || '').toLowerCase().includes('ai');
+}
+
 function deriveAICategory(company: Row): string {
   const explicit = String(company.ai_category || '').trim();
   if (explicit) return explicit;
   const text = [company.sub_sector, company.description, company.product_and_problem, company.sector].map(value => String(value || '')).join(' ').toLowerCase();
-  if (/consumer|companion|personal assistant|personal finance|wellness|wearable|tutor|learning app|brain games/.test(text)) return 'Consumer AI';
+  if (/consumer\\s*\\+\\s*ai|consumer ai|companion|personal assistant|personal finance|wellness|wearable|tutor|learning app|brain games/.test(text)) return 'Consumer AI';
   if (/health|medical|clinical|patient|diagnostic|hospital|pharma/.test(text)) return 'Healthcare AI';
   if (/fintech|finance|credit|loan|bank|insurance|payments/.test(text)) return 'Fintech AI';
   if (/voice|speech|conversational|call agent/.test(text)) return 'Voice AI';
@@ -739,7 +744,7 @@ export default function RedesignedWorkspace() {
   }, [companies]);
 
   const filteredCompanies = useMemo(() => {
-    let items = [...companies];
+    let items = companies.filter(isAICompany);
     if (query.trim()) {
       const needle = query.trim().toLowerCase();
       items = items.filter(company =>
@@ -749,7 +754,7 @@ export default function RedesignedWorkspace() {
       );
     }
     if (fitFilter) items = items.filter(c => String(c.mandate_fit || '') === fitFilter);
-    if (aiCategoryFilter) items = items.filter(c => deriveAICategory(c) === aiCategoryFilter);
+    if (aiCategoryFilter) items = items.filter(c => isAICompany(c) && deriveAICategory(c) === aiCategoryFilter);
     if (stageFilter) {
       items = items.filter(c => formatStageFunding(c).toLowerCase().includes(stageFilter.toLowerCase()));
     }
@@ -786,7 +791,7 @@ export default function RedesignedWorkspace() {
   const meetCount = effectiveDecisionsList.filter(d => d.decision === 'recommended_for_diligence').length;
   const watchCount = effectiveDecisionsList.filter(d => d.decision === 'watchlist').length;
   const passCount = effectiveDecisionsList.filter(d => d.decision === 'passed').length;
-  const aiCompanies = companies.filter(company => Boolean(String(company.ai_category || '').trim()) || String(company.sector || '').toLowerCase().includes('ai'));
+  const aiCompanies = companies.filter(isAICompany);
   const aiCategoryOptions = Array.from(new Set(aiCompanies.map(company => deriveAICategory(company)).filter(Boolean))).sort((a, b) => a === 'Consumer AI' ? -1 : b === 'Consumer AI' ? 1 : a.localeCompare(b));
   const inMandateCompanies = aiCompanies.filter(company => String(company.mandate_fit || '') === 'Core AI');
   const inMandateCount = inMandateCompanies.length;
@@ -1240,7 +1245,7 @@ export default function RedesignedWorkspace() {
           </div>
 
           <section className="sil-mandate-strip" aria-label="Investment mandate">
-            <div><span className="sil-mandate-eyebrow">Investment mandate</span><strong>India · AI-native companies</strong><p>Track AI-native businesses across consumer, enterprise, infrastructure and vertical applications. Consumer AI is available as a dedicated company filter.</p></div>
+            <div><span className="sil-mandate-eyebrow">Investment mandate</span><strong>India · AI companies</strong><p>Track AI-native and materially AI-enabled businesses across consumer, enterprise, infrastructure and vertical applications. Consumer AI is available as a dedicated filter.</p></div>
             <div className="sil-mandate-workflow"><span>Discover</span><b>→</b><span>Verify</span><b>→</b><span>Assess</span><b>→</b><span>Decide</span></div>
           </section>
 
@@ -1645,7 +1650,7 @@ export default function RedesignedWorkspace() {
           </section>
 
           <div className="sil-table-summary">
-            <span>Showing <b>{filteredCompanies.length.toLocaleString('en-IN')}</b> of <b>{companies.length.toLocaleString('en-IN')}</b> companies</span>
+            <span>Showing <b>{filteredCompanies.length.toLocaleString('en-IN')}</b> of <b>{aiCompanies.length.toLocaleString('en-IN')}</b> AI companies</span>
             <span>Click any row to open investment brief</span>
           </div>
 
