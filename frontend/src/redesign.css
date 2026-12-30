@@ -2040,3 +2040,256 @@ a { color: var(--accent); }
   line-height: 1.45;
   white-space: normal;
 }
+
+/* Compact hero so Worth your attention & below sections sit comfortably above the fold */
+.sil-home-hero.sil-home-hero-compact {
+  padding: 20px 26px;
+  margin: 2px 0 22px;
+  border-radius: 16px;
+}
+.sil-home-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sil-home-pill-stat {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #e4dce3;
+  background: rgba(255, 255, 255, 0.85);
+  color: #5E5A63;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sil-home-hero.sil-home-hero-compact h1 {
+  max-width: 720px;
+  margin: 8px 0 6px;
+  font-size: clamp(24px, 3vw, 35px);
+  line-height: 1.1;
+}
+.sil-home-hero.sil-home-hero-compact > p {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.sil-home-hero.sil-home-hero-compact .sil-home-search {
+  margin-top: 14px;
+  padding: 5px 6px 5px 14px;
+  max-width: 720px;
+}
+.sil-home-hero.sil-home-hero-compact .sil-home-search button {
+  padding: 9px 14px;
+}
+.sil-home-hero.sil-home-hero-compact .sil-home-search-hints {
+  margin-top: 10px;
+}
+
+/* Floating horizontal carousel window for Lightspeed Thesis Spotlight */
+.sil-float-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sil-float-btn {
+  padding: 5px 10px;
+  border: 1px solid #e4dce3;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #4A1D42;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sil-float-btn:hover {
+  background: #F4EEF3;
+  border-color: #d7c5d2;
+}
+.sil-float-window {
+  position: relative;
+  overflow: hidden;
+  padding: 6px 2px 10px;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 2%, #000 98%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 2%, #000 98%, transparent 100%);
+}
+.sil-float-track {
+  display: flex;
+  gap: 14px;
+  width: max-content;
+  animation: silFloatMarquee 48s linear infinite;
+  transition: transform 0.35s ease;
+}
+.sil-float-window:hover .sil-float-track,
+.sil-float-window:focus-within .sil-float-track,
+.sil-float-track.paused {
+  animation-play-state: paused;
+}
+.sil-float-card {
+  width: 326px;
+  flex: 0 0 326px;
+  min-height: 238px;
+  border-top: 3px solid #4A1D42;
+  box-shadow: 0 6px 18px rgba(47, 31, 43, 0.04);
+}
+.sil-ls-thesis-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #F4EEF3;
+  color: #4A1D42;
+  font-size: 10px;
+  font-weight: 700;
+}
+@keyframes silFloatMarquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sil-float-track {
+    animation: none;
+  }
+}
+
+/* Signals: clean Investor Context card replacing raw Extracted Source Evidence */
+.sil-signal-context {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid #4A1D42;
+  border-radius: 0 10px 10px 0;
+  background: #FAF8F5;
+}
+.sil-signal-context b {
+  display: block;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #4A1D42;
+  margin-bottom: 4px;
+}
+.sil-signal-context p {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.sil-signal-linked-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border: 1px solid #e4dce3;
+  border-radius: 9px;
+  background: #F4EEF3;
+}
+.sil-signal-linked-card span {
+  display: block;
+  font-size: 10.5px;
+  color: #5E5A63;
+}
+.sil-signal-linked-card b {
+  font-size: 13px;
+  color: #181619;
+}
+
+/* My Research IC Summary Strip & Controls */
+.sil-ic-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.sil-ic-stat {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  display: grid;
+  gap: 3px;
+}
+.sil-ic-stat span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+.sil-ic-stat b {
+  font-family: var(--serif);
+  font-size: 28px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.sil-ic-stat.meet b { color: var(--meet); }
+.sil-ic-stat.watch b { color: var(--watch); }
+.sil-ic-stat.pass b { color: var(--pass); }
+.sil-ic-stat small {
+  font-size: 11px;
+  color: var(--text-2);
+}
+.sil-ic-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.sil-ic-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sil-ic-pills button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sil-ic-pills button.active {
+  background: #4A1D42;
+  border-color: #4A1D42;
+  color: #ffffff;
+}
+.sil-shortlist-columns.single {
+  grid-template-columns: minmax(0, 680px);
+}
+.sil-card-move-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+.sil-card-move-row span {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.sil-card-move-row button {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sil-card-move-row button:hover {
+  background: #F4EEF3;
+  border-color: #4A1D42;
+  color: #4A1D42;
+}
+@media (max-width: 760px) {
+  .sil-ic-strip { grid-template-columns: 1fr; }
+  .sil-float-card { width: 285px; flex: 0 0 285px; }
+}
+
