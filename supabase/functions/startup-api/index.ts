@@ -488,7 +488,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   if (req.method === "GET" && path === "/api/startups") {
-    const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
+    const limit = safeInteger(url.searchParams.get("limit"), 250, 1, 500);
     const offset = safeInteger(url.searchParams.get("offset"), 0, 0, 1_000_000);
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
     let query = admin.from("startups").select(
@@ -497,6 +497,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
     if (q) query = query.ilike("name", `%${q}%`);
     const { data, error, count } = await query
+      .order("evidence_count", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
       .range(offset, offset + limit - 1);
     if (error) {

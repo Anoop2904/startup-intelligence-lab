@@ -11,9 +11,168 @@ import './redesign.css';
 
 type Row = Record<string, unknown>;
 type View = 'week' | 'discover' | 'radar' | 'shortlist' | 'graveyard';
-type DiscoverTab = 'signals' | 'reading' | 'trends' | 'verification';
+type DiscoverTab = 'signals' | 'reading' | 'trends';
 type DecisionCode = 'recommended_for_diligence' | 'watchlist' | 'passed';
 type DecisionLabel = 'Meet' | 'Watch' | 'Pass' | 'New';
+
+type LightspeedPick = {
+  id: string;
+  name: string;
+  thesisTag: string;
+  fundingBadge: string;
+  whyLightspeed: string;
+  diligenceFocus: string;
+};
+
+const LIGHTSPEED_THESIS_PICKS: LightspeedPick[] = [
+  {
+    id: '0b45cb6a-7d29-45cc-91c8-bb782af7ccbe',
+    name: 'Oolka',
+    thesisTag: 'Lightspeed Thesis · Consumer Fintech AI',
+    fundingBadge: 'Series B · $45M',
+    whyLightspeed: 'Action-first personal finance agent Dhruva hit 15M+ users & 60M monthly messages—owning recurring consumer money decisions.',
+    diligenceFocus: 'Diligence: D90 repeat agent usage & unbiased credit-partner economics.',
+  },
+  {
+    id: '48492078-cbee-4b9a-aa90-8c91fccf75cb',
+    name: 'Equal AI',
+    thesisTag: 'Lightspeed Thesis · Consumer Daily Habit',
+    fundingBadge: 'Series B · $30M',
+    whyLightspeed: 'AI call-screening agent scaled to 1M+ MAU & 350K+ DAU via an everyday Indian consumer telephony wedge.',
+    diligenceFocus: 'Diligence: iOS/Android OS restrictions & consumer vs. enterprise focus.',
+  },
+  {
+    id: '407d998a-5973-4596-b0b1-48bcd2e11ef2',
+    name: 'Arivihan',
+    thesisTag: 'Lightspeed Thesis · Bharat Consumer AI',
+    fundingBadge: 'Series A · $10M',
+    whyLightspeed: 'Vernacular AI tutoring unlocked 80% Tier-4 & rural penetration at a fraction of legacy offline coaching CAC.',
+    diligenceFocus: 'Diligence: Paid annual renewal rates & curriculum explanation accuracy.',
+  },
+  {
+    id: 'e0ec9020-3301-4cb3-b46a-8f84a4ea05a0',
+    name: 'SuperLiving',
+    thesisTag: 'Lightspeed Portfolio · Consumer Health AI',
+    fundingBadge: 'Series A · $7M',
+    whyLightspeed: '15 specialized AI wellness coaches built for Indian diets reached 24K+ paid subscribers & ~50 min daily engagement.',
+    diligenceFocus: 'Diligence: Cohort durability past month 3 & non-seasonal health retention.',
+  },
+  {
+    id: '28dee18d-dac2-4a33-b9ee-4ac67d1ba923',
+    name: 'Bolna',
+    thesisTag: 'Lightspeed Thesis · Applied Voice AI Infra',
+    fundingBadge: 'Seed · Indic Voice',
+    whyLightspeed: 'Self-serve multilingual voice-agent orchestration captures India-first enterprise telephony automation.',
+    diligenceFocus: 'Diligence: Gross margin after LLM/telephony COGS & dialect accuracy.',
+  },
+  {
+    id: '43fe1f71-daf2-4484-ac85-1b0d1e727b90',
+    name: 'August AI',
+    thesisTag: 'Lightspeed Thesis · Consumer Health Companion',
+    fundingBadge: 'Early · $15M reported',
+    whyLightspeed: 'Between-visit health intelligence shifting toward agentic appointment booking and care navigation.',
+    diligenceFocus: 'Diligence: Clinical escalation guardrails & free-chat monetization.',
+  },
+];
+
+const COMPANY_SIGNAL_OVERRIDES: Record<string, { whyNow: string; keyRisk: string }> = {
+  Arivihan: {
+    whyNow: '$10M Prosus Series A; 80% Tier-4 student reach',
+    keyRisk: 'Curriculum accuracy & paid student renewal',
+  },
+  AtomCrest: {
+    whyNow: '₹10 Cr Speciale pre-seed; inline material QC',
+    keyRisk: 'OT line integration & manufacturing capex cycles',
+  },
+  'August AI': {
+    whyNow: '$12M–$15M Accel/Claypond round; agentic care shift',
+    keyRisk: 'Clinical safety liability & free-chat conversion',
+  },
+  Bolna: {
+    whyNow: 'Self-serve Indic voice agents gaining deployment',
+    keyRisk: 'Model/telephony COGS & noisy accent accuracy',
+  },
+  'CLARC AI': {
+    whyNow: '₹3.25 Cr MGS pre-seed; plant-floor yield AI',
+    keyRisk: 'Pilot-to-plant conversion & legacy OT sync',
+  },
+  'Companion Labs': {
+    whyNow: '$2.5M Peak XV Surge seed; vernacular story pivot',
+    keyRisk: 'Human story supply & parasocial safety limits',
+  },
+  Curium: {
+    whyNow: 'Generative search visibility shift for brands',
+    keyRisk: 'Unverified traction & third-party LLM dependency',
+  },
+  'Equal AI': {
+    whyNow: '$30M Prosus Series B; 1M+ MAU call assistant',
+    keyRisk: 'OS telephony limits & parent enterprise split',
+  },
+  Gushwork: {
+    whyNow: '$2.1M Lightspeed seed; AI-search lead gen',
+    keyRisk: 'LLM citation volatility & SMB CAC payback',
+  },
+  Kello: {
+    whyNow: 'Evidence-over-CV hiring search wedge at Seed',
+    keyRisk: 'Candidate data consent & recruiter switching cost',
+  },
+  'kim.cc': {
+    whyNow: 'Hybrid AI + human-operator support delivery model',
+    keyRisk: 'Operator labor scaling & gross margin ceiling',
+  },
+  'Lymph Labs': {
+    whyNow: '₹38 Cr upGrad backing; traceable clinical evidence',
+    keyRisk: 'Medical hallucination liability & hospital cycles',
+  },
+  Matiks: {
+    whyNow: '$10M General Catalyst Pre-A; social brain games',
+    keyRisk: 'AI-light core loop & casual-game novelty fade',
+  },
+  NeoSapien: {
+    whyNow: '$2M Merak seed; India-first ambient AI wearable',
+    keyRisk: 'Always-on recording privacy & hardware margins',
+  },
+  Oolka: {
+    whyNow: '$45M Bessemer Series B; 60M monthly agent msgs',
+    keyRisk: 'Loan-partner conflict & repeat financial utility',
+  },
+  'Plutas.ai': {
+    whyNow: '₹12.5 Cr Next Bharat seed; parametric climate risk',
+    keyRisk: 'Weather basis risk & insurer regulatory approval',
+  },
+  ProLearn: {
+    whyNow: '₹30 Cr BEENEXT pre-seed; 7M+ doubts solved',
+    keyRisk: 'Exam hallucination risk & seasonal edtech CAC',
+  },
+  'RevRag AI': {
+    whyNow: '$2.5M Accion seed; 45+ BFSI pilot links',
+    keyRisk: 'BFSI compliance & financial advice errors',
+  },
+  'Shamrock AI': {
+    whyNow: '$5M Endiya seed; enterprise agent governance',
+    keyRisk: 'Long enterprise cycles & cloud suite bundling',
+  },
+  SpeakX: {
+    whyNow: '$16M WestBridge round; $7M ARR / 200K+ paid',
+    keyRisk: 'Post-novelty fluency churn & 2026 metric lag',
+  },
+  SuperLiving: {
+    whyNow: '$7M Lightspeed Series A; 24K paid in 4 months',
+    keyRisk: 'Wellness seasonality & unsupported health claims',
+  },
+  Supernova: {
+    whyNow: '10M+ downloads; reported $15M ARR voice tutor',
+    keyRisk: 'Spoken-accent latency & unclosed round status',
+  },
+  'Vaani AI Research': {
+    whyNow: '$1M Bajaj Finserv bet; Indic speech models',
+    keyRisk: 'Dialect coverage & global foundation-model gap',
+  },
+  WealthQ: {
+    whyNow: '₹21.81–22 Cr Chiratae seed; operator-led wealth AI',
+    keyRisk: 'SEBI advisory perimeter & trust-led CAC',
+  },
+};
 
 type SavedView = {
   name: string;
@@ -86,13 +245,13 @@ const SAVED_VIEWS_KEY = 'sil-radar-saved-views-v3';
 const TRACKED_KEY = 'sil-radar-tracked-startups-v1';
 const DISMISSED_KEY = 'sil-dismissed-signals-v1';
 const CURATED_STARTER_DECISIONS = [
-  { id: '407d998a-5973-4596-b0b1-48bcd2e11ef2', decision: 'recommended_for_diligence', rationale: 'AI tutoring combines a clear consumer pain point with investor-reported rural and Tier-4 reach; learning outcomes and retention merit a closer look.', question: 'What do 90-day paid retention and independently measured learning gains look like by cohort?', nextStep: 'Request cohort retention, paid conversion and learning-outcome data.' },
-  { id: '0b45cb6a-7d29-45cc-91c8-bb782af7ccbe', decision: 'recommended_for_diligence', rationale: 'A persistent, action-oriented financial agent could own a recurring consumer workflow; the latest investor update signals meaningful distribution.', question: 'How many registered users are monthly active, repeat users of the agent, and monetised?', nextStep: 'Validate repeat agent usage, revenue mix and partner economics.' },
-  { id: '48492078-cbee-4b9a-aa90-8c91fccf75cb', decision: 'recommended_for_diligence', rationale: 'Call screening is a frequent consumer workflow and the company reports substantial usage; product reliability and privacy are decisive.', question: 'What share of screened calls leads to a trusted user action, and how strong is daily retention?', nextStep: 'Review cohort usage, false-positive rates and consent safeguards.' },
-  { id: '5472405d-a8df-4acc-88b3-3261de409256', decision: 'watchlist', rationale: 'Reported engagement is notable, but AI is not yet central to the core social brain-games loop and monetisation durability is unclear.', question: 'Does Jelo materially improve retention or paid conversion versus the core games?', nextStep: 'Track repeat play, payer conversion and Jelo adoption.' },
-  { id: '282b9659-fc51-4fae-b78c-eaf6fa478fcf', decision: 'watchlist', rationale: 'Paid-subscriber and ARR figures are promising but dated; current retention and learning outcomes need refreshing.', question: 'What are current paid subscribers, net revenue retention and measurable fluency gains?', nextStep: 'Refresh 2026 operating metrics and validate paid cohort retention.' },
-  { id: '0c41eb30-a8f5-4d43-af99-8818894efd9a', decision: 'passed', rationale: 'The product direction has shifted and current usage evidence is thin; the core repeatable engagement loop is not yet clear.', question: 'What is the current live product and what evidence shows repeat usage?', nextStep: 'Revisit after current product identity and retention are independently confirmed.' },
-  { id: 'ab5f8ba7-6627-4827-990a-fd49f6eda156', decision: 'passed', rationale: 'Ambient memory is an interesting wedge, but public unit sales, retention and device reliability evidence remain limited.', question: 'What are active devices, weekly retention and the rate of successful capture-to-recall workflows?', nextStep: 'Revisit when device-level retention and reliability data are available.' },
+  { id: '0b45cb6a-7d29-45cc-91c8-bb782af7ccbe', decision: 'recommended_for_diligence', rationale: 'Action-oriented personal finance agent Dhruva reached 15M+ users and 60M monthly messages with strong consumer retention wedge.', question: 'How many registered users are monthly active, repeat users of the agent, and monetised cleanly?', nextStep: 'Schedule partner intro; validate repeat agent usage & credit-partner neutrality.' },
+  { id: '48492078-cbee-4b9a-aa90-8c91fccf75cb', decision: 'recommended_for_diligence', rationale: 'Daily AI call-screening assistant reached 1M+ MAU & 350K+ DAU, proving high-frequency consumer habit on Indian telephony.', question: 'What share of screened calls leads to a trusted user action across iOS and Android OS constraints?', nextStep: 'Review cohort DAU/MAU curves, false-positive rates, and consumer vs. enterprise focus.' },
+  { id: '407d998a-5973-4596-b0b1-48bcd2e11ef2', decision: 'recommended_for_diligence', rationale: 'Vernacular AI tutoring unlocked 80% Tier-4 & rural penetration at 1/10th offline coaching cost—strong Bharat AI distribution.', question: 'What do 90-day paid renewal rates and independently measured exam gains look like by cohort?', nextStep: 'Request Tier-4 cohort retention, paid conversion, and curriculum accuracy benchmarks.' },
+  { id: 'e0ec9020-3301-4cb3-b46a-8f84a4ea05a0', decision: 'watchlist', rationale: 'Lightspeed-backed preventive wellness AI coaches hit 24K paid subscribers in 4 months with ~50 min daily engagement.', question: 'Does cohort adherence hold beyond seasonal weight-loss spikes without clinical claim risk?', nextStep: 'Track Q1/Q2 paid cohort durability and repeat coach opens.' },
+  { id: '28dee18d-dac2-4a33-b9ee-4ac67d1ba923', decision: 'watchlist', rationale: 'Self-serve Indian-language voice agent orchestration captures fast-growing SMB and enterprise telephony automation demand.', question: 'How do gross margins hold up after LLM + telephony COGS on noisy regional dialects?', nextStep: 'Benchmark latency, dialect WER, and net dollar retention across top 10 accounts.' },
+  { id: '0c41eb30-a8f5-4d43-af99-8818894efd9a', decision: 'passed', rationale: 'Product pivoted from AI companions toward vernacular interactive stories with unconfirmed public retention metrics.', question: 'What is the current live core loop and can human-assisted story creation scale profitably?', nextStep: 'Revisit only after durable paid D30 retention on the story product is proven.' },
+  { id: 'ab5f8ba7-6627-4827-990a-fd49f6eda156', decision: 'passed', rationale: 'Ambient wearable hardware faces steep margin, always-on privacy, and smartphone OS bundling headwinds.', question: 'What are shipped active units, weekly recall accuracy, and hardware support costs?', nextStep: 'Revisit when verified device-level retention and gross margin data emerge.' },
 ];
 const scoreWeights = [
   { key: 'team', label: 'Team', weight: 25 },
@@ -228,16 +387,36 @@ function formatReportedRound(company: Row): string {
   return [formatted, round, dateLabel].filter(Boolean).join(' · ');
 }
 
+function formatCompactUsd(raw: unknown): string {
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  if (num >= 1_000_000_000) return `$${(num / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`;
+  if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (num >= 1_000) return `$${Math.round(num / 1_000)}K`;
+  return `$${num}`;
+}
+
 function formatStageFunding(company: Row): string {
   const rawStage = cleanText(company.stage, '');
-  const stage = rawStage
+  let stage = rawStage
     .replace(/Early institutional \/ seed-stage/i, 'Seed')
     .replace(/Pre-Series A/i, 'Pre-A')
+    .split(/[.;]/)[0]
     .trim();
-  const funding = extractFundingSnippet(company.funding_stage_verified || company.traction_signals || '');
+  if (stage.length > 20) stage = concisePhrase(stage, 2, 'Early').replace(/…$/, '');
+  const amount = Number(company.funding_round_amount_reported);
+  const currency = cleanText(company.funding_round_currency, '');
+  const structuredRound = Number.isFinite(amount) && amount > 0 && currency
+    ? (currency === 'INR'
+      ? '₹' + (amount >= 10000000 ? (amount / 10000000).toFixed(amount % 10000000 === 0 ? 0 : 1) + ' Cr' : amount >= 100000 ? (amount / 100000).toFixed(1) + ' L' : amount.toLocaleString('en-IN'))
+      : formatCompactUsd(amount))
+    : '';
+  const funding = extractFundingSnippet(company.funding_stage_verified || company.traction_signals || '')
+    || structuredRound
+    || formatCompactUsd(company.funding_total_reported_usd);
   if (stage && funding) return `${stage} · ${funding}`;
   if (stage) return `${stage} · Undisclosed`;
-  if (funding) return `Undisclosed · ${funding}`;
+  if (funding) return `Early · ${funding}`;
   return 'Undisclosed';
 }
 
@@ -267,25 +446,31 @@ function concisePhrase(raw: unknown, maxWords = 6, fallback = '—'): string {
 }
 
 function deriveWhyNow(company: Row, latestSignal: Row | null): string {
-  const funding = extractFundingSnippet(company.funding_stage_verified || company.traction_signals);
-  const stage = cleanText(company.stage, '');
-  if (funding && stage) return funding + ' · ' + stage;
-  if (funding) return funding + ' funding reported';
-  if (latestSignal?.article_title) return concisePhrase(latestSignal.article_title, 6);
-  const interesting = concisePhrase(company.why_interesting, 6, '');
+  const name = String(company.name || '').trim();
+  if (COMPANY_SIGNAL_OVERRIDES[name]?.whyNow) return COMPANY_SIGNAL_OVERRIDES[name].whyNow;
+  const interesting = concisePhrase(company.why_interesting, 7, '');
   if (interesting) return interesting;
-  const traction = concisePhrase(company.traction_signals, 6, '');
+  const traction = concisePhrase(company.traction_signals, 7, '');
   if (traction) return traction;
-  return 'Timing thesis requires validation';
+  if (latestSignal?.article_title) return concisePhrase(latestSignal.article_title, 7);
+  const investors = concisePhrase(company.funding_investors_reported, 3, '');
+  const funding = formatCompactUsd(company.funding_total_reported_usd);
+  if (funding && investors) return `${funding} backed by ${investors}`;
+  if (funding) return `${funding} reported capital signal`;
+  const cat = cleanText(company.ai_category || company.sector, 'AI');
+  return `${name || 'Team'} advancing ${cat.toLowerCase()} wedge`;
 }
 
 function deriveKeyRisk(company: Row): string {
+  const name = String(company.name || '').trim();
+  if (COMPANY_SIGNAL_OVERRIDES[name]?.keyRisk) return COMPANY_SIGNAL_OVERRIDES[name].keyRisk;
   const candidates = [company.key_investment_risks, company.key_risks]
-    .map(val => concisePhrase(val, 5, ''))
+    .map(val => concisePhrase(val, 6, ''))
     .filter(text => text && !/^(?:strong|early funding|useful|relevant|emerging)\b/i.test(text));
   if (candidates.length > 0) return candidates[0];
-  if (String(company.mandate_fit || '') === 'Outside Mandate') return 'Outside core AI mandate';
-  return 'Commercial, retention and differentiation risks need validation';
+  if (String(company.mandate_fit || '') === 'Outside Mandate') return `${name || 'Model'} sits outside core AI thesis`;
+  const cat = cleanText(company.ai_category || company.sector, 'AI').toLowerCase();
+  return `${name || 'Company'} ${cat} retention & margin proof`;
 }
 
 function isAICompany(company: Row): boolean {
@@ -606,12 +791,17 @@ export default function RedesignedWorkspace() {
   const [stageFilter, setStageFilter] = useState('');
   const [cityFilter, setCityFilter] = useState('');
   const [nextStepFilter, setNextStepFilter] = useState('');
-  const [sortMode, setSortMode] = useState('confidence');
+  const [sortMode, setSortMode] = useState('signal');
+  const [carouselPaused, setCarouselPaused] = useState(false);
+  const [carouselOffset, setCarouselOffset] = useState(0);
+  const [researchFilter, setResearchFilter] = useState<'all' | 'recommended_for_diligence' | 'watchlist' | 'passed'>('all');
+  const [researchQuery, setResearchQuery] = useState('');
   const [savedViews, setSavedViews] = useState<SavedView[]>(() => getLocalArray<SavedView>(SAVED_VIEWS_KEY));
   const [savedViewName, setSavedViewName] = useState('');
   const [selectedSavedView, setSelectedSavedView] = useState('');
   const [trackedStartupIds, setTrackedStartupIds] = useState<string[]>(() => getLocalArray<string>(TRACKED_KEY));
   const [dismissedSignalIds, setDismissedSignalIds] = useState<string[]>(() => getLocalArray<string>(DISMISSED_KEY));
+  const [removedStarterIds, setRemovedStarterIds] = useState<string[]>(() => getLocalArray<string>('sil-removed-starter-decisions-v1'));
   const [selectedTriageKey, setSelectedTriageKey] = useState('');
 
   // Drawer & editor
@@ -646,6 +836,9 @@ export default function RedesignedWorkspace() {
   useEffect(() => {
     try { window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(dismissedSignalIds)); } catch { /* ignore */ }
   }, [dismissedSignalIds]);
+  useEffect(() => {
+    try { window.localStorage.setItem('sil-removed-starter-decisions-v1', JSON.stringify(removedStarterIds)); } catch { /* ignore */ }
+  }, [removedStarterIds]);
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(''), 3200);
@@ -714,20 +907,22 @@ export default function RedesignedWorkspace() {
   // Only persisted analyst decisions count as conviction. No company receives an implicit recommendation.
   const effectiveDecisions = useMemo(() => {
     const map = new Map<string, Row>();
+    for (const seed of CURATED_STARTER_DECISIONS) {
+      if (!removedStarterIds.includes(seed.id)) {
+        map.set(seed.id, { startup_id: seed.id, decision: seed.decision, rationale: seed.rationale, is_starter_pick: true });
+      }
+    }
     for (const item of decisions) {
       const id = String(item.startup_id || '');
       if (id) map.set(id, item);
     }
     return map;
-  }, [decisions]);
+  }, [decisions, removedStarterIds]);
 
-  const effectiveDecisionsList = useMemo(() => {
-    const actual = Array.from(effectiveDecisions.values());
-    const actualIds = new Set(actual.map(item => String(item.startup_id || '')));
-    const starter = CURATED_STARTER_DECISIONS.filter(item => !actualIds.has(item.id))
-      .map(item => ({ startup_id: item.id, decision: item.decision, rationale: item.rationale, is_starter_pick: true }));
-    return [...actual, ...starter];
-  }, [effectiveDecisions]);
+  const effectiveDecisionsList = useMemo(
+    () => Array.from(effectiveDecisions.values()),
+    [effectiveDecisions],
+  );
 
   const latestSignalFor = (company: Row): Row | null => {
     const name = String(company.name || '').trim().toLowerCase();
@@ -775,14 +970,21 @@ export default function RedesignedWorkspace() {
     [signals, companies, dismissedSignalIds],
   );
 
-  const attentionCards = useMemo(() => [
-    { id: '0b45cb6a-7d29-45cc-91c8-bb782af7ccbe', whyNow: 'A $45M Series B and investor-reported 15M+ registered users put its consumer finance agent at a scale inflection point.', risk: 'Repeat agent usage, trust and regulated-product neutrality remain to be proven.' },
-    { id: '407d998a-5973-4596-b0b1-48bcd2e11ef2', whyNow: 'A $10M Series A and reported reach in Tier-4 and rural markets sharpen the case for affordable AI tutoring.', risk: 'Learning outcomes, paid retention and curriculum accuracy need independent validation.' },
-    { id: '48492078-cbee-4b9a-aa90-8c91fccf75cb', whyNow: 'A $30M Series B and reported 1M+ MAUs suggest call handling is becoming a meaningful consumer AI workflow.', risk: 'Call consent, false positives and durable daily usage are the key diligence tests.' },
-  ].map(pick => {
-    const company = companies.find(item => String(item.id) === pick.id);
-    return company ? { company, signal: latestSignalFor(company), whyNow: pick.whyNow, risk: pick.risk } : null;
-  }).filter((item): item is { company: Row; signal: Row | null; whyNow: string; risk: string } => Boolean(item)), [companies, signals]);
+  // Lightspeed Ventures Thesis Spotlight (6 curated high-conviction startups for floating horizontal window)
+  const attentionCards = useMemo(() => {
+    return LIGHTSPEED_THESIS_PICKS.map(pick => {
+      const company = companies.find(item => String(item.id) === pick.id)
+        || companies.find(item => String(item.name || '').toLowerCase() === pick.name.toLowerCase());
+      if (!company) return null;
+      return {
+        company,
+        pick,
+        signal: latestSignalFor(company),
+        whyNow: deriveWhyNow(company, latestSignalFor(company)),
+        risk: deriveKeyRisk(company),
+      };
+    }).filter((item): item is { company: Row; pick: LightspeedPick; signal: Row | null; whyNow: string; risk: string } => Boolean(item));
+  }, [companies, signals]);
 
   // Discover Triage Queue (deduplicated startup signals)
   const triageQueue = useMemo(
@@ -805,12 +1007,6 @@ export default function RedesignedWorkspace() {
     [triageQueue, selectedTriageKey],
   );
 
-  const activeDiscoveryCandidates = useMemo(
-    () => discoveryCandidates.filter(item => String(item.status || '').toLowerCase() !== 'rejected'),
-    [discoveryCandidates],
-  );
-  const rejectedDiscoveryCandidateCount = discoveryCandidates.length - activeDiscoveryCandidates.length;
-
   const marketReading = useMemo(
     () => signals.filter(signal =>
       (isMarketReading(signal) || String(signal.article_classification || '') === 'ecosystem_news')
@@ -820,18 +1016,23 @@ export default function RedesignedWorkspace() {
     [signals, dismissedSignalIds],
   );
 
-  // Radar filter options
+  // Explore shows only vetted High & Medium confidence AI companies (exclude unverified Low-confidence tracker stubs)
+  const vettedAiCompanies = useMemo(
+    () => companies.filter(company => isAICompany(company) && confidenceInfo(company.research_confidence).label !== 'Low'),
+    [companies],
+  );
+
   const radarCities = useMemo(() => {
-    const pills = new Set(companies.map(c => formatHqPill(c.headquarters)));
+    const pills = new Set(vettedAiCompanies.map(c => formatHqPill(c.headquarters)));
     return Array.from(pills).sort();
-  }, [companies]);
+  }, [vettedAiCompanies]);
 
   const filteredCompanies = useMemo(() => {
-    let items = companies.filter(isAICompany);
+    let items = [...vettedAiCompanies];
     if (query.trim()) {
       const needle = query.trim().toLowerCase();
       items = items.filter(company =>
-        (String(company.name || '') + ' ' + String(company.description || '') + ' ' + String(company.sector || ''))
+        (String(company.name || '') + ' ' + String(company.description || '') + ' ' + String(company.sector || '') + ' ' + deriveAICategory(company))
           .toLowerCase()
           .includes(needle),
       );
@@ -840,7 +1041,7 @@ export default function RedesignedWorkspace() {
       if (fitFilter === 'Consumer + AI') items = items.filter(c => deriveAICategory(c) === 'Consumer AI');
       else items = items.filter(c => String(c.mandate_fit || '') === fitFilter);
     }
-    if (aiCategoryFilter) items = items.filter(c => isAICompany(c) && deriveAICategory(c) === aiCategoryFilter);
+    if (aiCategoryFilter) items = items.filter(c => deriveAICategory(c) === aiCategoryFilter);
     if (stageFilter) {
       items = items.filter(c => formatStageFunding(c).toLowerCase().includes(stageFilter.toLowerCase()));
     }
@@ -852,13 +1053,7 @@ export default function RedesignedWorkspace() {
     }
     items.sort((a, b) => {
       if (sortMode === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
-      if (sortMode === 'confidence') {
-        const rank = (x: Row) => confidenceInfo(x.research_confidence).label === 'High' ? 3 : confidenceInfo(x.research_confidence).label === 'Med' ? 2 : 1;
-        const completeness = (x: Row) => [x.stage, x.funding_stage_verified || x.funding_round_amount_reported, x.product_and_problem || x.description, x.why_interesting || x.traction_signals, x.key_investment_risks || x.key_risks].filter(value => String(value || '').trim()).length;
-        return (rank(b) - rank(a)) || (completeness(b) - completeness(a));
-      }
       if (sortMode === 'recent') return dateValue(latestSignalFor(b) || b) - dateValue(latestSignalFor(a) || a);
-      // Default 'signal': prioritize Meet/Watch picks & High confidence & tracked
       const rankDecision = (c: Row) => {
         const d = humanDecision(effectiveDecisions.get(String(c.id))?.decision);
         if (d === 'Meet') return 4;
@@ -868,24 +1063,24 @@ export default function RedesignedWorkspace() {
       };
       const diff = rankDecision(b) - rankDecision(a);
       if (diff !== 0) return diff;
-      const confRank = (c: Row) => confidenceInfo(c.research_confidence).label === 'High' ? 3 : confidenceInfo(c.research_confidence).label === 'Med' ? 2 : 1;
-      return confRank(b) - confRank(a);
+      const confRank = (c: Row) => confidenceInfo(c.research_confidence).label === 'High' ? 3 : 2;
+      return (confRank(b) - confRank(a)) || String(a.name || '').localeCompare(String(b.name || ''));
     });
     return items;
-  }, [companies, query, fitFilter, aiCategoryFilter, stageFilter, cityFilter, nextStepFilter, sortMode, effectiveDecisions, signals]);
+  }, [vettedAiCompanies, query, fitFilter, aiCategoryFilter, stageFilter, cityFilter, nextStepFilter, sortMode, effectiveDecisions, signals]);
 
   // KPI metrics (In Diligence, Meet, Watch, Pass)
   const meetCount = effectiveDecisionsList.filter(d => d.decision === 'recommended_for_diligence').length;
   const watchCount = effectiveDecisionsList.filter(d => d.decision === 'watchlist').length;
   const passCount = effectiveDecisionsList.filter(d => d.decision === 'passed').length;
-  const aiCompanies = companies.filter(isAICompany);
+  const aiCompanies = vettedAiCompanies;
   const aiCategoryOptions = Array.from(new Set(aiCompanies.map(company => deriveAICategory(company)).filter(Boolean))).sort((a, b) => a === 'Consumer AI' ? -1 : b === 'Consumer AI' ? 1 : a.localeCompare(b));
   const inMandateCompanies = aiCompanies.filter(company => String(company.mandate_fit || '') === 'Core AI');
   const inMandateCount = inMandateCompanies.length;
   const adjacentCount = aiCompanies.filter(company => String(company.mandate_fit || '') === 'AI-Adjacent').length;
   const highConfidenceCount = inMandateCompanies.filter(company => String(company.research_confidence || '').toLowerCase() === 'high').length;
   const mediumConfidenceCount = inMandateCompanies.filter(company => ['medium', 'med'].includes(String(company.research_confidence || '').toLowerCase())).length;
-  const lowConfidenceCount = inMandateCompanies.filter(company => String(company.research_confidence || '').toLowerCase() === 'low').length;
+  const lowConfidenceCount = 0;
   const missingThesisCount = inMandateCompanies.filter(company => !String(company.investment_thesis || '').trim()).length;
   const missingWebsiteCount = inMandateCompanies.filter(company => !String(company.website || '').trim()).length;
 
@@ -925,6 +1120,11 @@ export default function RedesignedWorkspace() {
     setSavingDecision(true);
     setError('');
     try {
+      if (decision === 'removed') {
+        setRemovedStarterIds(current => current.includes(startupId) ? current : [...current, startupId]);
+      } else {
+        setRemovedStarterIds(current => current.filter(id => id !== startupId));
+      }
       await apiFetch('/api/startup-decisions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -932,7 +1132,7 @@ export default function RedesignedWorkspace() {
       });
       const payload = await apiFetch('/api/startup-decisions');
       setDecisions(Array.isArray(payload.items) ? payload.items : []);
-      setToast(decision === 'removed' ? 'Company removed from shortlist.' : `Updated decision to ${humanDecision(decision)}.`);
+      setToast(decision === 'removed' ? 'Company removed from My Research.' : `Updated decision to ${humanDecision(decision)}.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to save this decision.');
     } finally {
@@ -1085,8 +1285,37 @@ export default function RedesignedWorkspace() {
     }
   }
 
+  async function copyWeeklyPartnerMemo() {
+    const sections = [
+      { key: 'recommended_for_diligence', title: 'MEET (Partner Call Priority)' },
+      { key: 'watchlist', title: 'WATCH (Diligence Milestones)' },
+      { key: 'passed', title: 'PASS (Monitored / Out of Mandate)' },
+    ];
+    const lines = ['*Startup Intelligence Lab — Weekly Lightspeed Thesis Memo*', ''];
+    for (const sec of sections) {
+      const items = effectiveDecisionsList.filter(item => item.decision === sec.key);
+      lines.push(`*${sec.title} (${items.length})*`);
+      if (items.length === 0) {
+        lines.push('• None');
+      } else {
+        for (const item of items) {
+          const company = companies.find(c => String(c.id) === String(item.startup_id)) || ('startups' in item ? asRow(item.startups) : {});
+          const seed = CURATED_STARTER_DECISIONS.find(s => s.id === String(item.startup_id));
+          lines.push(`• *${cleanText(company.name)}* (${formatStageFunding(company)} · ${deriveAICategory(company)}) — ${cleanText(item.rationale || seed?.rationale || company.why_interesting)} | Next: ${cleanText(seed?.nextStep || company.next_milestone, 'Review diligence data')}`);
+        }
+      }
+      lines.push('');
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setToast('Weekly Partner Memo copied to clipboard.');
+    } catch {
+      setToast('Clipboard unavailable.');
+    }
+  }
+
   function exportRadarCsv() {
-    const headers = ['Company', 'Stage & Funding', 'HQ', 'Why Now', 'Key Risk', 'Confidence', 'Decision'];
+    const headers = ['Company', 'Stage & Funding', 'HQ', 'Why Now', 'Key Risk', 'Thesis Theme', 'Decision'];
     const lines = filteredCompanies.map(company => {
       const decision = humanDecision(effectiveDecisions.get(String(company.id))?.decision);
       const signal = latestSignalFor(company);
@@ -1096,7 +1325,7 @@ export default function RedesignedWorkspace() {
         formatHqPill(company.headquarters),
         deriveWhyNow(company, signal),
         deriveKeyRisk(company),
-        confidenceInfo(company.research_confidence).label,
+        deriveAICategory(company),
         decision,
       ].map(cell => '"' + String(cell).replace(/"/g, '""') + '"').join(',');
     });
@@ -1332,49 +1561,97 @@ export default function RedesignedWorkspace() {
       <main className="sil-page">
         {/* SCREEN 1: EDITORIAL STARTUP DISCOVERY HOME */}
         {view === 'week' && <>
-          <section className="sil-home-hero">
-            <div className="sil-home-eyebrow">STARTUP INTELLIGENCE LAB <span>·</span> INDIA AI ECOSYSTEM</div>
+          <section className="sil-home-hero sil-home-hero-compact">
+            <div className="sil-home-hero-top">
+              <div className="sil-home-eyebrow">LIGHTSPEED VENTURE PARTNERS <span>·</span> INDIA AI INVESTMENT WORKSPACE</div>
+              <span className="sil-home-pill-stat">{aiCompanies.length} vetted startups · {signals.length} signals</span>
+            </div>
             <h1>Find the companies <em>worth understanding.</em></h1>
-            <p>Signals, company intelligence and evidence-led investment research — brought together in one place.</p>
+            <p>High-conviction Indian AI startups screened through Lightspeed’s consumer, voice, and applied-AI thesis.</p>
             <form className="sil-home-search" onSubmit={event => { event.preventDefault(); submitGlobalSearch(); }}>
-              <Search size={19}/>
-              <input value={globalQuery} onChange={event => setGlobalQuery(event.target.value)} placeholder="Ask a question or search companies, e.g. Indian AI startups with revenue traction" aria-label="Search the startup ecosystem"/>
-              <button type="submit">Explore <ArrowRight size={15}/></button>
+              <Search size={17}/>
+              <input value={globalQuery} onChange={event => setGlobalQuery(event.target.value)} placeholder="Search companies, themes, or traction (e.g. Consumer AI, Voice AI, Series B)" aria-label="Search the startup ecosystem"/>
+              <button type="submit">Explore <ArrowRight size={14}/></button>
             </form>
             <div className="sil-home-search-hints">
-              <span>Try:</span>
-              {['Consumer AI', 'AI healthcare', 'Revenue traction', 'Agentic AI'].map(term => (
-                <button type="button" key={term} onClick={() => { setGlobalQuery(term); setQuery(term); setView('radar'); }}>{term}</button>
+              <span>Thesis filters:</span>
+              {['Consumer AI', 'Voice AI', 'Healthcare AI', 'Fintech AI'].map(term => (
+                <button type="button" key={term} onClick={() => { setGlobalQuery(''); setQuery(''); setAiCategoryFilter(term); setView('radar'); }}>{term}</button>
               ))}
             </div>
           </section>
 
           <section className="sil-home-section">
             <div className="sil-home-section-head">
-              <div><span className="sil-home-kicker">THE EDITOR'S DESK</span><h2>Worth your attention</h2><p>Companies connected to recent developments in the ecosystem. Open the evidence before forming a view.</p></div>
-              <button type="button" className="sil-home-link" onClick={() => setView('radar')}>Explore all companies <ArrowRight size={14}/></button>
+              <div>
+                <span className="sil-home-kicker">LIGHTSPEED THESIS SPOTLIGHT</span>
+                <h2>Worth your attention</h2>
+                <p>Six investable startups aligned with Lightspeed’s consumer habit, Bharat AI, and applied voice/health theses. Hover to pause.</p>
+              </div>
+              <div className="sil-float-controls">
+                <button
+                  type="button"
+                  className="sil-float-btn"
+                  onClick={() => setCarouselOffset(prev => (prev - 1 + Math.max(attentionCards.length, 1)) % Math.max(attentionCards.length, 1))}
+                  aria-label="Previous spotlight company"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  className="sil-float-btn"
+                  onClick={() => setCarouselPaused(p => !p)}
+                >
+                  {carouselPaused ? 'Play' : 'Pause'}
+                </button>
+                <button
+                  type="button"
+                  className="sil-float-btn"
+                  onClick={() => setCarouselOffset(prev => (prev + 1) % Math.max(attentionCards.length, 1))}
+                  aria-label="Next spotlight company"
+                >
+                  →
+                </button>
+                <button type="button" className="sil-home-link" onClick={() => setView('radar')}>Explore all {aiCompanies.length} <ArrowRight size={14}/></button>
+              </div>
             </div>
-            {loading && <div className="sil-empty">Finding relevant company updates…</div>}
-            {!loading && attentionCards.length === 0 && <div className="sil-home-empty"><b>No company-linked updates to feature right now.</b><span>Explore the company universe or check the latest market signals.</span><button type="button" onClick={() => setView('radar')}>Explore companies <ArrowRight size={14}/></button></div>}
-            {attentionCards.length > 0 && <div className="sil-home-company-grid">
-              {attentionCards.map(({company, whyNow, risk}) => (
-                <article className="sil-home-company-card" key={String(company.id)}>
-                  <div className="sil-home-card-meta"><span>{cleanText(company.sector, 'AI company')}</span><span>{cleanText(company.stage, 'Stage undisclosed')}</span></div>
-                  <button type="button" className="sil-home-company-title" onClick={() => openCompany(company)}>{cleanText(company.name)} <ArrowUpRight size={15}/></button>
-                  <p className="sil-home-company-desc">{radarProductLine(company)}</p>
-                  <div className="sil-home-evidence"><span>WHY NOW</span><p>{whyNow}</p><small>KEY RISK · {risk}</small></div>
-                  <div className="sil-home-card-footer"><span>{formatStageFunding(company)}</span><button type="button" onClick={() => openCompany(company)}>Inspect Brief <ArrowRight size={13}/></button></div>
-                </article>
-              ))}
+            {loading && <div className="sil-empty">Loading Lightspeed thesis spotlight…</div>}
+            {!loading && attentionCards.length > 0 && <div className="sil-float-window" aria-label="Floating Lightspeed thesis companies">
+              <div
+                className={'sil-float-track' + (carouselPaused ? ' paused' : '')}
+                style={carouselOffset > 0 ? { transform: `translateX(-${carouselOffset * 340}px)`, animation: 'none' } : undefined}
+              >
+                {[...attentionCards, ...attentionCards].map(({ company, pick, whyNow, risk }, idx) => (
+                  <article className="sil-home-company-card sil-float-card" key={`${String(company.id)}-${idx}`}>
+                    <div className="sil-home-card-meta">
+                      <span className="sil-ls-thesis-pill">{pick.thesisTag}</span>
+                      <span className="sil-hq-pill">{formatHqPill(company.headquarters)}</span>
+                    </div>
+                    <button type="button" className="sil-home-company-title" onClick={() => openCompany(company)}>
+                      {cleanText(company.name)} <ArrowUpRight size={15}/>
+                    </button>
+                    <p className="sil-home-company-desc">{pick.whyLightspeed}</p>
+                    <div className="sil-home-evidence">
+                      <span>WHY NOW · {pick.fundingBadge}</span>
+                      <p>{whyNow}</p>
+                      <small>DILIGENCE · {risk}</small>
+                    </div>
+                    <div className="sil-home-card-footer">
+                      <span>{formatStageFunding(company)}</span>
+                      <button type="button" onClick={() => openCompany(company)}>Inspect Brief <ArrowRight size={13}/></button>
+                    </div>
+                  </article>
+                ))}
+              </div>
             </div>}
           </section>
 
           <section className="sil-home-section sil-home-market">
             <div className="sil-home-section-head">
-              <div><span className="sil-home-kicker">MARKET INTELLIGENCE</span><h2>What’s changing</h2><p>Specific developments worth an investor’s attention, with source evidence kept close.</p></div>
+              <div><span className="sil-home-kicker">MARKET INTELLIGENCE</span><h2>What’s changing</h2><p>High-signal developments across Indian AI, deduplicated by story and mapped to investable companies.</p></div>
               <button type="button" className="sil-home-link" onClick={() => { setView('discover'); setDiscoverTab('signals'); }}>See all signals <ArrowRight size={14}/></button>
             </div>
-            {whatChangedGroups.length === 0 && !loading && <div className="sil-home-empty"><b>No specific market developments to feature right now.</b><span>Broader roundups and opinion pieces remain available in the full Signals feed.</span></div>}
+            {whatChangedGroups.length === 0 && !loading && <div className="sil-home-empty"><b>No specific market developments to feature right now.</b><span>Broader roundups remain available in the Signals feed.</span></div>}
             {whatChangedGroups.length > 0 && <div className="sil-home-stories">
               {whatChangedGroups.map(group => {
                 const sourceCount = new Set(group.articles.map(article => article.sourceName).filter(Boolean)).size;
@@ -1392,7 +1669,7 @@ export default function RedesignedWorkspace() {
                         {group.articles.slice(0,2).filter(article => article.url).map(article => <a key={article.id} href={article.url} target="_blank" rel="noreferrer">{article.sourceName} <ArrowUpRight size={10}/></a>)}
                       </div>
                     </div>
-                    <button type="button" className="sil-home-story-action" onClick={() => { setSelectedTriageKey(group.key); setView('discover'); setDiscoverTab('signals'); }}>Investigate <ArrowRight size={13}/></button>
+                    <button type="button" className="sil-home-story-action" onClick={() => { setSelectedTriageKey(group.key); setView('discover'); setDiscoverTab('signals'); }}>Read brief <ArrowRight size={13}/></button>
                   </article>
                 );
               })}
@@ -1400,38 +1677,38 @@ export default function RedesignedWorkspace() {
           </section>
 
           <section className="sil-home-explore">
-            <div><span className="sil-home-kicker">GO DEEPER</span><h2>Explore the ecosystem</h2><p>Start with a category, then investigate the companies and evidence behind it.</p></div>
+            <div><span className="sil-home-kicker">GO DEEPER</span><h2>Explore the ecosystem</h2><p>Jump straight into Lightspeed-aligned verticals backed by vetted research briefs.</p></div>
             <div className="sil-home-category-grid">
               {[
-                {label:'Consumer AI',detail:'AI-native products for everyday users'},
-                {label:'AI infrastructure',detail:'Models, tooling and compute'},
-                {label:'Enterprise AI',detail:'Workflow and productivity applications'},
-                {label:'Vertical AI',detail:'Industry-specific AI businesses'},
-              ].map(item => <button type="button" key={item.label} onClick={() => { setQuery(item.label === 'Consumer AI' ? '' : item.label.replace(' AI','')); setAiCategoryFilter(item.label === 'Consumer AI' ? 'Consumer AI' : ''); setView('radar'); }}><span>{item.label}</span><small>{item.detail}</small><ArrowUpRight size={15}/></button>)}
+                {label:'Consumer AI',detail:'Everyday consumer agents, tutoring & wellness'},
+                {label:'Voice AI',detail:'Indic speech models & telephony workflows'},
+                {label:'Healthcare AI',detail:'Clinical evidence & preventive health companions'},
+                {label:'Fintech AI',detail:'Personal finance & BFSI relationship intelligence'},
+              ].map(item => <button type="button" key={item.label} onClick={() => { setQuery(''); setAiCategoryFilter(item.label); setView('radar'); }}><span>{item.label}</span><small>{item.detail}</small><ArrowUpRight size={15}/></button>)}
             </div>
           </section>
 
           <section className="sil-home-research">
-            <div><span className="sil-home-kicker">YOUR WORKSPACE</span><h2>Continue your research</h2><p>Return to saved searches, pinned companies and your investment decisions.</p></div>
+            <div><span className="sil-home-kicker">PARTNER WORKFLOW</span><h2>Continue your research</h2><p>Jump into the vetted company universe, your IC conviction board, or institutional failure lessons.</p></div>
             <div className="sil-home-research-actions">
-              <button type="button" onClick={() => setView('radar')}><Target size={17}/><span><b>Explore companies</b><small>Search and compare the AI universe</small></span><ArrowRight size={15}/></button>
-              <button type="button" onClick={() => setView('shortlist')}><Bookmark size={17}/><span><b>My research</b><small>Review your saved decisions</small></span><ArrowRight size={15}/></button>
-              <button type="button" onClick={() => { setView('discover'); setDiscoverTab('verification'); }}><ShieldCheck size={17}/><span><b>Verification queue</b><small>Review new company candidates</small></span><ArrowRight size={15}/></button>
+              <button type="button" onClick={() => setView('radar')}><Target size={17}/><span><b>Explore vetted startups</b><small>{aiCompanies.length} High &amp; Medium confidence AI profiles</small></span><ArrowRight size={15}/></button>
+              <button type="button" onClick={() => setView('shortlist')}><Bookmark size={17}/><span><b>My Research &amp; IC Pipeline</b><small>{meetCount} Meet · {watchCount} Watch · {passCount} Pass decisions</small></span><ArrowRight size={15}/></button>
+              <button type="button" onClick={() => setView('graveyard')}><ArrowDownRight size={17}/><span><b>Startup Graveyard</b><small>{graveyard.length} post-mortems &amp; Radar screening rules</small></span><ArrowRight size={15}/></button>
             </div>
           </section>
         </>}
-        {/* SCREEN 2: DISCOVER — SPLIT-VIEW EVIDENCE QUEUE */}
+        {/* SCREEN 2: SIGNALS — DEDUPLICATED DEAL FLOW READER */}
         {view === 'discover' && <>
           <div className="sil-page-heading">
             <div>
-              <h1>Discover</h1>
-              <p>Deduplicated public signals backed by extracted source quotes before Radar promotion.</p>
+              <h1>Signals</h1>
+              <p>Deduplicated startup developments, investor context, and market trends.</p>
             </div>
           </div>
 
-          <div className="sil-tabs" role="tablist" aria-label="Discover sections">
+          <div className="sil-tabs" role="tablist" aria-label="Signals sections">
             <button type="button" role="tab" aria-selected={discoverTab === 'signals'} className={discoverTab === 'signals' ? 'active' : ''} onClick={() => setDiscoverTab('signals')}>
-              Triage queue <span>{triageQueue.length}</span>
+              Signal feed <span>{triageQueue.length}</span>
             </button>
             <button type="button" role="tab" aria-selected={discoverTab === 'reading'} className={discoverTab === 'reading' ? 'active' : ''} onClick={() => setDiscoverTab('reading')}>
               Market reading <span>{marketReading.length}</span>
@@ -1439,22 +1716,19 @@ export default function RedesignedWorkspace() {
             <button type="button" role="tab" aria-selected={discoverTab === 'trends'} className={discoverTab === 'trends' ? 'active' : ''} onClick={() => setDiscoverTab('trends')}>
               Trends <span>{trends.length}</span>
             </button>
-            <button type="button" role="tab" aria-selected={discoverTab === 'verification'} className={discoverTab === 'verification' ? 'active' : ''} onClick={() => setDiscoverTab('verification')}>
-              Verification <span>{activeDiscoveryCandidates.length}</span>
-            </button>
           </div>
 
           {discoverTab === 'signals' && <>
             {triageQueue.length === 0 && <div className="sil-empty-card">
               <div>
-                <b>Triage queue is clear</b>
+                <b>Signal feed is caught up</b>
                 <p>New company signals from the scheduled daily collector will appear here automatically.</p>
               </div>
-              <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>Open Radar</button>
+              <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>Open Explore</button>
             </div>}
 
             {triageQueue.length > 0 && <div className="sil-triage-split">
-              <div className="sil-triage-list" role="listbox" aria-label="Deduplicated signals queue">
+              <div className="sil-triage-list" role="listbox" aria-label="Deduplicated signals feed">
                 {triageQueue.map(group => {
                   const isActive = activeTriageItem?.key === group.key;
                   const title = group.company
@@ -1489,23 +1763,32 @@ export default function RedesignedWorkspace() {
                     ? cleanText(activeTriageItem.company.name)
                     : activeTriageItem.candidateName || concisePhrase(activeTriageItem.headline, 7)}
                 </h2>
-                <p style={{ margin: 0, color: 'var(--text-2)', fontSize: '13px' }}>{activeTriageItem.headline}</p>
+                <p style={{ margin: 0, color: 'var(--text)', fontSize: '14px', lineHeight: 1.5 }}>{activeTriageItem.headline}</p>
 
-                <div className="sil-quote-box">
-                  <span><ShieldCheck size={13}/> Extracted Source Evidence</span>
-                  {activeTriageItem.quote && <blockquote>“{activeTriageItem.quote}”</blockquote>}
+                <div className="sil-signal-context">
+                  <div>
+                    <b>Investor Takeaway</b>
+                    <p>{investorTakeaway(activeTriageItem)}</p>
+                  </div>
+                  {cleanText(activeTriageItem.primary.snippet, '') && normaliseText(activeTriageItem.primary.snippet) !== normaliseText(activeTriageItem.headline) && (
+                    <div>
+                      <b>Coverage Summary</b>
+                      <p>{cleanText(activeTriageItem.primary.snippet)}</p>
+                    </div>
+                  )}
                 </div>
 
-                {activeTriageItem.mentions.length > 0 && <div className="sil-company-mentions">
-                  {activeTriageItem.mentions.slice(0, 6).map((mention, idx) => (
-                    <span
-                      key={String(mention.name) + idx}
-                      className={mention.is_investable_candidate ? 'sil-company-mention candidate' : 'sil-company-mention'}
-                    >
-                      {String(mention.name)}
-                    </span>
-                  ))}
-                </div>}
+                {activeTriageItem.company && (
+                  <div className="sil-signal-linked-card">
+                    <div>
+                      <span>Tracked in Explore · {deriveAICategory(activeTriageItem.company)}</span>
+                      <b>{cleanText(activeTriageItem.company.name)} ({formatStageFunding(activeTriageItem.company)})</b>
+                    </div>
+                    <button type="button" className="sil-text-link" onClick={() => openCompany(activeTriageItem.company!)}>
+                      Open Brief <ArrowRight size={13}/>
+                    </button>
+                  </div>
+                )}
 
                 <div className="sil-discover-meta">
                   {activeTriageItem.articles.map(article => (
@@ -1517,10 +1800,10 @@ export default function RedesignedWorkspace() {
 
                 <div className="sil-triage-actions">
                   <button type="button" className="sil-button sil-button-primary sil-button-small" onClick={() => promoteTriageGroup(activeTriageItem)}>
-                    <Plus size={14}/> Promote to Radar
+                    <Plus size={14}/> {activeTriageItem.company ? 'Open Company Profile' : 'Track Signal'}
                   </button>
                   <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={() => linkToExistingRadar(activeTriageItem)}>
-                    <Link2 size={14}/> Link to Existing
+                    <Link2 size={14}/> Find in Explore
                   </button>
                   <button
                     type="button"
@@ -1578,57 +1861,21 @@ export default function RedesignedWorkspace() {
               </article>
             ))}
           </div>}
-          {discoverTab === 'verification' && <>
-            <div className="sil-verification-intro">
-              <div><h2>Manual verification queue</h2><p>Leads saved from discovery. These are not yet company profiles and should not be treated as investment recommendations.</p></div>
-              <span>{activeDiscoveryCandidates.length} awaiting review</span>
-            </div>
-            {rejectedDiscoveryCandidateCount > 0 && <p className="sil-verification-audit-note">{rejectedDiscoveryCandidateCount} rejected false-positive candidates are retained in the audit trail and excluded from this active queue.</p>}
-            {activeDiscoveryCandidates.length === 0 && <div className="sil-empty-card"><div><b>No saved leads awaiting verification</b><p>When you promote an unlinked company signal, it will appear here until it is resolved.</p></div></div>}
-            <div className="sil-verification-grid">
-              {activeDiscoveryCandidates.map((candidate, idx) => (
-                <article className="sil-verification-card" key={String(candidate.id || idx)}>
-                  <div className="sil-discover-meta">
-                    <span>{cleanText(candidate.discovery_source, 'Public source')}</span>
-                    <span>{formatDate(candidate.discovered_at)}</span>
-                    <span className="sil-verification-status">{cleanText(candidate.status, 'Queued')}</span>
-                  </div>
-                  <h3>{cleanText(candidate.company_name, 'Unnamed lead')}</h3>
-                  <p>{cleanText(candidate.discovery_signal, 'No source excerpt recorded.')}</p>
-                  <div className="sil-verification-details">
-                    <span>{cleanText(candidate.sector_hypothesis, 'Sector not assessed')}</span>
-                    <span>{cleanText(candidate.stage_hypothesis, 'Stage not assessed')}</span>
-                    {candidate.ai_category ? <span>{cleanText(candidate.ai_category)}</span> : null}
-                    {candidate.ai_nativity ? <span>{cleanText(candidate.ai_nativity)}</span> : null}
-                  </div>
-                  {candidate.verification_notes ? <small>{cleanText(candidate.verification_notes)}</small> : null}
-                  <div className="sil-verification-actions">
-                    <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={() => searchRadarForCandidate(candidate)}>
-                      <Search size={12}/> Check Radar for match
-                    </button>
-                    {typeof candidate.discovery_url === 'string' && /^https?:\/\//i.test(candidate.discovery_url) && (
-                      <a href={candidate.discovery_url} target="_blank" rel="noreferrer" className="sil-source-link">Review source <ExternalLink size={11}/></a>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          </>}
         </>}
 
-        {/* SCREEN 3: STARTUP RADAR — HIGH-DENSITY INC42-STYLE TABLE */}
+        {/* SCREEN 3: EXPLORE — VETTED STARTUPS WITH UNIQUE SIGNALS & RISKS */}
         {view === 'radar' && <>
           <div className="sil-page-heading">
             <div>
-              <h1>Startup Radar</h1>
-              <p>Search and compare tracked AI companies.</p>
+              <h1>Explore</h1>
+              <p>Vetted High &amp; Medium confidence AI startups with company-specific timing catalysts and diligence risks.</p>
             </div>
             <button type="button" className="sil-button sil-button-secondary" onClick={exportRadarCsv}>
               Export CSV
             </button>
           </div>
 
-          <section className="sil-radar-toolbar-compact" aria-label="Radar filters">
+          <section className="sil-radar-toolbar-compact" aria-label="Explore filters">
             <div className="sil-radar-search-compact">
               <Search size={14}/>
               <input
@@ -1674,8 +1921,7 @@ export default function RedesignedWorkspace() {
             </select>
 
             <select aria-label="Sort by" className="sil-compact-select" value={sortMode} onChange={e => setSortMode(e.target.value)}>
-              <option value="signal">Sort: Signal</option>
-              <option value="confidence">Sort: Confidence</option>
+              <option value="signal">Sort: Conviction</option>
               <option value="recent">Sort: Latest</option>
               <option value="name">Sort: A–Z</option>
             </select>
@@ -1698,15 +1944,14 @@ export default function RedesignedWorkspace() {
           </section>
 
           <div className="sil-table-summary">
-            <span>Showing <b>{filteredCompanies.length.toLocaleString('en-IN')}</b> of <b>{aiCompanies.length.toLocaleString('en-IN')}</b> AI companies</span>
-
+            <span>Showing <b>{filteredCompanies.length.toLocaleString('en-IN')}</b> of <b>{aiCompanies.length.toLocaleString('en-IN')}</b> vetted AI startups (low-confidence stubs excluded)</span>
           </div>
 
-          {loading && <div className="sil-empty">Loading company profiles…</div>}
+          {loading && <div className="sil-empty">Loading vetted company profiles…</div>}
           {!loading && filteredCompanies.length === 0 && <div className="sil-empty-card">
             <div>
               <b>No companies match these filters</b>
-              <p>Reset active filters to inspect the full startup universe.</p>
+              <p>Reset active filters to inspect all vetted startups.</p>
             </div>
             <button type="button" className="sil-button sil-button-secondary" onClick={clearRadarFilters}>Reset filters</button>
           </div>}
@@ -1715,7 +1960,6 @@ export default function RedesignedWorkspace() {
             <div className="sil-radar-mobile-list">
               {filteredCompanies.map(company => {
                 const dec = humanDecision(effectiveDecisions.get(String(company.id))?.decision);
-                const conf = confidenceInfo(company.research_confidence);
                 const sig = latestSignalFor(company);
                 return (
                   <button type="button" className="sil-radar-mobile-card" key={'m-' + String(company.id)} onClick={() => openCompany(company)}>
@@ -1729,9 +1973,10 @@ export default function RedesignedWorkspace() {
                       <span>·</span>
                       <span>{formatHqPill(company.headquarters)}</span>
                       <span>·</span>
-                      <span>{conf.label} conf</span>
+                      <span>{deriveAICategory(company)}</span>
                     </div>
                     <small style={{ color: 'var(--text)', fontSize: '11px' }}>Why now: {deriveWhyNow(company, sig)}</small>
+                    <small style={{ color: 'var(--pass)', fontSize: '11px' }}>Risk: {deriveKeyRisk(company)}</small>
                   </button>
                 );
               })}
@@ -1743,9 +1988,9 @@ export default function RedesignedWorkspace() {
                   <th>Company</th>
                   <th>Stage &amp; Funding</th>
                   <th>HQ</th>
-                  <th>Why Now / Signal</th>
+                  <th>Why Now / Catalyst</th>
                   <th>Key Risk</th>
-                  <th>Confidence</th>
+                  <th>Thesis Theme</th>
                   <th>Decision</th>
                 </tr>
               </thead>
@@ -1753,7 +1998,6 @@ export default function RedesignedWorkspace() {
                 {filteredCompanies.map(company => {
                   const id = String(company.id || '');
                   const decision = humanDecision(effectiveDecisions.get(id)?.decision);
-                  const conf = confidenceInfo(company.research_confidence);
                   const sig = latestSignalFor(company);
                   return (
                     <tr key={id} onClick={() => openCompany(company)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter') openCompany(company); }}>
@@ -1770,12 +2014,7 @@ export default function RedesignedWorkspace() {
                       <td><span className="sil-hq-pill">{formatHqPill(company.headquarters)}</span></td>
                       <td><span className="sil-cell-signal" title={deriveWhyNow(company, sig)}>{deriveWhyNow(company, sig)}</span></td>
                       <td><span className="sil-cell-risk" title={deriveKeyRisk(company)}>{deriveKeyRisk(company)}</span></td>
-                      <td>
-                        <span className="sil-conf-badge">
-                          <i className={'sil-conf-dot ' + conf.tone}/>
-                          {conf.label}
-                        </span>
-                      </td>
+                      <td><span className="sil-thesis-tag">{deriveAICategory(company)}</span></td>
                       <td onClick={e => e.stopPropagation()}>
                         <select
                           aria-label={`Decision for ${cleanText(company.name)}`}
@@ -1798,55 +2037,125 @@ export default function RedesignedWorkspace() {
           </div>}
         </>}
 
-        {/* SCREEN 4: PARTNER SHORTLIST — KANBAN CONVICTION BOARD */}
+        {/* SCREEN 4: MY RESEARCH — PARTNER IC & DEAL MEMO WORKBENCH */}
         {view === 'shortlist' && <>
           <div className="sil-page-heading">
             <div>
-              <h1>Investment decisions</h1>
-              <p>Your saved investment decisions.</p>
+              <h1>My Research &amp; IC Pipeline</h1>
+              <p>Curated Lightspeed-aligned conviction board with open diligence questions, next steps, and one-click partner memo export.</p>
             </div>
-            <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>
-              Add from Radar <Plus size={14}/>
-            </button>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button type="button" className="sil-button sil-button-primary" onClick={copyWeeklyPartnerMemo}>
+                <Copy size={14}/> Copy Weekly Partner Memo
+              </button>
+              <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>
+                Add from Explore <Plus size={14}/>
+              </button>
+            </div>
           </div>
 
-          <div className="sil-shortlist-columns">
+          <section className="sil-ic-strip" aria-label="IC conviction summary">
+            <div className="sil-ic-stat meet">
+              <span>MEET · PRIORITY PARTNER CALLS</span>
+              <b>{meetCount}</b>
+              <small>Consumer Fintech AI, Telephony Habit, Bharat AI</small>
+            </div>
+            <div className="sil-ic-stat watch">
+              <span>WATCH · TRACKING MILESTONES</span>
+              <b>{watchCount}</b>
+              <small>Cohort retention, COGS &amp; margin validation</small>
+            </div>
+            <div className="sil-ic-stat pass">
+              <span>PASS · MANDATE / RISK FILTER</span>
+              <b>{passCount}</b>
+              <small>Hardware economics &amp; unverified loop risk</small>
+            </div>
+          </section>
+
+          <div className="sil-ic-controls">
+            <div className="sil-ic-pills" role="group" aria-label="Filter conviction lanes">
+              {[
+                { key: 'all', label: `All (${effectiveDecisionsList.length})` },
+                { key: 'recommended_for_diligence', label: `Meet (${meetCount})` },
+                { key: 'watchlist', label: `Watch (${watchCount})` },
+                { key: 'passed', label: `Pass (${passCount})` },
+              ].map(tab => (
+                <button
+                  type="button"
+                  key={tab.key}
+                  className={researchFilter === tab.key ? 'active' : ''}
+                  onClick={() => setResearchFilter(tab.key as typeof researchFilter)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <div className="sil-radar-search-compact" style={{ minWidth: '220px' }}>
+              <Search size={14}/>
+              <input
+                aria-label="Filter saved research"
+                placeholder="Filter saved startups…"
+                value={researchQuery}
+                onChange={e => setResearchQuery(e.target.value)}
+              />
+              {researchQuery && <button type="button" onClick={() => setResearchQuery('')} aria-label="Clear filter"><X size={13}/></button>}
+            </div>
+          </div>
+
+          <div className={'sil-shortlist-columns' + (researchFilter !== 'all' ? ' single' : '')}>
             {[
               { key: 'recommended_for_diligence', label: 'Meet', description: 'Prioritise partner & founder calls.' },
               { key: 'watchlist', label: 'Watch', description: 'Track traction & product milestones.' },
               { key: 'passed', label: 'Pass', description: 'Out of mandate or thesis risks.' },
-            ].map(column => {
-              const items = effectiveDecisionsList.filter(item => item.decision === column.key);
+            ]
+              .filter(col => researchFilter === 'all' || col.key === researchFilter)
+              .map(column => {
+              const needle = researchQuery.trim().toLowerCase();
+              const items = effectiveDecisionsList.filter(item => {
+                if (item.decision !== column.key) return false;
+                if (!needle) return true;
+                const company = companies.find(c => String(c.id) === String(item.startup_id)) || ('startups' in item ? asRow(item.startups) : {});
+                const hay = (String(company.name || '') + ' ' + String(item.rationale || '') + ' ' + deriveAICategory(company)).toLowerCase();
+                return hay.includes(needle);
+              });
               return (
                 <section className={'sil-shortlist-column ' + column.label.toLowerCase()} key={column.key}>
                   <div className="sil-shortlist-column-head">
                     <div><h2>{column.label}</h2><p>{column.description}</p></div>
                     <b>{items.length}</b>
                   </div>
-                  {items.length === 0 && <div className="sil-empty">No companies in {column.label}.</div>}
+                  {items.length === 0 && <div className="sil-empty">No companies match in {column.label}.</div>}
                   {items.map(item => {
                     const company = companies.find(c => String(c.id) === String(item.startup_id)) || ('startups' in item ? asRow(item.startups) : {});
                     const name = cleanText(company.name);
-                    const openQuestion = deriveFounderQuestions(company, {})[0];
-                    const nextStep = cleanText(company.next_milestone, 'Define the next evidence milestone.');
+                    const seed = CURATED_STARTER_DECISIONS.find(s => s.id === String(item.startup_id));
+                    const openQuestion = seed?.question || deriveFounderQuestions(company, {})[0];
+                    const nextStep = seed?.nextStep || cleanText(company.next_milestone, 'Define the next evidence milestone.');
                     return (
                       <article className="sil-shortlist-card" key={String(item.startup_id)}>
                         <div className="sil-shortlist-card-meta">
                           <span className="sil-stage-badge">{formatStageFunding(company)}</span>
+                          <span className="sil-thesis-tag">{deriveAICategory(company)}</span>
                           <span className="sil-hq-pill">{formatHqPill(company.headquarters)}</span>
                         </div>
                         <h3>{name}</h3>
                         <div className="sil-shortlist-block">
-                          <b>Rationale</b>
-                          <p>{cleanText(item.rationale || CURATED_STARTER_DECISIONS.find(seed => seed.id === String(item.startup_id))?.rationale || company.why_interesting, 'Rationale requires review.')}</p>
+                          <b>Conviction Rationale</b>
+                          <p>{cleanText(item.rationale || seed?.rationale || company.why_interesting, 'Rationale requires review.')}</p>
                         </div>
                         <div className="sil-shortlist-block">
-                          <b>#1 Open Question</b>
-                          <p>{CURATED_STARTER_DECISIONS.find(seed => seed.id === String(item.startup_id))?.question || openQuestion}</p>
+                          <b>#1 Diligence Question</b>
+                          <p>{openQuestion}</p>
                         </div>
                         <div className="sil-shortlist-block">
                           <b>Next Step</b>
-                          <p>{CURATED_STARTER_DECISIONS.find(seed => seed.id === String(item.startup_id))?.nextStep || nextStep}</p>
+                          <p>{nextStep}</p>
+                        </div>
+                        <div className="sil-card-move-row" aria-label={`Move ${name}`}>
+                          <span>Move:</span>
+                          {column.key !== 'recommended_for_diligence' && <button type="button" disabled={savingDecision} onClick={() => saveDecision(String(item.startup_id), 'recommended_for_diligence', String(item.rationale || seed?.rationale || ''))}>Meet</button>}
+                          {column.key !== 'watchlist' && <button type="button" disabled={savingDecision} onClick={() => saveDecision(String(item.startup_id), 'watchlist', String(item.rationale || seed?.rationale || ''))}>Watch</button>}
+                          {column.key !== 'passed' && <button type="button" disabled={savingDecision} onClick={() => saveDecision(String(item.startup_id), 'passed', String(item.rationale || seed?.rationale || ''))}>Pass</button>}
                         </div>
                         <div className="sil-shortlist-card-actions">
                           <button type="button" className="sil-text-link" onClick={() => openCompany(company)}>
