@@ -852,7 +852,13 @@ export type Database = {
           evidence_quality: string | null
           founded_year: number | null
           founder_background: string | null
+          funding_data_confidence: string | null
+          funding_data_note: string | null
+          funding_investors_reported: string | null
+          funding_source_date: string | null
+          funding_source_url: string | null
           funding_stage_verified: string | null
+          funding_total_reported_usd: number | null
           headquarters: string | null
           id: string
           investment_thesis: string | null
@@ -891,7 +897,15 @@ export type Database = {
           evidence_quality?: string | null
           founded_year?: number | null
           founder_background?: string | null
+          ai_category?: string | null
+          ai_nativity?: string | null
+          funding_data_confidence?: string | null
+          funding_data_note?: string | null
+          funding_investors_reported?: string | null
+          funding_source_date?: string | null
+          funding_source_url?: string | null
           funding_stage_verified?: string | null
+          funding_total_reported_usd?: number | null
           headquarters?: string | null
           id?: string
           investment_thesis?: string | null
@@ -929,7 +943,15 @@ export type Database = {
           evidence_quality?: string | null
           founded_year?: number | null
           founder_background?: string | null
+          ai_category?: string | null
+          ai_nativity?: string | null
+          funding_data_confidence?: string | null
+          funding_data_note?: string | null
+          funding_investors_reported?: string | null
+          funding_source_date?: string | null
+          funding_source_url?: string | null
           funding_stage_verified?: string | null
+          funding_total_reported_usd?: number | null
           headquarters?: string | null
           id?: string
           investment_thesis?: string | null
