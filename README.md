@@ -46,21 +46,20 @@ Company profiles bring together the company description, product and problem, ta
 
 ## Data and evidence status
 
-The database snapshot audited on **30 December 2026** contained:
+The live database was checked on **30 December 2026** and contained:
 
-- 40 company profiles and 206 collected source items.
-- 12 companies tagged Consumer + AI; all 12 now have an investment-thesis hypothesis.
-- Research-confidence distribution: 5 High, 19 Medium and 16 Low.
-- 17 company profiles still lack a populated investment thesis; none of the 12 Consumer + AI profiles is missing one.
-- 6 company profiles still lack a website field.
-- 143 evidence records across all 40 companies; 70 are currently labelled Unverified.
-- 22 discovery candidates are awaiting verification; 5 false-positive candidates were rejected and retained in the audit trail.
+- **216 company profiles**, of which **215 are classified as AI companies**; one remains tagged Not AI/unclear.
+- **17 Consumer AI profiles**. Consumer AI remains a filter within the broader AI-company universe.
+- **206 collected source items** and **400 claim-level evidence records**.
+- **431 identity alias records**: 216 canonical company labels and 215 candidate website-domain aliases. Website domains are not treated as independently verified identity evidence.
+- **8 numeric traction-like claims** captured for review. None has been marked as a verified traction metric yet.
+- **0 investment screenings** have been published under the new evidence-gated methodology.
+- Average profile completeness is **50.9%** across ten defined company-profile fields.
 
-The Consumer + AI group now includes evidence-led thesis and risk updates for August AI, Companion Labs, Matiks, NeoSapien, ProLearn, rumik and SuperLiving. Matiks is classified as **AI-Adjacent** rather than Core AI because its core product is social brain games and its AI game-creation layer is still experimental. Companion Labs' identity and seed round are corroborated by Peak XV, Inc42 and Economic Times, but its official website/app URL remains unresolved. These are research hypotheses, not investment recommendations.
+These are coverage indicators, not proof of company quality or investment attractiveness. The eight traction claims are review candidates; no numeric values are inferred automatically. The new screening workflow withholds a final score until all seven criteria are rated and cited, at least five distinct source-linked evidence records are available across at least three independent source domains, at least one primary/company-reported source is present, and at least one traction metric has been verified.
 
-These are database completeness indicators, not proof that every underlying claim is correct. Evidence records can include company-reported, investor-reported and media-reported claims; confidence and provenance should be reviewed before relying on them. A record labelled Unverified is not corroborated evidence.
+The source collector marks article extraction as complete when the extraction step finishes. That status does **not** mean a company match, funding claim or article interpretation has been independently verified. Candidate names must pass source-text and quote-level checks; generic pronouns and publisher navigation fragments are rejected before entering the discovery queue. Analysts should still verify every queued candidate.
 
-The source collector marks article extraction as complete when the extraction step finishes. That status does **not** mean a company match, funding claim or article interpretation has been independently verified. Candidate names must now pass source-text and quote-level checks; generic pronouns and publisher navigation fragments are rejected before entering the discovery queue. Analysts should still verify every queued candidate.
 
 ## Research engine and cost controls
 
