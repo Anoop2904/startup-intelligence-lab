@@ -802,6 +802,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const decision = String(body.decision ?? "");
     const aliasType = typeof body.alias_type === "string" ? body.alias_type : "brand";
     const sourceUrl = typeof body.source_url === "string" ? body.source_url.trim() : "";
+    const sourceItemId = typeof body.source_item_id === "string" ? body.source_item_id : "";
+    if (sourceItemId && !/^[0-9a-f-]{36}$/i.test(sourceItemId)) return response({ detail: "Invalid source item ID." }, 422);
+    if (sourceItemId) {
+      const { data: sourceItem, error: sourceItemError } = await admin.from("source_items").select("id").eq("id", sourceItemId).maybeSingle();
+      if (sourceItemError || !sourceItem) return response({ detail: "The source item does not exist." }, 422);
+    }
     if (!candidateName || !normalizeCompanyName(candidateName)) return response({ detail: "A valid candidate company name is required." }, 422);
     if (!["confirmed_same_company", "not_same_company", "needs_research", "new_company"].includes(decision)) return response({ detail: "Choose a valid identity review decision." }, 422);
     if (["confirmed_same_company", "not_same_company"].includes(decision) && !/^[0-9a-f-]{36}$/i.test(startupId)) return response({ detail: "A canonical company is required to record this identity decision." }, 422);
@@ -827,7 +833,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const domain = typeof body.candidate_domain === "string" ? normalizeCompanyDomain(body.candidate_domain) : "";
     const matchScore = Number.isFinite(Number(body.match_score)) ? Math.max(0, Math.min(100, Number(body.match_score))) : 0;
     const { data: event, error } = await admin.from("identity_resolution_events").insert({
-      source_item_id: typeof body.source_item_id === "string" ? body.source_item_id : null,
+      source_item_id: sourceItemId || null,
       candidate_name: candidateName, normalized_candidate_name: normalizeCompanyName(candidateName),
       candidate_domain: domain || null, matched_startup_id: matchedStartupId,
       match_score: matchScore, match_method: typeof body.match_method === "string" ? body.match_method.slice(0, 80) : "analyst_review",
