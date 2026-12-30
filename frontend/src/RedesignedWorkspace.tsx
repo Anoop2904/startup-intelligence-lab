@@ -69,7 +69,7 @@ type DeduplicatedSignalGroup = {
   headline: string;
   date: string;
   timestamp: number;
-  thesisTag: string;
+  eventType: string;
   company: Row | null;
   candidateName: string;
   quote: string;
@@ -376,14 +376,18 @@ function findGraveyardWarning(company: Row, graveyard: Row[]): { companyName: st
   };
 }
 
-function classifyThesisTag(text: string): string {
+function classifyEventType(text: string): string {
   const low = text.toLowerCase();
-  if (/\b(acquires?|acquisition|stake|merger|ipo|drhp|buyout)\b/.test(low)) return 'Ecosystem M&A';
-  if (/\b(consumer|social|tutor|voice|gaming|learning|assistant|companion)\b/.test(low)) return 'Consumer AI';
-  if (/\b(fintech|payments?|bank|nbfc|credit|lending|insur)\b/.test(low)) return 'Fintech AI';
-  if (/\b(health|clinic|medical|hospital|patient|pharma)\b/.test(low)) return 'Healthtech AI';
-  if (/\b(enterprise|saas|agent|b2b|cyber|cloud|infra|ai)\b/.test(low)) return 'Enterprise AI';
-  return 'Macro';
+  if (/\b(shuts? down|shutting down|winds? down|closure|ceases? operations|insolvency|bankruptcy|liquidation)\b/.test(low)) return 'Shutdown';
+  if (/\b(acquires?|acquisition|acquired|stake|merger|buyout|takes over)\b/.test(low)) return 'M&A';
+  if (/\b(raises?|raised|funding|fundraise|series [a-f]|seed round|pre-seed|investment round)\b/.test(low)) return 'Funding';
+  if (/\b(launch(?:es|ed)?|unveils?|rolls? out|introduces?|releases?)\b/.test(low)) return 'Product launch';
+  if (/\b(hir(?:es|ing)|appoints?|named as|joins? as|talent)\b/.test(low)) return 'Hiring';
+  if (/\b(expands?|expansion|enters? .* market|launches? in|opens? .* office|goes? global)\b/.test(low)) return 'Expansion';
+  if (/\b(partners? with|partnership|collaborat(?:es|ion)|strategic alliance)\b/.test(low)) return 'Partnership';
+  if (/\b(revenue|arr|customers?|users?|gmv|orders?|profitability|ebitda|retention|growth)\b/.test(low)) return 'Traction';
+  if (/\b(regulat(?:ion|ory)|rbi|sebi|approval|license|licence|compliance|ban)\b/.test(low)) return 'Regulatory';
+  return 'Company / ecosystem update';
 }
 
 function storyFingerprint(title: string): string {
@@ -391,15 +395,14 @@ function storyFingerprint(title: string): string {
     'the', 'a', 'an', 'in', 'on', 'to', 'for', 'of', 'and', 'with', 'from', 'by', 'as', 'at', 'is', 'are',
     'majority', 'stake', 'digital', 'learning', 'platform', 'education', 'startup', 'company', 'report', 'reports',
     'percent', 'pc', 'crore', 'cr', 'mn', 'million', 'usd', 'rs', 'inr', 'fund', 'round', 'funding', 'raises',
+    'says', 'said', 'after', 'over', 'into', 'more', 'new', 'india', 'indian',
   ]);
   const tokens = normaliseText(title)
     .split(' ')
     .filter(token => token.length > 2 && !stopwords.has(token) && !/^\d+$/.test(token));
-  if (tokens.length >= 3) {
-    // Capture first 4 core entity/action tokens so cross-publisher rewrites cluster reliably
-    return tokens.slice(0, 4).sort().join('|');
-  }
-  return tokens.join('|') || normaliseText(title);
+  // Use the full meaningful token set. Truncating to four tokens caused unrelated stories
+  // with similar opening words to collapse into one item in the market feed.
+  return [...new Set(tokens)].sort().join('|') || normaliseText(title);
 }
 
 function isNoiseMarketArticle(signal: Row): boolean {
@@ -480,7 +483,7 @@ function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: strin
         headline: title,
         date: formatDate(signal.published_at || signal.discovered_at),
         timestamp: dateValue(signal),
-        thesisTag: classifyThesisTag(title + ' ' + String(signal.article_snippet || '')),
+        eventType: classifyEventType(title + ' ' + String(signal.article_snippet || '')),
         company: matched,
         candidateName,
         quote,
@@ -1333,7 +1336,7 @@ export default function RedesignedWorkspace() {
                       <h3>{group.headline}</h3>
                       <p className="sil-home-story-context">{context}</p>
                       <div className="sil-home-story-meta">
-                        <span>{group.thesisTag}</span>
+                        <span>{group.eventType}</span>
                         {group.company && <span className="sil-home-story-company">{cleanText(group.company.name)}</span>}
                         <span className="sil-home-story-source-count">{sourceCount || group.articles.length} {(sourceCount || group.articles.length) === 1 ? 'source' : 'sources'}</span>
                         {group.articles.slice(0,2).filter(article => article.url).map(article => <a key={article.id} href={article.url} target="_blank" rel="noreferrer">{article.sourceName} <ArrowUpRight size={10}/></a>)}
@@ -1427,7 +1430,7 @@ export default function RedesignedWorkspace() {
 
               {activeTriageItem && <aside className="sil-triage-detail">
                 <div className="sil-discover-meta">
-                  <span className="sil-thesis-tag">{activeTriageItem.thesisTag}</span>
+                  <span className="sil-thesis-tag">{activeTriageItem.eventType}</span>
                   <span>{activeTriageItem.date}</span>
                   <span>{activeTriageItem.articles.length} {activeTriageItem.articles.length === 1 ? 'source' : 'sources'}</span>
                 </div>
