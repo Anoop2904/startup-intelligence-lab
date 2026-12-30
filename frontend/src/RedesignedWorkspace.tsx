@@ -276,7 +276,7 @@ function deriveWhyNow(company: Row, latestSignal: Row | null): string {
   if (interesting) return interesting;
   const traction = concisePhrase(company.traction_signals, 6, '');
   if (traction) return traction;
-  return 'No recent catalyst documented';
+  return 'Timing thesis requires validation';
 }
 
 function deriveKeyRisk(company: Row): string {
@@ -285,7 +285,7 @@ function deriveKeyRisk(company: Row): string {
     .filter(text => text && !/^(?:strong|early funding|useful|relevant|emerging)\b/i.test(text));
   if (candidates.length > 0) return candidates[0];
   if (String(company.mandate_fit || '') === 'Outside Mandate') return 'Outside core AI mandate';
-  return 'Key risk not yet documented';
+  return 'Commercial, retention and differentiation risks need validation';
 }
 
 function isAICompany(company: Row): boolean {
@@ -460,7 +460,9 @@ function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: strin
         : 'story:' + fp;
 
     const rawQuote = String(mentions[0]?.evidence_quote || signal.article_snippet || '').trim();
-    const quote = rawQuote && normaliseText(rawQuote) !== normaliseText(title) ? rawQuote : '';
+    const quoteNorm = normaliseText(rawQuote);
+    const titleNorm = normaliseText(title);
+    const quote = rawQuote && quoteNorm !== titleNorm && !quoteNorm.startsWith(titleNorm) ? rawQuote : '';
     const article: SignalArticle = {
       id: String(signal.id || ''),
       title,
@@ -1355,7 +1357,7 @@ export default function RedesignedWorkspace() {
             {loading && <div className="sil-empty">Finding relevant company updates…</div>}
             {!loading && attentionCards.length === 0 && <div className="sil-home-empty"><b>No company-linked updates to feature right now.</b><span>Explore the company universe or check the latest market signals.</span><button type="button" onClick={() => setView('radar')}>Explore companies <ArrowRight size={14}/></button></div>}
             {attentionCards.length > 0 && <div className="sil-home-company-grid">
-              {attentionCards.map(({company, signal, summary}) => (
+              {attentionCards.map(({company, whyNow, risk}) => (
                 <article className="sil-home-company-card" key={String(company.id)}>
                   <div className="sil-home-card-meta"><span>{cleanText(company.sector, 'AI company')}</span><span>{cleanText(company.stage, 'Stage undisclosed')}</span></div>
                   <button type="button" className="sil-home-company-title" onClick={() => openCompany(company)}>{cleanText(company.name)} <ArrowUpRight size={15}/></button>
