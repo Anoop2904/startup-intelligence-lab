@@ -572,14 +572,22 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const quotaRow = Array.isArray(quota.data) ? quota.data[0] : null;
     if (!quotaRow?.allowed) return response({ detail: "The public lead-creation limit has been reached for today. Try again tomorrow." }, 429);
 
+    const validAICategories = ["Consumer AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","Other AI","AI Data & Evaluation","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Unclear","Not AI"];
+    const validAINativities = ["AI-native","AI-enabled","AI-adjacent","Unclear","Not AI"];
+    const requestedCategory = typeof body.ai_category === "string" ? body.ai_category : "";
+    const requestedNativity = typeof body.ai_nativity === "string" ? body.ai_nativity : "";
+    if (requestedCategory && !validAICategories.includes(requestedCategory)) return response({ detail: "Invalid AI category." }, 422);
+    if (requestedNativity && !validAINativities.includes(requestedNativity)) return response({ detail: "Invalid AI nativity." }, 422);
     const { data, error } = await admin.from("discovery_queue").insert({
       company_name: companyName,
       discovery_url: discoveryUrl || null,
       discovery_source: typeof body.discovery_source === "string" ? body.discovery_source.slice(0, 200) : null,
       discovery_signal: typeof body.discovery_signal === "string" ? body.discovery_signal.slice(0, 4000) : null,
+      ai_category: requestedCategory || null,
+      ai_nativity: requestedNativity || null,
       verification_status: "Unverified",
       status: "Queued",
-    }).select("id,company_name,discovery_url,discovery_source,status,discovered_at,discovery_signal,sector_hypothesis,stage_hypothesis,verification_status,verification_notes,canonical_startup_record_id,promoted_to_radar").single();
+    }).select("id,company_name,discovery_url,discovery_source,status,discovered_at,discovery_signal,sector_hypothesis,stage_hypothesis,ai_category,ai_nativity,verification_status,verification_notes,canonical_startup_record_id,promoted_to_radar").single();
     if (error || !data) {
       console.error("Public discovery lead insert failed:", error?.message);
       return response({ detail: "Unable to add this lead to the discovery queue." }, 400);
@@ -1000,12 +1008,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (!["Core AI", "AI-Adjacent", "Outside Mandate", "Unclear"].includes(mandate)) {
       return response({ detail: "Invalid mandate_fit value." }, 422);
     }
+    const validAICategories = ["Consumer AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","Other AI","AI Data & Evaluation","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Unclear","Not AI"];
+    const validAINativities = ["AI-native","AI-enabled","AI-adjacent","Unclear","Not AI"];
+    const aiCategory = typeof payload.ai_category === "string" ? payload.ai_category : "";
+    const aiNativity = typeof payload.ai_nativity === "string" ? payload.ai_nativity : "";
+    if (aiCategory && !validAICategories.includes(aiCategory)) return response({ detail: "Invalid AI category." }, 422);
+    if (aiNativity && !validAINativities.includes(aiNativity)) return response({ detail: "Invalid AI nativity." }, 422);
     const { data, error } = await admin.from("startups").insert({
       name,
       website: typeof payload.website === "string" ? payload.website : null,
       description: typeof payload.description === "string" ? payload.description : null,
       sector: typeof payload.sector === "string" ? payload.sector : null,
       sub_sector: typeof payload.sub_sector === "string" ? payload.sub_sector : null,
+      ai_category: aiCategory || null,
+      ai_nativity: aiNativity || null,
       stage: typeof payload.stage === "string" ? payload.stage : null,
       headquarters: typeof payload.headquarters === "string" ? payload.headquarters : null,
       mandate_fit: mandate,
