@@ -1,6 +1,7 @@
 import {
   calculateEvidenceBackedScreening,
   claimContainsMetricValue,
+  claimContainsMetricUnit,
   claimSupportsTractionCategory,
   normalizeCompanyDomain,
   normalizeCompanyName,
@@ -119,4 +120,13 @@ Deno.test("traction category verification rejects unrelated numeric claims", () 
   assertEquals(claimSupportsTractionCategory("The company raised $5M in funding", "revenue"), false);
   assertEquals(claimSupportsTractionCategory("The company serves 20,000 users", "users"), true);
   assertEquals(claimSupportsTractionCategory("Deployed across 14 hospitals", "product_adoption"), true);
+});
+
+
+Deno.test("traction unit verification requires an explicit source unit or supported synonym", () => {
+  assertEquals(claimContainsMetricUnit("The platform crossed 1.2M users", "users"), true);
+  assertEquals(claimContainsMetricUnit("Revenue reached $5M ARR", "USD"), true);
+  assertEquals(claimContainsMetricUnit("Revenue reached INR 2.5 crore", "INR"), true);
+  assertEquals(claimContainsMetricUnit("The platform crossed 1.2M users", "customers"), false);
+  assertEquals(claimContainsMetricUnit("The platform crossed 1.2M users", "rs"), false);
 });
