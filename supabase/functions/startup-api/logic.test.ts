@@ -1,5 +1,7 @@
 import {
   calculateEvidenceBackedScreening,
+  claimContainsMetricValue,
+  claimSupportsTractionCategory,
   normalizeCompanyDomain,
   normalizeCompanyName,
   normalizeSourceDomain,
@@ -103,4 +105,18 @@ Deno.test("source-domain normalization collapses subdomains for source-diversity
   assertEquals(normalizeSourceDomain("https://press.example.com/article"), "example.com");
   assertEquals(normalizeSourceDomain("https://www.example.com/about"), "example.com");
   assertEquals(normalizeSourceDomain("https://news.example.co.uk/story"), "example.co.uk");
+});
+
+
+Deno.test("traction value verification accepts exact values and common scale suffixes", () => {
+  assertEquals(claimContainsMetricValue("The platform crossed 1.2M users", 1200000), true);
+  assertEquals(claimContainsMetricValue("Revenue reached INR 2.5 crore", 25000000), false);
+  assertEquals(claimContainsMetricValue("Processed 12,500 orders", 12500), true);
+  assertEquals(claimContainsMetricValue("Reached 1.2M users", 120000), false);
+});
+
+Deno.test("traction category verification rejects unrelated numeric claims", () => {
+  assertEquals(claimSupportsTractionCategory("The company raised $5M in funding", "revenue"), false);
+  assertEquals(claimSupportsTractionCategory("The company serves 20,000 users", "users"), true);
+  assertEquals(claimSupportsTractionCategory("Deployed across 14 hospitals", "product_adoption"), true);
 });
