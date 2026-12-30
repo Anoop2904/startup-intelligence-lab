@@ -102,7 +102,7 @@ with seed(name,website,description,ai_category,founded_year,headquarters,stage,f
 )
 insert into public.startups
  (name,website,description,sector,sub_sector,ai_category,ai_nativity,founded_year,stage,headquarters,mandate_fit,research_confidence,status,product_and_problem,evidence_count,evidence_quality,funding_total_reported_usd,funding_investors_reported,funding_source_url,funding_source_date,funding_data_confidence,funding_data_note)
-select s.name,s.website,s.description,'AI Native',s.ai_category,'AI startup tracker category: '||s.ai_category,'AI-native',s.founded_year,s.stage,s.headquarters,'Unclear','Low','Discovered',s.description,0,'Secondary-source only',s.funding_usd,s.investors,'https://inc42.com/startups/indian-ai-startup-tracker/','2026-02-20','Secondary-source','Inc42 cumulative funding since incorporation, reported 20 Feb 2026; not latest round, valuation or independently verified.'
+select s.name,s.website,s.description,'AI Native',s.ai_category,s.ai_category,'AI-native',s.founded_year,s.stage,s.headquarters,'Unclear','Low','Discovered',s.description,0,'Secondary-source only',s.funding_usd,s.investors,'https://inc42.com/startups/indian-ai-startup-tracker/','2026-02-20','Secondary-source','Inc42 cumulative funding since incorporation, reported 20 Feb 2026; not latest round, valuation or independently verified.'
 from seed s
 where not exists(select 1 from public.startups x where lower(regexp_replace(trim(x.name),'[^a-z0-9]','','gi'))=lower(regexp_replace(trim(s.name),'[^a-z0-9]','','gi')));
 
