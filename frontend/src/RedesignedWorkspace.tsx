@@ -370,7 +370,7 @@ function extractLeadCompanyFromHeadline(rawHeadline: string): string {
   title = title.replace(/^(?:[A-Z][A-Za-z0-9&.]*\s+){0,2}[A-Za-z0-9&.]+\s*-\s*[Bb]acked\s+/, '');
   // Strip leading generic industry descriptors before the capitalized company name
   title = title.replace(/^(?:(?:[A-Z][a-z]+|[a-z]+)\s+){0,4}(?:startup|firm|platform|company|unicorn|major|provider|maker|developer|app|giant|infrastructure\s+firm|learning\s+platform)\s+(?=[A-Z])/, '');
-  const verbMatch = title.match(/^([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*){0,2})\s+(?:to\s+acquire|acquires?|acquired|raises?|raised|secures?|bags?|files?|winds?\s+down|shuts?\s+down|closes?|plans?|launches?|unveils?|partners?|surges?|valuation|sets\s+sights|eyes|receives?|hits|crosses|turns)\b/i);
+  const verbMatch = title.match(/^([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*){0,2}?)\s+(?:[Tt]o\s+(?:[Aa]cquire|[Rr]aise|[Ss]hut|[Ww]ind|[Ll]aunch|[Pp]artner|[Ff]ile|[Cc]lose)|[Aa]cquires?|[Aa]cquired|[Rr]aises?|[Rr]aised|[Ss]ecures?|[Bb]ags?|[Ff]iles?|[Ww]inds?\s+[Dd]own|[Ss]huts?\s+[Dd]own|[Cc]loses?|[Pp]lans?|[Ll]aunches?|[Uu]nveils?|[Pp]artners?|[Ss]urges?|[Vv]aluation|[Ss]ets?\s+[Ss]ights|[Ee]yes|[Rr]eceives?|[Hh]its|[Cc]rosses|[Tt]urns)\b/);
   if (verbMatch && verbMatch[1]) {
     const candidate = verbMatch[1].trim().replace(/[’']s$/i, '');
     if (candidate.length >= 2 && candidate.length <= 36 && !NOISE_CANDIDATE_RE.test(candidate)) {
@@ -1041,14 +1041,28 @@ export default function RedesignedWorkspace() {
     });
   }, [companies, effectiveDecisions, signals]);
 
-  // Homepage market pulse: keep specific, actionable developments; leave roundups and opinion pieces in the full Signals archive.
-  const whatChangedGroups = useMemo(
-    () => buildSignalGroups(signals, companies, dismissedSignalIds, false)
+  // Homepage market pulse: keep specific, actionable developments deduplicated by company so 5 distinct developments appear.
+  const whatChangedGroups = useMemo(() => {
+    const base = buildSignalGroups(signals, companies, dismissedSignalIds, false)
       .filter(group => !isNoiseMarketArticle(group.primary.raw))
-      .filter(group => !isMarketReading(group.primary.raw) && !isLowSignalMarketHeadline(group.primary.raw))
-      .slice(0, 5),
-    [signals, companies, dismissedSignalIds],
-  );
+      .filter(group => !isMarketReading(group.primary.raw) && !isLowSignalMarketHeadline(group.primary.raw));
+    const byCompany = new Map<string, DeduplicatedSignalGroup>();
+    for (const group of base) {
+      const titleKey = normaliseText(storyCompanyTitle(group)) || group.key;
+      const existing = byCompany.get(titleKey);
+      if (existing) {
+        for (const art of group.articles) {
+          if (!existing.articles.some(item => item.url === art.url)) {
+            existing.articles.push(art);
+          }
+        }
+      } else {
+        byCompany.set(titleKey, { ...group, articles: [...group.articles] });
+      }
+      if (byCompany.size >= 5) break;
+    }
+    return Array.from(byCompany.values());
+  }, [signals, companies, dismissedSignalIds]);
 
   const graveyardCounts = useMemo(() => {
     const counts: Record<GraveyardCategory, number> = {
