@@ -45,14 +45,17 @@ Company profiles bring together the company description, product and problem, ta
 
 The database snapshot audited on **30 December 2026** contained:
 
-- 40 company profiles.
-- 206 collected source items.
-- 12 companies tagged Consumer + AI.
-- Research-confidence distribution: 4 High, 16 Medium and 20 Low.
-- 23 company profiles without a populated investment thesis.
-- 6 company profiles without a website field.
+- 40 company profiles and 206 collected source items.
+- 12 companies tagged Consumer + AI; all 12 now have an investment-thesis hypothesis.
+- Research-confidence distribution: 5 High, 18 Medium and 17 Low.
+- 17 company profiles still lack a populated investment thesis.
+- 6 company profiles still lack a website field.
+- 138 evidence records across all 40 companies; 70 are currently labelled Unverified.
+- 27 discovery candidates remain queued for analyst triage.
 
-These are database completeness indicators, not proof that every underlying claim is correct. Evidence records can include company-reported and media-reported claims; confidence and provenance should be reviewed before relying on them.
+The Consumer + AI group now includes evidence-led thesis and risk updates for August AI, Matiks, NeoSapien, ProLearn, rumik and SuperLiving. Matiks is classified as **AI-Adjacent** rather than Core AI because its core product is social brain games and its AI game-creation layer is still experimental. These are research hypotheses, not investment recommendations.
+
+These are database completeness indicators, not proof that every underlying claim is correct. Evidence records can include company-reported, investor-reported and media-reported claims; confidence and provenance should be reviewed before relying on them. A record labelled Unverified is not corroborated evidence.
 
 The source collector marks article extraction as complete when the extraction step finishes. That status does **not** mean a company match, funding claim or article interpretation has been independently verified.
 
@@ -63,10 +66,13 @@ AI-assisted research is implemented as a Supabase Edge Function using the OpenAI
 Cost and abuse controls currently include:
 - A seven-day cache for completed reports on the same company/source.
 - Per-client daily limits and a small global anonymous daily allowance.
-- A maximum of one web-search tool call per report.
-- Low search context and a capped output length.
+- One web-search tool call per report, with low search context.
+- A 4,500-token output cap for the structured research schema.
+- No automatic retries after provider quota or rate-limit failures.
+- Claim-level evidence is persisted only when its URL matches a returned web-search source; unverified claims are not promoted into the evidence ledger.
+- Identified research can conservatively enrich short or blank company-profile fields. AI research does not advance the human verification date or create a Meet/Watch/Pass decision.
 
-**Validation status:** historical research attempts in the database had failed before the latest cost-control deployment. A successful end-to-end report using the current configuration has not yet been confirmed. Treat AI research as experimental until a generated report, its citations and its usage metadata have been inspected.
+**Validation status (30 December 2026):** one real August AI research request completed successfully using GPT-6 Luna, returned 30 source links and recorded an estimated cost of **$0.0239**. That test used two web-search calls under the previous configuration; the current Edge Function v19 now enforces one low-context search call. The test report and its sources were reviewed, and the company profile was enriched with 14 additional source-backed evidence records. Nine earlier reports remain failed historical attempts. Treat all AI-generated findings as first-pass research requiring analyst review.
 
 The frontend does not contain an OpenAI API key. Provider credentials must remain in Supabase Edge Function secrets and must never be committed to the repository or exposed through `VITE_*` variables.
 
