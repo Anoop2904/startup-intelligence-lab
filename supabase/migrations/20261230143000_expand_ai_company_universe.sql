@@ -8,18 +8,20 @@ create index if not exists discovery_queue_ai_category_idx on public.discovery_q
 
 update public.startups
 set ai_category = case
-  when lower(coalesce(sub_sector,'')) ~ 'consumer|companion|tutor|personal finance|wellness|wearable|learning|brain games' then 'Consumer AI'
-  when lower(coalesce(sub_sector,'')) ~ 'health|medical|clinical|patient' or lower(coalesce(sector,'')) like '%health%' then 'Healthcare AI'
-  when lower(coalesce(sub_sector,'')) ~ 'fintech|finance|credit|loan|bank' or lower(coalesce(sector,'')) like '%fintech%' then 'Fintech AI'
-  when lower(coalesce(sub_sector,'')) ~ 'voice|speech|conversational' then 'Voice AI'
-  when lower(coalesce(sub_sector,'')) ~ 'developer|coding|code' then 'Developer Tools'
-  when lower(coalesce(sub_sector,'')) ~ 'infrastructure|model|inference|compute' then 'AI Infrastructure'
-  when lower(coalesce(sector,'')) like '%consumer%' then 'Consumer AI'
-  when lower(coalesce(sector,'')) like '%ai%' then 'Other AI'
+  when lower(concat_ws(' ',sub_sector,description,product_and_problem)) ~ 'consumer|companion|personal assistant|personal finance|wellness|wearable|tutor|learning|brain games' then 'Consumer AI'
+  when lower(concat_ws(' ',sub_sector,description,product_and_problem)) ~ 'health|medical|clinical|patient|diagnostic|hospital|pharma' then 'Healthcare AI'
+  when lower(concat_ws(' ',sub_sector,description,product_and_problem)) ~ 'fintech|finance|credit|loan|bank|insurance|payments' then 'Fintech AI'
+  when lower(concat_ws(' ',sub_sector,description,product_and_problem)) ~ 'voice|speech|conversational|call assistant' then 'Voice AI'
+  when lower(concat_ws(' ',sub_sector,description,product_and_problem)) ~ 'developer|coding|code review' then 'Developer Tools'
+  when lower(concat_ws(' ',sub_sector,description,product_and_problem)) ~ 'infrastructure|inference|gpu|compute|model hosting' then 'AI Infrastructure'
+  when lower(concat_ws(' ',sub_sector,description,product_and_problem)) ~ 'foundation model|large language model|llm|indian language model' then 'AI Research & Models'
+  when lower(coalesce(sector,'')) = 'consumer + ai' then 'Consumer AI'
+  when lower(coalesce(sector,'')) = 'ai native' or (mandate_fit = 'Core AI' and lower(coalesce(sector,'')) like '%ai%') then 'Other AI'
+  when lower(coalesce(sector,'')) like '%fintech%' and mandate_fit = 'AI-Adjacent' then 'Fintech AI'
   else ai_category
 end,
 ai_nativity = case
-  when sector in ('AI Native','Consumer + AI') then 'AI-native'
+  when sector in ('AI Native','Consumer + AI') or (mandate_fit = 'Core AI' and lower(coalesce(sector,'')) like '%ai%') then 'AI-native'
   when mandate_fit = 'AI-Adjacent' then 'AI-adjacent'
   else coalesce(ai_nativity,'Unclear')
 end
@@ -100,7 +102,7 @@ inserted as (
   (name,website,description,sector,sub_sector,ai_category,ai_nativity,founded_year,stage,headquarters,mandate_fit,research_confidence,status,product_and_problem,evidence_count,evidence_quality)
  select s.name,s.website,s.description,'AI Native',s.ai_category,s.ai_category,'AI-native',s.founded_year,null,s.headquarters,'Unclear','Low','Discovered',s.description,1,'Secondary-source only'
  from seed s
- where not exists (select 1 from public.startups x where lower(regexp_replace(trim(x.name),'[^a-z0-9]','','g'))=lower(regexp_replace(trim(s.name),'[^a-z0-9]','','g')))
+ where not exists (select 1 from public.startups x where lower(regexp_replace(trim(x.name),'[^a-z0-9]','','gi'))=lower(regexp_replace(trim(s.name),'[^a-z0-9]','','gi')))
  returning id,name,website,description,ai_category
 )
 insert into public.evidence(startup_id,claim,source_url,source_type,company_reported,retrieved_at,confidence,notes)
