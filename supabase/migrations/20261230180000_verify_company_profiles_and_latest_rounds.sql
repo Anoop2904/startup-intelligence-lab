@@ -81,7 +81,7 @@ inserted as (
 insert into public.evidence(startup_id,claim,source_url,source_type,company_reported,retrieved_at,confidence,notes)
 select s.id,
  'Founder and leadership attribution: '||fs.founder_name||' — '||fs.role||'.',
- fs.source_url,'Founder attribution',true,now(),'Medium',
+ fs.source_url,'Founder attribution',(fs.source_url like 'https://clarcai.com%' or fs.source_url like 'https://www.humanizetech.ai%'),now(),'Medium',
  'Public source identifies this person and role; personal contact routes have not been researched or verified.'
 from founder_seed fs join public.startups s on lower(s.name)=lower(fs.company_name)
 where not exists(select 1 from public.evidence e where e.startup_id=s.id and e.source_url=fs.source_url and e.claim like 'Founder and leadership attribution:%');
