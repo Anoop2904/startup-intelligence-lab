@@ -95,8 +95,8 @@ with seed(name,website,description,ai_category,founded_year,headquarters,source_
 ),
 inserted as (
  insert into public.startups
-  (name,website,description,sector,sub_sector,ai_category,ai_nativity,stage,headquarters,mandate_fit,research_confidence,status,product_and_problem,evidence_count,evidence_quality)
- select s.name,s.website,s.description,'AI Native',s.ai_category,s.ai_category,'AI-native',null,s.headquarters,'Unclear','Low','Discovered',s.description,1,'Secondary-source only'
+  (name,website,description,sector,sub_sector,ai_category,ai_nativity,founded_year,stage,headquarters,mandate_fit,research_confidence,status,product_and_problem,evidence_count,evidence_quality)
+ select s.name,s.website,s.description,'AI Native',s.ai_category,s.ai_category,'AI-native',s.founded_year,null,s.headquarters,'Unclear','Low','Discovered',s.description,1,'Secondary-source only'
  from seed s
  where not exists (select 1 from public.startups x where lower(regexp_replace(trim(x.name),'[^a-z0-9]','','g'))=lower(regexp_replace(trim(s.name),'[^a-z0-9]','','g')))
  returning id,name,website,description,ai_category
