@@ -195,13 +195,15 @@ const TRACTION_CATEGORY_PATTERNS: Record<string, RegExp> = {
 
 export function claimContainsMetricValue(rawClaim: string, metricValue: number): boolean {
   if (!rawClaim || !Number.isFinite(metricValue) || metricValue < 0) return false;
-  const numberPattern = /(?<![a-z])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(k|m|b|thousand|million|billion)?\\b/gi;
+  const numberPattern = /(?<![a-z])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(k|m|b|thousand|million|billion|lakh|lakhs|lac|crore|crores|cr)?\\b/gi;
   for (const match of rawClaim.matchAll(numberPattern)) {
     const base = Number(match[1].replace(/,/g, ""));
     const suffix = (match[2] ?? "").toLowerCase();
     const multiplier = suffix === "k" || suffix === "thousand" ? 1_000
       : suffix === "m" || suffix === "million" ? 1_000_000
-      : suffix === "b" || suffix === "billion" ? 1_000_000_000 : 1;
+      : suffix === "b" || suffix === "billion" ? 1_000_000_000
+      : suffix === "lakh" || suffix === "lakhs" || suffix === "lac" ? 100_000
+      : suffix === "crore" || suffix === "crores" || suffix === "cr" ? 10_000_000 : 1;
     const statedValue = base * multiplier;
     const tolerance = Math.max(0.01, Math.abs(metricValue) * 0.005);
     if (Math.abs(statedValue - metricValue) <= tolerance) return true;
