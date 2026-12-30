@@ -1825,7 +1825,7 @@ export default function RedesignedWorkspace() {
                   </div>
                   {items.length === 0 && <div className="sil-empty">No companies in {column.label}.</div>}
                   {items.map(item => {
-                    const company = companies.find(c => String(c.id) === String(item.startup_id)) || asRow(item.startups);
+                    const company = companies.find(c => String(c.id) === String(item.startup_id)) || ('startups' in item ? asRow(item.startups) : {});
                     const name = cleanText(company.name);
                     const openQuestion = deriveFounderQuestions(company, {})[0];
                     const nextStep = cleanText(company.next_milestone, 'Define the next evidence milestone.');
