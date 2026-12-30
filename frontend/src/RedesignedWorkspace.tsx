@@ -758,11 +758,17 @@ export default function RedesignedWorkspace() {
   const meetCount = effectiveDecisionsList.filter(d => d.decision === 'recommended_for_diligence').length;
   const watchCount = effectiveDecisionsList.filter(d => d.decision === 'watchlist').length;
   const passCount = effectiveDecisionsList.filter(d => d.decision === 'passed').length;
-  const highConfidenceCount = companies.filter(company => String(company.research_confidence || '').toLowerCase() === 'high').length;
-  const mediumConfidenceCount = companies.filter(company => ['medium', 'med'].includes(String(company.research_confidence || '').toLowerCase())).length;
-  const lowConfidenceCount = companies.filter(company => String(company.research_confidence || '').toLowerCase() === 'low').length;
-  const missingThesisCount = companies.filter(company => !String(company.investment_thesis || '').trim()).length;
-  const missingWebsiteCount = companies.filter(company => !String(company.website || '').trim()).length;
+  const inMandateCompanies = companies.filter(company => {
+    const sector = String(company.sector || '').toLowerCase();
+    const subSector = String(company.sub_sector || '').toLowerCase();
+    return sector.includes('consumer') || subSector.includes('consumer');
+  });
+  const inMandateCount = inMandateCompanies.length;
+  const highConfidenceCount = inMandateCompanies.filter(company => String(company.research_confidence || '').toLowerCase() === 'high').length;
+  const mediumConfidenceCount = inMandateCompanies.filter(company => ['medium', 'med'].includes(String(company.research_confidence || '').toLowerCase())).length;
+  const lowConfidenceCount = inMandateCompanies.filter(company => String(company.research_confidence || '').toLowerCase() === 'low').length;
+  const missingThesisCount = inMandateCompanies.filter(company => !String(company.investment_thesis || '').trim()).length;
+  const missingWebsiteCount = inMandateCompanies.filter(company => !String(company.website || '').trim()).length;
 
   async function openCompany(company: Row) {
     setSelectedCompany(company);
@@ -1222,8 +1228,9 @@ export default function RedesignedWorkspace() {
           </section>
 
           <section className="sil-evidence-health" aria-label="Research coverage quality">
-            <div className="sil-evidence-health-heading"><strong>Research coverage</strong><span>Coverage indicators, not investment ratings.</span></div>
+            <div className="sil-evidence-health-heading"><strong>Consumer AI coverage</strong><span>Coverage indicators for the current 12-company mandate; not investment ratings.</span></div>
             <div className="sil-evidence-health-metrics">
+              <div><b>{inMandateCount}</b><span>In mandate</span></div>
               <div><b>{highConfidenceCount}</b><span>High confidence</span></div>
               <div><b>{mediumConfidenceCount}</b><span>Medium confidence</span></div>
               <div><b>{lowConfidenceCount}</b><span>Low confidence</span></div>
