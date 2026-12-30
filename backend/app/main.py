@@ -57,7 +57,14 @@ def dashboard_summary(
             select
               (select count(*) from public.startups) as startup_count,
               (select count(*) from public.startups where research_confidence <> 'Insufficient') as researched_count,
-              (select count(distinct startup_id) from public.startup_scores where category = 'High Potential') as high_potential_count,
+              (select count(*) from (
+                 select distinct on (startup_id) startup_id, status, score_category
+                 from public.investment_screenings order by startup_id, created_at desc
+               ) latest where status = 'screened' and score_category = 'High-priority diligence') as high_priority_diligence_count,
+              (select count(*) from (
+                 select distinct on (startup_id) startup_id, status
+                 from public.investment_screenings order by startup_id, created_at desc
+               ) latest where status = 'provisional') as provisional_screening_count,
               (select count(*) from public.startups s where not exists
                  (select 1 from public.evidence e where e.startup_id = s.id)) as evidence_gap_count,
               (select count(*) from public.discovery_queue where status = 'Queued') as queue_count
@@ -97,11 +104,14 @@ def list_startups(
         rows = db.execute(text(f"""
             select s.id, s.name, s.website, s.description, s.sector, s.sub_sector,
                    s.stage, s.headquarters, s.mandate_fit, s.research_confidence, s.status,
-                   latest.total as score, latest.category as score_category, s.created_at
+                   case when latest.status = 'screened' then latest.total else null end as score,
+                   case when latest.status = 'screened' then latest.category else null end as score_category,
+                   latest.provisional_score, latest.status as screening_status, s.created_at
             from public.startups s
             left join lateral (
-              select total, category from public.startup_scores
-              where startup_id = s.id order by scored_at desc limit 1
+              select total_score as total, score_category as category, provisional_score, status
+              from public.investment_screenings
+              where startup_id = s.id order by created_at desc limit 1
             ) latest on true
             where {where_sql}
             order by s.created_at desc
@@ -137,11 +147,31 @@ def get_startup(
         text("select * from public.startup_scores where startup_id = :id order by scored_at desc"),
         {"id": str(startup_id)},
     ).mappings().all()
+    intelligence = db.execute(
+        text("select * from public.company_intelligence_snapshot where startup_id = :id"),
+        {"id": str(startup_id)},
+    ).mappings().first()
+    aliases = db.execute(
+        text("select id, alias, alias_type, verification_status, source_url, confidence, notes from public.startup_aliases where startup_id = :id order by created_at desc"),
+        {"id": str(startup_id)},
+    ).mappings().all()
+    traction_metrics = db.execute(
+        text("select id, metric_name, metric_category, metric_value, metric_unit, metric_period, raw_claim, source_url, source_confidence, company_reported, verification_status, notes from public.traction_metrics where startup_id = :id order by created_at desc"),
+        {"id": str(startup_id)},
+    ).mappings().all()
+    investment_screenings = db.execute(
+        text("select * from public.investment_screenings where startup_id = :id order by created_at desc"),
+        {"id": str(startup_id)},
+    ).mappings().all()
     return {
         "startup": dict(startup),
         "founders": [dict(row) for row in founders],
         "evidence": [dict(row) for row in evidence],
         "scores": [dict(row) for row in scores],
+        "intelligence": dict(intelligence) if intelligence else None,
+        "aliases": [dict(row) for row in aliases],
+        "traction_metrics": [dict(row) for row in traction_metrics],
+        "investment_screenings": [dict(row) for row in investment_screenings],
     }
 
 
