@@ -804,22 +804,25 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const sourceUrl = typeof body.source_url === "string" ? body.source_url.trim() : "";
     if (!candidateName || !normalizeCompanyName(candidateName)) return response({ detail: "A valid candidate company name is required." }, 422);
     if (!["confirmed_same_company", "not_same_company", "needs_research", "new_company"].includes(decision)) return response({ detail: "Choose a valid identity review decision." }, 422);
-    if (decision === "confirmed_same_company" && !/^[0-9a-f-]{36}$/i.test(startupId)) return response({ detail: "A canonical company is required to confirm an alias." }, 422);
+    if (["confirmed_same_company", "not_same_company"].includes(decision) && !/^[0-9a-f-]{36}$/i.test(startupId)) return response({ detail: "A canonical company is required to record this identity decision." }, 422);
     if (aliasType && !["brand", "former_name", "trading_name", "other"].includes(aliasType)) return response({ detail: "Invalid alias type." }, 422);
     if (sourceUrl && !/^https?:\/\//i.test(sourceUrl)) return response({ detail: "Source URL must be HTTP or HTTPS." }, 422);
+    if (decision === "confirmed_same_company" && !sourceUrl) return response({ detail: "A source URL is required before confirming a company alias." }, 422);
     let matchedStartupId: string | null = null;
-    if (decision === "confirmed_same_company") {
+    if (startupId && /^[0-9a-f-]{36}$/i.test(startupId)) {
       const { data: company, error: companyError } = await admin.from("startups").select("id").eq("id", startupId).maybeSingle();
       if (companyError || !company) return response({ detail: "Canonical company not found." }, 404);
+      matchedStartupId = startupId;
+    }
+    if (decision === "confirmed_same_company") {
       const normalized = normalizeCompanyName(candidateName);
       const { error: aliasError } = await admin.from("startup_aliases").upsert({
         startup_id: startupId, alias: candidateName, normalized_alias: normalized, alias_type: aliasType,
-        verification_status: "verified", source_url: sourceUrl || null, source_label: "Analyst identity review",
-        confidence: sourceUrl ? "High" : "Medium", notes: typeof body.notes === "string" ? body.notes.slice(0, 1200) : null,
+        verification_status: "verified", source_url: sourceUrl, source_label: "Analyst identity review",
+        confidence: "High", notes: typeof body.notes === "string" ? body.notes.slice(0, 1200) : null,
         verified_at: new Date().toISOString(), verified_by: auth.member.email,
       }, { onConflict: "startup_id,normalized_alias,alias_type" });
       if (aliasError) return response({ detail: "Unable to save the verified company alias." }, 400);
-      matchedStartupId = startupId;
     }
     const domain = typeof body.candidate_domain === "string" ? normalizeCompanyDomain(body.candidate_domain) : "";
     const matchScore = Number.isFinite(Number(body.match_score)) ? Math.max(0, Math.min(100, Number(body.match_score))) : 0;
