@@ -425,7 +425,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "GET" && path === "/api/source-items") {
     const limit = safeInteger(url.searchParams.get("limit"), 200, 1, 250);
     const { data, error, count } = await admin.from("source_items")
-      .select("id,source_name,source_type,article_title,article_url,article_snippet,published_at,discovered_at,status", { count: "exact" })
+      .select("id,source_name,source_type,article_title,article_url,article_snippet,published_at,discovered_at,status,company_mentions,article_classification,company_extraction_status,company_extracted_at,company_extraction_error,company_extraction_summary", { count: "exact" })
       .order("discovered_at", { ascending: false })
       .limit(limit);
     if (error) return response({ detail: "Unable to load public signals." }, 503);
@@ -523,7 +523,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     },
     "/api/graveyard": {
       table: "startup_graveyard",
-      select: "id,startup_id,company_name,website,closure_status,reason,shutdown_date,last_known_stage,notes,evidence_urls,recorded_at,founded_year,shutdown_or_pivot_year,outcome,original_product,target_customer,business_model,documented_failure_factors,analytical_hypotheses,market_and_competitive_context,lessons_for_founders_and_investors,evidence_confidence,last_researched,sector",
+      select: "id,startup_id,company_name,website,closure_status,reason,shutdown_date,last_known_stage,total_funding,peak_investors,screening_rule,notes,evidence_urls,recorded_at,founded_year,shutdown_or_pivot_year,outcome,original_product,target_customer,business_model,documented_failure_factors,analytical_hypotheses,market_and_competitive_context,lessons_for_founders_and_investors,evidence_confidence,last_researched,sector",
       order: "recorded_at",
     },
     "/api/sources": {
