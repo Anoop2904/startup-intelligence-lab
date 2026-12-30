@@ -2,6 +2,7 @@ import {
   calculateEvidenceBackedScreening,
   claimContainsMetricValue,
   claimContainsMetricUnit,
+  claimContainsMetricPeriod,
   claimSupportsTractionCategory,
   normalizeCompanyDomain,
   normalizeCompanyName,
@@ -129,4 +130,11 @@ Deno.test("traction unit verification requires an explicit source unit or suppor
   assertEquals(claimContainsMetricUnit("Revenue reached INR 2.5 crore", "INR"), true);
   assertEquals(claimContainsMetricUnit("The platform crossed 1.2M users", "customers"), false);
   assertEquals(claimContainsMetricUnit("The platform crossed 1.2M users", "rs"), false);
+});
+
+
+Deno.test("traction period verification requires the stated source period", () => {
+  assertEquals(claimContainsMetricPeriod("Revenue grew 40% in Q2 2025", "Q2 2025"), true);
+  assertEquals(claimContainsMetricPeriod("Revenue grew 40% in FY2025", "FY 2025"), true);
+  assertEquals(claimContainsMetricPeriod("Revenue grew 40% in Q2 2025", "Q1 2025"), false);
 });
