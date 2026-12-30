@@ -4,7 +4,7 @@
 
 Startup Intelligence Lab is an evidence-led research workspace for discovering, resolving, researching, screening and tracking Indian AI companies across consumer, enterprise, infrastructure and specialist categories. Consumer AI is a first-class filter, not the boundary of the company universe.
 
-**Production workspace:** https://startup-intelligence-lab.vercel.app  
+**Final public submission:** https://anoop2904.github.io/startup-intelligence-lab/  
 **Repository:** https://github.com/Anoop2904/startup-intelligence-lab
 
 ## Investment research mandate
@@ -81,7 +81,7 @@ The frontend does not contain an OpenAI API key. Provider credentials must remai
 ## Architecture
 
 - **Frontend:** React 18, TypeScript and Vite.
-- **Hosting:** Vercel.
+- **Hosting:** GitHub Pages (public portfolio deployment).
 - **Database and server functions:** Supabase PostgreSQL and Edge Functions.
 - **Discovery:** scheduled RSS/Atom collection from public startup and business publications.
 - **AI research:** OpenAI Responses API, called server-side by the research function.
@@ -101,7 +101,7 @@ The frontend does not contain an OpenAI API key. Provider credentials must remai
 
 ## Public workspace behaviour
 
-The production workspace can be opened without creating an account. Saved views and Radar pins are stored in the current browser. Decision and discovery actions use workspace-scoped API routes; they should not be mistaken for a private investment committee record or a globally shared analyst account.
+The public GitHub Pages submission can be opened without creating an account. Saved views and Radar pins are stored in the current browser. Decision and discovery actions use workspace-scoped API routes; they should not be mistaken for a private investment committee record or a globally shared analyst account.
 
 Do not enter confidential deal information or sensitive personal data into the public workspace.
 
