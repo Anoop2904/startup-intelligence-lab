@@ -300,7 +300,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   if (hasStartup) {
     const { data, error } = await admin.from("startups")
-      .select("id,name,website,description,sector,sub_sector,ai_category,ai_nativity,stage,headquarters,founder_background,product_and_problem,target_customer,business_model,traction_signals")
+      .select("id,name,website,description,sector,sub_sector,ai_category,ai_nativity,funding_total_reported_usd,funding_investors_reported,funding_source_url,funding_source_date,funding_data_confidence,funding_data_note,stage,headquarters,founder_background,product_and_problem,target_customer,business_model,traction_signals")
       .eq("id", startupId).maybeSingle();
     if (error || !data) return json({ detail: "The selected startup could not be found." }, 404);
     startupContext = data as Record<string, unknown>;
@@ -391,6 +391,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       "You MUST use live web search. Search for the exact company identity first, then corroborate the most decision-relevant details using the company's own website, founder/company announcements, reputable funding or business publications, credible customer or partner sources, and relevant sector sources.",
       "Use up to three web-search tool calls. Prefer primary sources for company identity, product, founders, customers, funding and metrics. Prefer reputable secondary sources for market context and competitors. Search for the company website, founders and background, product/customer/use case, business model, public traction, funding, competitors, and market timing.",
       "Do not use model memory as a factual source. Do not invent facts, founders, customers, funding rounds, revenue, ARR, employee counts, dates, market sizes or valuation. If a fact cannot be established from the web sources, say it is not publicly established.",
+      "If the supplied profile contains Inc42-reported cumulative funding dated 20 Feb 2026, treat it as historical secondary-source context only. Independently search for newer funding announcements and do not present the tracker amount as the latest round, valuation or verified current total.",
       "Distinguish company-reported claims, investor-reported claims, media-reported claims and independently corroborated facts. A press article repeating a company announcement is not independent verification. Label analytical conclusions as hypotheses.",
       "If the signal is about a large incumbent, funding roundup, unrelated event or an ambiguous company, set company_identity_status accordingly. Do not force every article into an investable startup profile.",
       "Assess mandate fit for an India-focused early-stage investor with a broad AI-company universe. Explain the reason; do not assume that any technology company is an AI company.",
