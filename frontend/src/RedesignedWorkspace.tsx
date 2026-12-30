@@ -910,6 +910,20 @@ export default function RedesignedWorkspace() {
     setToast('Search Radar to link this signal to an existing profile.');
   }
 
+  function searchRadarForCandidate(candidate: Row) {
+    const name = String(candidate.company_name || '').trim();
+    if (!name) return;
+    setQuery(name);
+    setFitFilter('');
+    setAiCategoryFilter('');
+    setStageFilter('');
+    setCityFilter('');
+    setNextStepFilter('');
+    setSelectedSavedView('');
+    setView('radar');
+    setToast(`Searching Radar for "${name}". Confirm the canonical company before linking any identity.`);
+  }
+
   function dismissTriageGroup(group: DeduplicatedSignalGroup) {
     const ids = group.articles.map(a => a.id).filter(Boolean);
     setDismissedSignalIds(current => Array.from(new Set([...current, ...ids])));
@@ -1573,11 +1587,18 @@ export default function RedesignedWorkspace() {
                   <div className="sil-verification-details">
                     <span>{cleanText(candidate.sector_hypothesis, 'Sector not assessed')}</span>
                     <span>{cleanText(candidate.stage_hypothesis, 'Stage not assessed')}</span>
+                    {candidate.ai_category ? <span>{cleanText(candidate.ai_category)}</span> : null}
+                    {candidate.ai_nativity ? <span>{cleanText(candidate.ai_nativity)}</span> : null}
                   </div>
                   {candidate.verification_notes ? <small>{cleanText(candidate.verification_notes)}</small> : null}
-                  {typeof candidate.discovery_url === 'string' && /^https?:\/\//i.test(candidate.discovery_url) && (
-                    <a href={candidate.discovery_url} target="_blank" rel="noreferrer" className="sil-source-link">Open original source <ExternalLink size={11}/></a>
-                  )}
+                  <div className="sil-verification-actions">
+                    <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={() => searchRadarForCandidate(candidate)}>
+                      <Search size={12}/> Check Radar for match
+                    </button>
+                    {typeof candidate.discovery_url === 'string' && /^https?:\/\//i.test(candidate.discovery_url) && (
+                      <a href={candidate.discovery_url} target="_blank" rel="noreferrer" className="sil-source-link">Review source <ExternalLink size={11}/></a>
+                    )}
+                  </div>
                 </article>
               ))}
             </div>
