@@ -42,6 +42,20 @@ function tokenSimilarity(a: string, b: string): number {
   return intersection / union;
 }
 
+function characterSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min(current[j - 1] + 1, previous[j] + 1,
+        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    for (let j = 0; j <= b.length; j++) previous[j] = current[j];
+  }
+  return 1 - previous[b.length] / Math.max(a.length, b.length);
+}
+
 export type IdentityCandidate = {
   id: string;
   name: string;
@@ -74,8 +88,16 @@ export function rankIdentityCandidates(
     }
 
     for (const alias of candidate.aliases ?? []) {
-      if (normalizeCompanyName(alias.alias) === inputName && inputName) {
-        const verified = alias.verification_status === "verified";
+      const verified = alias.verification_status === "verified";
+      if (alias.alias_type === "domain" && inputDomain
+        && normalizeCompanyDomain(alias.alias) === inputDomain) {
+        const aliasScore = verified ? 100 : 92;
+        if (aliasScore > score) {
+          score = aliasScore;
+          method = verified ? "verified_domain_alias" : "candidate_domain_alias";
+        }
+        reasons.push(`${verified ? "Verified" : "Candidate"} domain alias match: ${alias.alias}.`);
+      } else if (alias.alias_type !== "domain" && normalizeCompanyName(alias.alias) === inputName && inputName) {
         const aliasScore = verified ? 97 : 88;
         if (aliasScore > score) {
           score = aliasScore;
@@ -85,14 +107,17 @@ export function rankIdentityCandidates(
       }
     }
 
-    const similarity = tokenSimilarity(input.name.toLowerCase(), candidate.name.toLowerCase());
-    if (score < 85 && similarity >= 0.5) {
-      const fuzzyScore = Math.round(60 + similarity * 30);
+    const tokenScore = tokenSimilarity(input.name.toLowerCase(), candidate.name.toLowerCase());
+    const normalizedInput = normalizeCompanyName(input.name);
+    const normalizedCandidate = normalizeCompanyName(candidate.name);
+    const similarity = Math.max(tokenScore, characterSimilarity(normalizedInput, normalizedCandidate));
+    if (score < 85 && Math.min(normalizedInput.length, normalizedCandidate.length) >= 5 && similarity >= 0.55) {
+      const fuzzyScore = Math.round(55 + similarity * 35);
       if (fuzzyScore > score) {
         score = fuzzyScore;
         method = "fuzzy_name";
       }
-      reasons.push(`Name token similarity is ${Math.round(similarity * 100)}%; treat as a possible duplicate, not an automatic match.`);
+      reasons.push(`Name similarity is ${Math.round(similarity * 100)}%; treat as a possible duplicate, not an automatic match.`);
     }
 
     return {
@@ -102,11 +127,33 @@ export function rankIdentityCandidates(
       match_score: score,
       match_method: method,
       reasons,
-      requires_human_confirmation: score < 99 || method !== "exact_canonical_name",
+      requires_human_confirmation: true,
     };
   }).filter((item) => item.match_score >= 60)
     .sort((a, b) => b.match_score - a.match_score)
     .slice(0, 10);
+}
+
+export function summarizeIdentityCandidates(
+  candidates: Array<{ startup_id: string; company_name: string; match_score: number; match_method: string }>,
+) {
+  const top = candidates[0] ?? null;
+  const second = candidates[1] ?? null;
+  const ambiguous = Boolean(top && second && top.match_score >= 75
+    && second.match_score >= 75 && top.match_score - second.match_score <= 5);
+  return {
+    ambiguous,
+    suggested_startup_id: ambiguous || !top || top.match_score < 75 ? null : top.startup_id,
+    recommendation: ambiguous
+      ? "Multiple plausible company matches. Compare source context and verify the legal entity before linking."
+      : !top
+      ? "No credible existing-entity match. Create a new candidate only after checking the source."
+      : top.match_score >= 97
+      ? "Strong identity match. Human confirmation is still required before linking."
+      : top.match_score >= 75
+      ? "Possible match. Human verification required; do not merge automatically."
+      : "Weak match. Keep separate pending further research.",
+  };
 }
 
 export function calculateEvidenceBackedScreening(
