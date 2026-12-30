@@ -228,11 +228,11 @@ export function claimContainsMetricUnit(rawClaim: string, metricUnit: string): b
   const unit = metricUnit.trim().toLowerCase();
   if (!unit) return false;
   const aliases = TRACTION_UNIT_ALIASES[unit] ?? [unit];
-  const normalizedClaim = \` \${rawClaim.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} \`;
+  const normalizedClaim = " " + rawClaim.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
   return aliases.some((alias) => {
     if (["$", "₹", "€", "£", "%"].includes(alias)) return rawClaim.includes(alias);
     const normalizedAlias = alias.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    return normalizedClaim.includes(\` \${normalizedAlias} \`);
+    return normalizedClaim.includes(" " + normalizedAlias + " ");
   });
 }
 
