@@ -1115,6 +1115,15 @@ export default function RedesignedWorkspace() {
   const drawerThesis = deriveThesisBullets(companyRecord, reportContent);
   const drawerQuestions = deriveFounderQuestions(companyRecord, reportContent);
   const drawerWarning = selectedCompany ? findGraveyardWarning(companyRecord, graveyard) : null;
+  const companyConfidence = confidenceInfo(companyRecord.research_confidence);
+  const highEvidenceCount = companyEvidence.filter(item => String(item.confidence || '').toLowerCase() === 'high').length;
+  const mediumEvidenceCount = companyEvidence.filter(item => String(item.confidence || '').toLowerCase() === 'medium').length;
+  const unverifiedEvidenceCount = companyEvidence.filter(item => /unverified|unknown|low/i.test(String(item.confidence || ''))).length;
+  const companyReportedCount = companyEvidence.filter(item => item.company_reported === true).length;
+  const sourcedEvidenceCount = companyEvidence.filter(item => typeof item.source_url === 'string' && /^https?:\/\//i.test(item.source_url)).length;
+  const founderProfileCount = companyFounders.filter(item => typeof item.profile_url === 'string' && /^https?:\/\//i.test(item.profile_url)).length;
+  const researchCitations = listOf(companyReport?.citations).filter(item => typeof item.url === 'string' && /^https?:\/\//i.test(item.url));
+  const reportIsHumanReviewed = reportContent.human_reviewed === true || reportContent.analyst_reviewed === true;
   const totalScannedArticles = Number(summary.public_signal_count || signals.length || 0);
 
   return <div className="sil-app">
@@ -1864,9 +1873,22 @@ export default function RedesignedWorkspace() {
           )}
         </div>
 
-        {loadingCompany && <div className="sil-empty"><RefreshCw size={16} className="sil-spin"/> Loading diligence brief…</div>}
-
         {!loadingCompany && <>
+          <section className="sil-company-quality" aria-label="Company research quality">
+            <div className="sil-company-quality-heading">
+              <span className={`sil-confidence-pill tone-${companyConfidence.tone}`}>{companyConfidence.label} profile confidence</span>
+              <span>{cleanText(companyRecord.mandate_fit, 'Mandate fit not assessed')}</span>
+              <span>Researched {formatDate(companyRecord.last_researched)}</span>
+              <span>Last verified {formatDate(companyRecord.last_verified)}</span>
+            </div>
+            <div className="sil-company-quality-stats">
+              <div><b>{companyEvidence.length}</b><span>Claims linked</span></div>
+              <div><b>{sourcedEvidenceCount}</b><span>With source URL</span></div>
+              <div><b>{unverifiedEvidenceCount}</b><span>Unverified / low</span></div>
+              <div><b>{founderProfileCount}/{companyFounders.length}</b><span>Founder profiles</span></div>
+            </div>
+            <p>Confidence describes the completeness and quality of the available research, not the attractiveness of the investment.</p>
+          </section>
           <div className="sil-drawer-card">
             <h3>Investment Thesis (3-Bullet Brief)</h3>
             <ul className="sil-thesis-bullets">
@@ -1875,6 +1897,21 @@ export default function RedesignedWorkspace() {
               <li><b>Moat</b><span>{drawerThesis[2]}</span></li>
             </ul>
           </div>
+
+          <section className="sil-company-intelligence">
+            <div className="sil-company-intelligence-heading">
+              <h3>Product, Customer &amp; Go-to-Market</h3>
+              <span>Company-level operating context</span>
+            </div>
+            <div className="sil-company-facts-grid">
+              <article><b>Product &amp; problem</b><p>{cleanText(companyRecord.product_and_problem || companyRecord.description, 'Not documented in the current profile.')}</p></article>
+              <article><b>Target customer</b><p>{cleanText(companyRecord.target_customer, 'Not documented in the current profile.')}</p></article>
+              <article><b>Business model</b><p>{cleanText(companyRecord.business_model, 'Pricing and monetisation not yet verified.')}</p></article>
+              <article><b>Distribution</b><p>{cleanText(companyRecord.distribution_strategy, 'Distribution strategy not yet documented.')}</p></article>
+              <article><b>Competitive landscape</b><p>{cleanText(companyRecord.competitors, 'Competitor set not yet documented.')}</p></article>
+              <article><b>Key risks</b><p>{cleanText(companyRecord.key_investment_risks || companyRecord.key_risks, 'Key risks require further diligence.')}</p></article>
+            </div>
+          </section>
 
           <div className="sil-drawer-card">
             <h3>Founder Diligence Questions</h3>
@@ -1908,13 +1945,38 @@ export default function RedesignedWorkspace() {
                 <div className="sil-founder" key={String(founder.id || idx)}>
                   <b>{cleanText(founder.name)}</b>
                   <span>{cleanText(founder.role, 'Founder')}</span>
-                  {typeof founder.profile_url === 'string' && founder.profile_url.startsWith('http') && (
+                  {typeof founder.profile_url === 'string' && /^https?:\/\//i.test(founder.profile_url) && (
                     <a href={founder.profile_url} target="_blank" rel="noreferrer"><Linkedin size={11}/> Public profile</a>
                   )}
+                  {typeof founder.public_email === 'string' && founder.public_email.includes('@') && (
+                    <a href={`mailto:${founder.public_email}`}>Public contact email</a>
+                  )}
+                  {typeof founder.contact_url === 'string' && /^https?:\/\//i.test(founder.contact_url) && (
+                    <a href={founder.contact_url} target="_blank" rel="noreferrer">Contact route <ExternalLink size={10}/></a>
+                  )}
+                  {founder.contact_confidence && <small>Contact source: {cleanText(founder.contact_confidence)}</small>}
                 </div>
               )) : <p>{cleanText(reportContent.founders || companyRecord.founder_background)}</p>}
             </section>
           </div>
+
+          {companyReport?.status === 'completed' && <section className="sil-research-report-card">
+            <div className="sil-research-report-head">
+              <div><h3>AI-assisted research brief</h3><p>{reportIsHumanReviewed ? 'Analyst-reviewed report' : 'First-pass research draft · analyst verification required'} · {formatDate(companyReport.created_at)}</p></div>
+              <span>{researchCitations.length} cited sources</span>
+            </div>
+            <p>{cleanText(reportContent.investment_thesis || reportContent.description, 'The report did not return a usable investment thesis.')}</p>
+            <div className="sil-research-report-grid">
+              <div><b>Market opportunity</b><span>{cleanText(reportContent.market_opportunity, 'Not assessed in this report.')}</span></div>
+              <div><b>Funding context</b><span>{cleanText(reportContent.funding_summary, 'Not verified in this report.')}</span></div>
+              <div><b>Research confidence</b><span>{cleanText(reportContent.research_confidence, 'Not stated')}</span></div>
+              <div><b>Identity resolution</b><span>{cleanText(reportContent.company_identity_status, 'Not stated')}</span></div>
+            </div>
+            {researchCitations.length > 0 && <div className="sil-research-citation-list">
+              {researchCitations.slice(0, 8).map((citation, idx) => <a key={String(citation.url)} href={String(citation.url)} target="_blank" rel="noreferrer">{cleanText(citation.title, `Source ${idx + 1}`)} <ExternalLink size={10}/></a>)}
+            </div>}
+            <small>AI-generated findings are research leads. Verify material claims against original sources before making an investment decision.</small>
+          </section>}
 
           <label className="sil-rationale-field">
             Partner note ({humanDecision(activeDecision?.decision)})
@@ -1926,7 +1988,10 @@ export default function RedesignedWorkspace() {
           </label>
 
           <div className="sil-drawer-card">
-            <h3>Claim-Level Evidence ({companyEvidence.length})</h3>
+            <div className="sil-evidence-heading">
+              <div><h3>Claim-Level Evidence ({companyEvidence.length})</h3><p>{highEvidenceCount} high · {mediumEvidenceCount} medium · {unverifiedEvidenceCount} unverified / low · {companyReportedCount} company-reported</p></div>
+              <span>{sourcedEvidenceCount} source-linked</span>
+            </div>
             {companyEvidence.length === 0 && <p style={{ margin: 0, color: 'var(--text-2)', fontSize: '12px' }}>No source claims linked yet.</p>}
             {companyEvidence.map((item, idx) => (
               <article className="sil-evidence-row" key={String(item.id || idx)}>
@@ -1934,9 +1999,10 @@ export default function RedesignedWorkspace() {
                 <div>
                   <span>{item.company_reported ? 'Company-reported' : cleanText(item.source_type, 'Third-party')}</span>
                   <span>{cleanText(item.confidence, 'Unverified')}</span>
-                  <span>{formatDate(item.retrieved_at)}</span>
+                  <span>Captured {formatDate(item.retrieved_at)}</span>
                 </div>
-                {typeof item.source_url === 'string' && item.source_url.startsWith('http') && (
+                {typeof item.notes === 'string' && item.notes.trim() && <small className="sil-evidence-note">{item.notes}</small>}
+                {typeof item.source_url === 'string' && /^https?:\/\//i.test(item.source_url) && (
                   <a href={item.source_url} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={11}/></a>
                 )}
               </article>
