@@ -2009,3 +2009,20 @@ a { color: var(--accent); }
   .sil-home-market .sil-home-story-date { grid-column:1/-1; }
   .sil-home-story-context { margin:6px 0 9px; }
 }
+
+
+/* Company profile: distinguish verified traction from funding context */
+.sil-traction-status-line { display:flex; flex-wrap:wrap; gap:7px; margin:10px 0 12px; }
+.sil-traction-status-line span { display:inline-flex; gap:4px; align-items:center; padding:4px 8px; border:1px solid var(--border); border-radius:6px; color:var(--text-2); background:#fbfaf8; font-size:10.5px; }
+.sil-traction-status-line b { color:var(--text); font-variant-numeric:tabular-nums; }
+.sil-traction-metric-list { display:grid; gap:8px; margin:10px 0 14px; }
+.sil-traction-metric { padding:10px 11px; border:1px solid var(--border-subtle); border-radius:7px; background:#fff; }
+.sil-traction-metric > div { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:7px; }
+.sil-traction-metric > div b { color:var(--text); font-size:11.5px; }
+.sil-traction-metric > div span { padding:2px 7px; border-radius:99px; font-size:9.5px; font-weight:700; }
+.sil-traction-verified { color:#116653; background:#eaf5f0; }
+.sil-traction-candidate { color:#8b5b19; background:#faf1df; }
+.sil-traction-metric p { margin:5px 0 3px; color:var(--text); font-size:12px; font-weight:600; }
+.sil-traction-metric small,.sil-traction-empty { display:block; color:var(--text-2); font-size:10.5px; line-height:1.55; }
+.sil-traction-metric a { display:inline-flex; align-items:center; gap:4px; margin-top:5px; color:var(--accent); font-size:10.5px; font-weight:600; }
+.sil-funding-subheading { margin-top:17px !important; padding-top:13px; border-top:1px solid var(--border-subtle); }
