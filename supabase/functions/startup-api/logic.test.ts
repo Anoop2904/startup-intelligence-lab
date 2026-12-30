@@ -5,7 +5,11 @@ import {
   rankIdentityCandidates,
   SCREENING_WEIGHTS,
 } from "./logic.ts";
-import { assertEquals } from "jsr:@std/assert@1";
+function assertEquals(actual: unknown, expected: unknown) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
+  }
+}
 
 Deno.test("company names normalize common legal suffixes and punctuation", () => {
   assertEquals(normalizeCompanyName("CLARC AI Pvt. Ltd."), "clarcai");
