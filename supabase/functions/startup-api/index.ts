@@ -502,7 +502,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const publicCollections: Record<string, { table: string; select: string; order: string; ascending?: boolean }> = {
     "/api/discovery-queue": {
       table: "discovery_queue",
-      select: "id,company_name,discovery_url,discovery_source,status,discovered_at,discovery_signal,sector_hypothesis,stage_hypothesis,verification_status,verification_notes,canonical_startup_record_id,promoted_to_radar",
+      select: "id,company_name,discovery_url,discovery_source,status,discovered_at,discovery_signal,sector_hypothesis,stage_hypothesis,ai_category,ai_nativity,verification_status,verification_notes,canonical_startup_record_id,promoted_to_radar",
       order: "discovered_at",
     },
     "/api/evidence": {
@@ -968,6 +968,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       discovery_signal: typeof payload.discovery_signal === "string" ? payload.discovery_signal : null,
       sector_hypothesis: typeof payload.sector_hypothesis === "string" ? payload.sector_hypothesis : null,
       stage_hypothesis: typeof payload.stage_hypothesis === "string" ? payload.stage_hypothesis : null,
+      ai_category: typeof payload.ai_category === "string" ? payload.ai_category : null,
+      ai_nativity: typeof payload.ai_nativity === "string" ? payload.ai_nativity : null,
       verification_status: typeof payload.verification_status === "string" ? payload.verification_status : "Unverified",
       verification_notes: typeof payload.verification_notes === "string" ? payload.verification_notes : null,
     }).select("*").single();
