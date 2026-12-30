@@ -312,6 +312,26 @@ const RULE_BASED_NON_STARTUP_ENTITIES = new Set([
   "meity", "nabard", "cii", "iit guwahati", "iit delhi", "rbi", "cert in",
 ]);
 
+const GENERIC_ENTITY_NAME_KEYS = new Set([
+  "it", "they", "them", "we", "you", "he", "she", "this", "that", "these", "those",
+  "news", "all stories", "read more", "exclusive", "breaking", "update", "updates",
+  "startup", "startups", "company", "companies", "business", "businesses", "platform",
+  "funding", "revenue", "profit", "profits", "market", "markets", "series a", "series b",
+  "daily roundup", "startup news", "news roundup", "all news",
+]);
+
+function isPlausibleEntityName(rawName: string): boolean {
+  const name = rawName.replace(/^[\\s"'“”‘’.,:;]+|[\\s"'“”‘’.,:;]+$/g, "").replace(/\\s+/g, " ").trim();
+  const key = normaliseMentionText(name);
+  if (!key || name.length < 2 || name.length > 100) return false;
+  if (GENERIC_ENTITY_NAME_KEYS.has(key)) return false;
+  if (/^(?:news\\s+all\\s+stories|all\\s+stories|read\\s+more|daily\\s+roundup|startup\\s+news|breaking\\s+news|exclusive)\\b/i.test(name)) return false;
+  if (/^(?:it|they|them|we|you|he|she|this|that)\\b/i.test(name) && name.split(/\\s+/).length <= 2) return false;
+  const genericTokens = new Set(["the", "and", "for", "from", "with", "news", "stories", "read", "more", "exclusive", "breaking", "update", "startup", "company", "business", "platform", "series", "funding", "market"]);
+  const meaningful = key.split(" ").filter(token => token.length >= 3 && !genericTokens.has(token));
+  return meaningful.length > 0 && name.split(/\\s+/).length <= 6;
+}
+
 function ruleBasedCompanyMentions(item: ArticleForExtraction, existingCompanies: Array<{ id: string; name: string }>) {
   const title = String(item.article_title ?? "");
   const snippet = decodeXml(String(item.article_snippet ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim());
@@ -325,7 +345,7 @@ function ruleBasedCompanyMentions(item: ArticleForExtraction, existingCompanies:
   const add = (rawName: string, role: string, cue: string) => {
     const name = rawName.replace(/^[\\s"'“”‘’.,:;]+|[\\s"'“”‘’.,:;]+$/g, "").replace(/\\s+/g, " ").trim();
     const key = normaliseMentionText(name);
-    if (!name || name.length < 2 || name.length > 120 || !key || RULE_BASED_NON_STARTUP_ENTITIES.has(key)) return;
+    if (!isPlausibleEntityName(name) || !key || RULE_BASED_NON_STARTUP_ENTITIES.has(key)) return;
     if (/^(the|this|that|indian|india|startup|company|business|series|funding|revenue|profit|market|ai|saas)$/i.test(name)) return;
     if (/(capital|ventures|partners|investment fund|accelerator|university|institute|government|department|authority)$/i.test(name)) return;
     if (!normalisedSource.includes(key)) return;
@@ -651,10 +671,14 @@ async function extractPendingCompanyMentions(requestedLimit = 15) {
         const aliases = Array.isArray(mention.aliases)
           ? mention.aliases.filter((alias): alias is string => typeof alias === "string").map((alias) => alias.trim().slice(0, 120)).filter(Boolean).slice(0, 8)
           : [];
-        const canonicalFound = name && normalisedSource.includes(normaliseMentionText(name));
-        const aliasFound = aliases.some((alias) => alias && normalisedSource.includes(normaliseMentionText(alias)));
-        const quoteFound = evidenceQuote && normalisedSource.includes(normaliseMentionText(evidenceQuote));
-        if (!name || (!canonicalFound && !aliasFound) || !quoteFound) return [];
+        const canonicalKey = normaliseMentionText(name);
+        const aliasKeys = aliases.map((alias) => normaliseMentionText(alias)).filter(Boolean);
+        const canonicalFound = canonicalKey && normalisedSource.includes(canonicalKey);
+        const aliasFound = aliasKeys.some((alias) => normalisedSource.includes(alias));
+        const quoteKey = normaliseMentionText(evidenceQuote);
+        const quoteFound = evidenceQuote && normalisedSource.includes(quoteKey);
+        const quoteSupportsEntity = Boolean(quoteKey && [canonicalKey, ...aliasKeys].some((key) => key && quoteKey.includes(key)));
+        if (!isPlausibleEntityName(name) || (!canonicalFound && !aliasFound) || !quoteFound || !quoteSupportsEntity) return [];
 
         const entityType = ["startup", "private_company", "public_company", "investor", "accelerator", "corporate", "other"].includes(String(mention.entity_type))
           ? String(mention.entity_type)
@@ -665,7 +689,11 @@ async function extractPendingCompanyMentions(requestedLimit = 15) {
         const investmentRelevance = ["high", "medium", "low", "none"].includes(String(mention.investment_relevance))
           ? String(mention.investment_relevance)
           : "none";
+        const matchesExistingCompany = existingNames.has(canonicalKey)
+          || aliasKeys.some((alias) => existingNames.has(alias));
         const isCandidate = mention.is_investable_candidate === true
+          && isPlausibleEntityName(name)
+          && !matchesExistingCompany
           && (entityType === "startup" || entityType === "private_company")
           && (investmentRelevance === "high" || investmentRelevance === "medium")
           && confidence !== "low";
@@ -724,7 +752,7 @@ async function extractPendingCompanyMentions(requestedLimit = 15) {
           stage_hypothesis: mention.stage_hypothesis || null,
           status: "Queued",
           verification_status: "AI-extracted; analyst verification required",
-          verification_notes: "Extraction confidence: " + mention.confidence + ". This is a candidate lead, not a verified company profile.",
+          verification_notes: "Extraction confidence: " + mention.confidence + ". Name and supporting quote passed source-text checks. This is a candidate lead, not a verified company profile.",
           promoted_to_radar: false,
         });
       }
