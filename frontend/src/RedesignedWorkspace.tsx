@@ -603,7 +603,7 @@ export default function RedesignedWorkspace() {
     setError('');
     const endpoints = [
       '/api/dashboard/summary',
-      '/api/startups?limit=100',
+      '/api/startups?limit=500',
       '/api/source-items',
       '/api/startup-decisions',
       '/api/research-reports?limit=100',
