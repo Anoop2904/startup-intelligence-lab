@@ -181,21 +181,21 @@ export function summarizeIdentityCandidates(
 }
 
 const TRACTION_CATEGORY_PATTERNS: Record<string, RegExp> = {
-  revenue: /\\b(arr|mrr|revenue|sales|gmv|gross merchandise value|bookings)\\b|[$₹€£]|\\b(usd|inr|rupees|dollars)\\b/i,
-  customers: /\\b(customers?|clients?|merchants?|businesses|enterprises|accounts)\\b/i,
-  users: /\\b(users?|mau|dau|downloads?|subscribers?|installs?)\\b/i,
-  usage: /\\b(calls?|orders?|transactions?|queries|minutes|messages|sessions|api requests)\\b/i,
-  retention: /\\b(retention|churn|repeat|cohort|renewal|returning)\\b/i,
-  growth: /\\b(growth|grew|increased?|doubled|tripled|yoy|mom|month.on.month)\\b/i,
-  unit_economics: /\\b(cac|ltv|gross margin|contribution margin|payback|cost per)\\b/i,
-  partnerships: /\\b(partner(ship)?|partnered|integration|alliance|reseller)\\b/i,
-  product_adoption: /\\b(pilot|deployment|rollout|contract|launched|adopted|production)\\b/i,
-  other: /\\b(traction|adoption|usage|customers?|users?)\\b/i,
+  revenue: /\b(arr|mrr|revenue|sales|gmv|gross merchandise value|bookings)\b|[$₹€£]|\b(usd|inr|rupees|dollars)\b/i,
+  customers: /\b(customers?|clients?|merchants?|businesses|enterprises|accounts)\b/i,
+  users: /\b(users?|mau|dau|downloads?|subscribers?|installs?)\b/i,
+  usage: /\b(calls?|orders?|transactions?|queries|minutes|messages|sessions|api requests)\b/i,
+  retention: /\b(retention|churn|repeat|cohort|renewal|returning)\b/i,
+  growth: /\b(growth|grew|increased?|doubled|tripled|yoy|mom|month.on.month)\b/i,
+  unit_economics: /\b(cac|ltv|gross margin|contribution margin|payback|cost per)\b/i,
+  partnerships: /\b(partner(ship)?|partnered|integration|alliance|reseller)\b/i,
+  product_adoption: /\b(pilot|deployment|rollout|contract|launched|adopted|production)\b/i,
+  other: /\b(traction|adoption|usage|customers?|users?)\b/i,
 };
 
 export function claimContainsMetricValue(rawClaim: string, metricValue: number): boolean {
   if (!rawClaim || !Number.isFinite(metricValue) || metricValue < 0) return false;
-  const numberPattern = /(?<![a-z])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(k|m|b|thousand|million|billion|lakh|lakhs|lac|crore|crores|cr)?\\b/gi;
+  const numberPattern = /(?<![a-z])([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|m|b|thousand|million|billion|lakh|lakhs|lac|crore|crores|cr)?\b/gi;
   for (const match of rawClaim.matchAll(numberPattern)) {
     const base = Number(match[1].replace(/,/g, ""));
     const suffix = (match[2] ?? "").toLowerCase();
