@@ -99,6 +99,11 @@ const feeds = [
   { url: "https://entrepreneur.economictimes.indiatimes.com/rss/ai", name: "ET Entrepreneur AI" },
   { url: "https://entrepreneur.economictimes.indiatimes.com/rss/startups", name: "ET Entrepreneur Startups" },
   { url: "https://entrepreneur.economictimes.indiatimes.com/rss/funding", name: "ET Entrepreneur Funding" },
+  { url: "https://news.google.com/rss/search?q=Indian+AI+startup+OR+generative+AI+startup&hl=en-IN&gl=IN&ceid=IN:en", name: "Google News India AI Startups" },
+  { url: "https://news.google.com/rss/search?q=AI+agents+startup+India+founders+funding&hl=en-IN&gl=IN&ceid=IN:en", name: "Google News India AI Agents" },
+  { url: "https://news.google.com/rss/search?q=voice+AI+startup+India+funding&hl=en-IN&gl=IN&ceid=IN:en", name: "Google News India Voice AI" },
+  { url: "https://news.google.com/rss/search?q=consumer+AI+startup+India&hl=en-IN&gl=IN&ceid=IN:en", name: "Google News India Consumer AI" },
+  { url: "https://news.google.com/rss/search?q=AI+infrastructure+startup+India+GPU+LLM&hl=en-IN&gl=IN&ceid=IN:en", name: "Google News India AI Infrastructure" },
 ];
 
 const EXCLUDED_SIGNAL_PATTERN =
