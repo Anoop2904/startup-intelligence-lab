@@ -280,18 +280,47 @@ export default function RedesignedWorkspace() {
   }, [toast]);
 
   async function apiFetch(path: string, init: RequestInit = {}) {
-    const response = await fetch(API + path, {
-      ...init,
-      headers: {
-        apikey: supabasePublishableKey,
-        'X-Workspace-ID': workspaceId,
-        ...(session?.access_token ? { Authorization: 'Bearer ' + session.access_token } : {}),
-        ...(init.headers || {}),
-      },
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(String(payload.detail || 'The request could not be completed.'));
-    return payload;
+    const method = String(init.method || 'GET').toUpperCase();
+    const retryable = method === 'GET';
+    const maxAttempts = retryable ? 3 : 1;
+    let lastError: Error | null = null;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 20000);
+      try {
+        const response = await fetch(API + path, {
+          ...init,
+          signal: init.signal || controller.signal,
+          headers: {
+            apikey: supabasePublishableKey,
+            'X-Workspace-ID': workspaceId,
+            ...(session?.access_token ? { Authorization: 'Bearer ' + session.access_token } : {}),
+            ...(init.headers || {}),
+          },
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const message = String(payload.detail || 'The request could not be completed.');
+          if (retryable && attempt < maxAttempts && (response.status === 429 || response.status >= 500)) {
+            lastError = new Error(message);
+            await new Promise(resolve => window.setTimeout(resolve, 450 * attempt));
+            continue;
+          }
+          throw new Error(message);
+        }
+        return payload;
+      } catch (reason) {
+        lastError = reason instanceof Error
+          ? reason
+          : new Error('A network error interrupted the request.');
+        if (!retryable || attempt >= maxAttempts) throw lastError;
+        await new Promise(resolve => window.setTimeout(resolve, 450 * attempt));
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    }
+    throw lastError || new Error('The request could not be completed.');
   }
 
   async function loadWorkspace(showSpinner = true) {
