@@ -15,7 +15,7 @@ The universe is not limited by customer type. Consumer, enterprise, vertical app
 - **Unclear**: public evidence is insufficient to classify.
 
 ### Primary AI category
-Each company receives one primary product category, including Consumer AI, Enterprise AI, Healthcare AI, Fintech AI, Voice AI, Developer Tools, AI Infrastructure, AI Research & Models, Media & Creativity AI, Marketing AI, Sales AI, Productivity AI and specialist verticals.
+Each company receives one primary product category, including Consumer AI, Climate AI, Enterprise AI, Healthcare AI, Fintech AI, Voice AI, Developer Tools, AI Infrastructure, AI Research & Models, Industry AI, Media & Creativity AI, Marketing AI, Sales AI, Productivity AI and specialist verticals.
 
 The category is a discovery/filter dimension, not an investment recommendation. **Consumer AI is a filter, not the universe boundary.**
 
@@ -43,7 +43,7 @@ The model's self-assessed confidence can be lower than this cap, but cannot exce
 
 ## Funding data provenance
 
-For 91 companies, the database stores the cumulative funding total and investor names reported in Inc42's tracker as of **20 February 2026**, alongside the tracker-reported stage and source URL. These are explicitly marked **Secondary-source**. The amount is cumulative funding since incorporation as reported by the tracker; it is not the latest round, valuation, revenue, or a primary-verified current total. Research runs should re-check for newer company and investor announcements before using the amount in an investment memo.
+For 91 companies, the database stores the cumulative funding total and investor names reported in Inc42's tracker as of **20 February 2026**, alongside the tracker-reported stage and source URL. These are explicitly marked **Secondary-source**. The amount is cumulative funding since incorporation as reported by the tracker; it is not the latest round, valuation, revenue, or a primary-verified current total. Newer round announcements reported in INR are retained in the funding note and source evidence without converting them to USD or adding them to the cumulative total. Research runs should re-check for newer company and investor announcements before using any funding data in an investment memo.
 
 ## Current seed sources
 
