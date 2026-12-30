@@ -85,6 +85,15 @@ const API = import.meta.env.VITE_API_BASE_URL || API_BASE + '/functions/v1/start
 const SAVED_VIEWS_KEY = 'sil-radar-saved-views-v3';
 const TRACKED_KEY = 'sil-radar-tracked-startups-v1';
 const DISMISSED_KEY = 'sil-dismissed-signals-v1';
+const CURATED_STARTER_DECISIONS = [
+  { id: '407d998a-5973-4596-b0b1-48bcd2e11ef2', decision: 'recommended_for_diligence', rationale: 'AI tutoring combines a clear consumer pain point with investor-reported rural and Tier-4 reach; learning outcomes and retention merit a closer look.', question: 'What do 90-day paid retention and independently measured learning gains look like by cohort?', nextStep: 'Request cohort retention, paid conversion and learning-outcome data.' },
+  { id: '0b45cb6a-7d29-45cc-91c8-bb782af7ccbe', decision: 'recommended_for_diligence', rationale: 'A persistent, action-oriented financial agent could own a recurring consumer workflow; the latest investor update signals meaningful distribution.', question: 'How many registered users are monthly active, repeat users of the agent, and monetised?', nextStep: 'Validate repeat agent usage, revenue mix and partner economics.' },
+  { id: '48492078-cbee-4b9a-aa90-8c91fccf75cb', decision: 'recommended_for_diligence', rationale: 'Call screening is a frequent consumer workflow and the company reports substantial usage; product reliability and privacy are decisive.', question: 'What share of screened calls leads to a trusted user action, and how strong is daily retention?', nextStep: 'Review cohort usage, false-positive rates and consent safeguards.' },
+  { id: '5472405d-a8df-4acc-88b3-3261de409256', decision: 'watchlist', rationale: 'Reported engagement is notable, but AI is not yet central to the core social brain-games loop and monetisation durability is unclear.', question: 'Does Jelo materially improve retention or paid conversion versus the core games?', nextStep: 'Track repeat play, payer conversion and Jelo adoption.' },
+  { id: '282b9659-fc51-4fae-b78c-eaf6fa478fcf', decision: 'watchlist', rationale: 'Paid-subscriber and ARR figures are promising but dated; current retention and learning outcomes need refreshing.', question: 'What are current paid subscribers, net revenue retention and measurable fluency gains?', nextStep: 'Refresh 2026 operating metrics and validate paid cohort retention.' },
+  { id: '0c41eb30-a8f5-4d43-af99-8818894efd9a', decision: 'passed', rationale: 'The product direction has shifted and current usage evidence is thin; the core repeatable engagement loop is not yet clear.', question: 'What is the current live product and what evidence shows repeat usage?', nextStep: 'Revisit after current product identity and retention are independently confirmed.' },
+  { id: 'ab5f8ba7-6627-4827-990a-fd49f6eda156', decision: 'passed', rationale: 'Ambient memory is an interesting wedge, but public unit sales, retention and device reliability evidence remain limited.', question: 'What are active devices, weekly retention and the rate of successful capture-to-recall workflows?', nextStep: 'Revisit when device-level retention and reliability data are available.' },
+];
 const scoreWeights = [
   { key: 'team', label: 'Team', weight: 25 },
   { key: 'problem_market', label: 'Problem and market', weight: 20 },
@@ -450,7 +459,8 @@ function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: strin
         ? 'candidate:' + normaliseText(candidateName)
         : 'story:' + fp;
 
-    const quote = String(mentions[0]?.evidence_quote || signal.article_snippet || title).trim();
+    const rawQuote = String(mentions[0]?.evidence_quote || signal.article_snippet || '').trim();
+    const quote = rawQuote && normaliseText(rawQuote) !== normaliseText(title) ? rawQuote : '';
     const article: SignalArticle = {
       id: String(signal.id || ''),
       title,
@@ -495,6 +505,38 @@ function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: strin
   }
 
   return Array.from(groups.values()).sort((a, b) => b.timestamp - a.timestamp);
+}
+
+function investorTakeaway(group: DeduplicatedSignalGroup): string {
+  const company = group.company ? String(group.company.name || 'The company') : 'The company';
+  const event = group.eventType.toLowerCase();
+  if (event === 'funding') return `${company}'s new capital extends its runway; the diligence question is whether customer demand and unit economics justify the round.`;
+  if (event === 'traction') return `Reported growth is a demand signal, not proof of durable product-market fit; verify paid cohorts, retention and revenue quality.`;
+  if (event === 'product launch') return `The launch expands the product surface; watch for repeat usage and paid adoption after initial attention fades.`;
+  if (event === 'hiring') return `The hiring move signals a capability build-out; test whether it translates into faster product delivery or customer expansion.`;
+  if (event === 'expansion') return `The expansion raises the execution bar; compare local acquisition costs, repeat demand and contribution margins.`;
+  if (event === 'm&a') return `The transaction may reshape distribution or competitive positioning; assess integration risk and strategic fit.`;
+  if (event === 'shutdown') return `The shutdown is a category caution signal; identify the failed assumption before underwriting similar models.`;
+  return `This update may change the company's competitive position; validate customer adoption and commercial impact before changing conviction.`;
+}
+
+function radarProductLine(company: Row): string {
+  const detailed = cleanText(company.product_and_problem, '');
+  const description = cleanText(company.description, '');
+  const generic = /listed in inc42|ai application|product detail requires primary.source verification/i;
+  if (detailed && !generic.test(detailed)) return concisePhrase(detailed, 18, detailed);
+  if (description && !generic.test(description)) return concisePhrase(description, 18, description);
+  const category = cleanText(company.sub_sector || company.ai_category, 'AI');
+  const known: Record<string, string> = {
+    'Media & Creativity AI': 'AI tools for video, image and content production workflows.',
+    'Marketing AI': 'AI software for campaign creation, optimisation and marketing analytics.',
+    'Developer Tools': 'AI-assisted software development and workflow automation tools.',
+    'AI Infrastructure': 'Infrastructure for model training, deployment and inference workloads.',
+    'Voice AI': 'Speech and voice-agent technology for automated customer conversations.',
+    'Fintech AI': 'AI applications for financial analysis and customer workflows.',
+    'Commerce AI': 'AI tools for ecommerce operations and conversion optimisation.',
+  };
+  return known[category] || `${category} product; company-specific use case still needs primary-source verification.`;
 }
 
 function makeEmptyEditor(company: Row): ManualEditor {
@@ -562,7 +604,7 @@ export default function RedesignedWorkspace() {
   const [stageFilter, setStageFilter] = useState('');
   const [cityFilter, setCityFilter] = useState('');
   const [nextStepFilter, setNextStepFilter] = useState('');
-  const [sortMode, setSortMode] = useState('signal');
+  const [sortMode, setSortMode] = useState('confidence');
   const [savedViews, setSavedViews] = useState<SavedView[]>(() => getLocalArray<SavedView>(SAVED_VIEWS_KEY));
   const [savedViewName, setSavedViewName] = useState('');
   const [selectedSavedView, setSelectedSavedView] = useState('');
@@ -677,7 +719,13 @@ export default function RedesignedWorkspace() {
     return map;
   }, [decisions]);
 
-  const effectiveDecisionsList = useMemo(() => Array.from(effectiveDecisions.values()), [effectiveDecisions]);
+  const effectiveDecisionsList = useMemo(() => {
+    const actual = Array.from(effectiveDecisions.values());
+    const actualIds = new Set(actual.map(item => String(item.startup_id || '')));
+    const starter = CURATED_STARTER_DECISIONS.filter(item => !actualIds.has(item.id))
+      .map(item => ({ startup_id: item.id, decision: item.decision, rationale: item.rationale, is_starter_pick: true }));
+    return [...actual, ...starter];
+  }, [effectiveDecisions]);
 
   const latestSignalFor = (company: Row): Row | null => {
     const name = String(company.name || '').trim().toLowerCase();
@@ -725,17 +773,14 @@ export default function RedesignedWorkspace() {
     [signals, companies, dismissedSignalIds],
   );
 
-  // Editorial homepage candidates: only companies tied to an actual recent signal are featured.
-  const attentionCards = useMemo(() => companies
-    .filter(isAICompany)
-    .map(company => ({ company, signal: latestSignalFor(company) }))
-    .filter((item): item is { company: Row; signal: Row } => Boolean(item.signal))
-    .sort((a, b) => dateValue(b.signal) - dateValue(a.signal))
-    .slice(0, 3)
-    .map(item => ({
-      ...item,
-      summary: cleanText(item.signal.article_snippet, 'Open the source to review the reported development.'),
-    })), [companies, signals]);
+  const attentionCards = useMemo(() => [
+    { id: '0b45cb6a-7d29-45cc-91c8-bb782af7ccbe', whyNow: 'A $45M Series B and investor-reported 15M+ registered users put its consumer finance agent at a scale inflection point.', risk: 'Repeat agent usage, trust and regulated-product neutrality remain to be proven.' },
+    { id: '407d998a-5973-4596-b0b1-48bcd2e11ef2', whyNow: 'A $10M Series A and reported reach in Tier-4 and rural markets sharpen the case for affordable AI tutoring.', risk: 'Learning outcomes, paid retention and curriculum accuracy need independent validation.' },
+    { id: '48492078-cbee-4b9a-aa90-8c91fccf75cb', whyNow: 'A $30M Series B and reported 1M+ MAUs suggest call handling is becoming a meaningful consumer AI workflow.', risk: 'Call consent, false positives and durable daily usage are the key diligence tests.' },
+  ].map(pick => {
+    const company = companies.find(item => String(item.id) === pick.id);
+    return company ? { company, signal: latestSignalFor(company), whyNow: pick.whyNow, risk: pick.risk } : null;
+  }).filter((item): item is { company: Row; signal: Row | null; whyNow: string; risk: string } => Boolean(item)), [companies, signals]);
 
   // Discover Triage Queue (deduplicated startup signals)
   const triageQueue = useMemo(
@@ -807,7 +852,8 @@ export default function RedesignedWorkspace() {
       if (sortMode === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
       if (sortMode === 'confidence') {
         const rank = (x: Row) => confidenceInfo(x.research_confidence).label === 'High' ? 3 : confidenceInfo(x.research_confidence).label === 'Med' ? 2 : 1;
-        return rank(b) - rank(a);
+        const completeness = (x: Row) => [x.stage, x.funding_stage_verified || x.funding_round_amount_reported, x.product_and_problem || x.description, x.why_interesting || x.traction_signals, x.key_investment_risks || x.key_risks].filter(value => String(value || '').trim()).length;
+        return (rank(b) - rank(a)) || (completeness(b) - completeness(a));
       }
       if (sortMode === 'recent') return dateValue(latestSignalFor(b) || b) - dateValue(latestSignalFor(a) || a);
       // Default 'signal': prioritize Meet/Watch picks & High confidence & tracked
@@ -1311,11 +1357,11 @@ export default function RedesignedWorkspace() {
             {attentionCards.length > 0 && <div className="sil-home-company-grid">
               {attentionCards.map(({company, signal, summary}) => (
                 <article className="sil-home-company-card" key={String(company.id)}>
-                  <div className="sil-home-card-meta"><span>{cleanText(company.sector, 'AI company')}</span><span>{formatDate(signal.published_at || signal.discovered_at || signal.created_at)}</span></div>
+                  <div className="sil-home-card-meta"><span>{cleanText(company.sector, 'AI company')}</span><span>{cleanText(company.stage, 'Stage undisclosed')}</span></div>
                   <button type="button" className="sil-home-company-title" onClick={() => openCompany(company)}>{cleanText(company.name)} <ArrowUpRight size={15}/></button>
-                  <p className="sil-home-company-desc">{cleanText(company.description, 'Company profile is being researched.')}</p>
-                  <div className="sil-home-evidence"><span>RECENT DEVELOPMENT</span><p>{cleanText(signal.article_title, summary)}</p><small>{cleanText(signal.source_name || signal.publisher, 'Source recorded in research feed')}</small></div>
-                  <div className="sil-home-card-footer"><span>{formatStageFunding(company)}</span><button type="button" onClick={() => openCompany(company)}>View company <ArrowRight size={13}/></button></div>
+                  <p className="sil-home-company-desc">{radarProductLine(company)}</p>
+                  <div className="sil-home-evidence"><span>WHY NOW</span><p>{whyNow}</p><small>KEY RISK · {risk}</small></div>
+                  <div className="sil-home-card-footer"><span>{formatStageFunding(company)}</span><button type="button" onClick={() => openCompany(company)}>Inspect Brief <ArrowRight size={13}/></button></div>
                 </article>
               ))}
             </div>}
@@ -1330,7 +1376,7 @@ export default function RedesignedWorkspace() {
             {whatChangedGroups.length > 0 && <div className="sil-home-stories">
               {whatChangedGroups.map(group => {
                 const sourceCount = new Set(group.articles.map(article => article.sourceName).filter(Boolean)).size;
-                const context = cleanText(group.summary, cleanText(group.primary.snippet, 'Open the original source to inspect the reported development.'));
+                const context = investorTakeaway(group);
                 return (
                   <article className="sil-home-story" key={group.key}>
                     <div className="sil-home-story-date">{group.date}</div>
@@ -1445,7 +1491,7 @@ export default function RedesignedWorkspace() {
 
                 <div className="sil-quote-box">
                   <span><ShieldCheck size={13}/> Extracted Source Evidence</span>
-                  <blockquote>“{activeTriageItem.quote || activeTriageItem.headline}”</blockquote>
+                  {activeTriageItem.quote && <blockquote>“{activeTriageItem.quote}”</blockquote>}
                 </div>
 
                 {activeTriageItem.mentions.length > 0 && <div className="sil-company-mentions">
@@ -1675,7 +1721,7 @@ export default function RedesignedWorkspace() {
                       <b style={{ fontSize: '14px' }}>{cleanText(company.name)}</b>
                       <span className={'sil-decision-pill ' + dec.toLowerCase()}>{dec}</span>
                     </div>
-                    <small style={{ color: 'var(--text-2)', fontSize: '12px' }}>{cleanText(company.description)}</small>
+                    <small style={{ color: 'var(--text-2)', fontSize: '12px' }}>{radarProductLine(company)}</small>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', fontSize: '11px', color: 'var(--text-2)' }}>
                       <span>{formatStageFunding(company)}</span>
                       <span>·</span>
@@ -1714,7 +1760,7 @@ export default function RedesignedWorkspace() {
                           <span className="sil-company-avatar">{String(company.name || '?').trim().slice(0, 1).toUpperCase()}</span>
                           <span>
                             <b>{cleanText(company.name)}</b>
-                            <small>{cleanText(company.description)}</small>
+                            <small>{radarProductLine(company)}</small>
                           </span>
                         </div>
                       </td>
@@ -1790,15 +1836,15 @@ export default function RedesignedWorkspace() {
                         <h3>{name}</h3>
                         <div className="sil-shortlist-block">
                           <b>Rationale</b>
-                          <p>{cleanText(item.rationale || company.why_interesting, 'No rationale recorded.')}</p>
+                          <p>{cleanText(item.rationale || CURATED_STARTER_DECISIONS.find(seed => seed.id === String(item.startup_id))?.rationale || company.why_interesting, 'Rationale requires review.')}</p>
                         </div>
                         <div className="sil-shortlist-block">
                           <b>#1 Open Question</b>
-                          <p>{openQuestion}</p>
+                          <p>{CURATED_STARTER_DECISIONS.find(seed => seed.id === String(item.startup_id))?.question || openQuestion}</p>
                         </div>
                         <div className="sil-shortlist-block">
                           <b>Next Step</b>
-                          <p>{nextStep}</p>
+                          <p>{CURATED_STARTER_DECISIONS.find(seed => seed.id === String(item.startup_id))?.nextStep || nextStep}</p>
                         </div>
                         <div className="sil-shortlist-card-actions">
                           <button type="button" className="sil-text-link" onClick={() => openCompany(company)}>
