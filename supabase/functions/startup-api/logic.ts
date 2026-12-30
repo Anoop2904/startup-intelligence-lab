@@ -33,6 +33,30 @@ export function normalizeCompanyDomain(value?: string | null): string {
   }
 }
 
+
+const MULTI_LABEL_PUBLIC_SUFFIXES = new Set([
+  "co.uk", "org.uk", "ac.uk", "gov.uk",
+  "com.au", "net.au", "org.au",
+  "co.in", "firm.in", "net.in", "org.in", "gen.in",
+  "co.nz", "org.nz", "govt.nz",
+  "com.sg", "net.sg", "org.sg",
+  "co.za", "org.za", "com.br", "com.mx",
+  "com.cn", "com.hk", "com.tw", "co.jp", "co.kr",
+]);
+
+// Collapse subdomains to the registrable-domain approximation so that
+// newsroom.example.com and example.com do not count as independent sources.
+export function normalizeSourceDomain(value: string): string {
+  const host = normalizeCompanyDomain(value);
+  if (!host) return "";
+  const labels = host.split(".").filter(Boolean);
+  if (labels.length <= 2) return host;
+  const suffix = labels.slice(-2).join(".");
+  return MULTI_LABEL_PUBLIC_SUFFIXES.has(suffix)
+    ? labels.slice(-3).join(".")
+    : labels.slice(-2).join(".");
+}
+
 function tokenSimilarity(a: string, b: string): number {
   const left = new Set(a.match(/[a-z0-9]+/g) ?? []);
   const right = new Set(b.match(/[a-z0-9]+/g) ?? []);
