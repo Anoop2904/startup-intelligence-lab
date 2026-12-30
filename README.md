@@ -47,13 +47,13 @@ The database snapshot audited on **30 December 2026** contained:
 
 - 40 company profiles and 206 collected source items.
 - 12 companies tagged Consumer + AI; all 12 now have an investment-thesis hypothesis.
-- Research-confidence distribution: 5 High, 18 Medium and 17 Low.
-- 17 company profiles still lack a populated investment thesis.
+- Research-confidence distribution: 5 High, 19 Medium and 16 Low.
+- 17 company profiles still lack a populated investment thesis; none of the 12 Consumer + AI profiles is missing one.
 - 6 company profiles still lack a website field.
-- 138 evidence records across all 40 companies; 70 are currently labelled Unverified.
+- 143 evidence records across all 40 companies; 70 are currently labelled Unverified.
 - 27 discovery candidates remain queued for analyst triage.
 
-The Consumer + AI group now includes evidence-led thesis and risk updates for August AI, Matiks, NeoSapien, ProLearn, rumik and SuperLiving. Matiks is classified as **AI-Adjacent** rather than Core AI because its core product is social brain games and its AI game-creation layer is still experimental. These are research hypotheses, not investment recommendations.
+The Consumer + AI group now includes evidence-led thesis and risk updates for August AI, Companion Labs, Matiks, NeoSapien, ProLearn, rumik and SuperLiving. Matiks is classified as **AI-Adjacent** rather than Core AI because its core product is social brain games and its AI game-creation layer is still experimental. Companion Labs' identity and seed round are corroborated by Peak XV, Inc42 and Economic Times, but its official website/app URL remains unresolved. These are research hypotheses, not investment recommendations.
 
 These are database completeness indicators, not proof that every underlying claim is correct. Evidence records can include company-reported, investor-reported and media-reported claims; confidence and provenance should be reviewed before relying on them. A record labelled Unverified is not corroborated evidence.
 
