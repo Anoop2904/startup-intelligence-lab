@@ -347,14 +347,52 @@ function investableMentions(signal: Row): Row[] {
   );
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function decodeHeadlineText(raw: string): string {
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&#038;/g, '&')
+    .replace(/&#8217;|&#x2019;/g, '’')
+    .replace(/&#8216;|&#x2018;/g, '‘')
+    .replace(/&#8220;|&#x201C;/g, '“')
+    .replace(/&#8221;|&#x201D;/g, '”')
+    .trim();
+}
+
+function extractLeadCompanyFromHeadline(rawHeadline: string): string {
+  let title = decodeHeadlineText(rawHeadline)
+    .replace(/^(?:exclusive|breaking|watch|report|update)\s*:\s*/i, '')
+    .trim();
+  // Strip investor/backing tags like "Chiratae-Backed ", "Ant Group-backed ", "Microsoft-Backed "
+  title = title.replace(/^(?:[A-Z][A-Za-z0-9&.]*\s+){0,2}[A-Za-z0-9&.]+\s*-\s*[Bb]acked\s+/, '');
+  // Strip leading generic industry descriptors before the capitalized company name
+  title = title.replace(/^(?:(?:[A-Z][a-z]+|[a-z]+)\s+){0,4}(?:startup|firm|platform|company|unicorn|major|provider|maker|developer|app|giant|infrastructure\s+firm|learning\s+platform)\s+(?=[A-Z])/, '');
+  const verbMatch = title.match(/^([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*){0,2})\s+(?:to\s+acquire|acquires?|acquired|raises?|raised|secures?|bags?|files?|winds?\s+down|shuts?\s+down|closes?|plans?|launches?|unveils?|partners?|surges?|valuation|sets\s+sights|eyes|receives?|hits|crosses|turns)\b/i);
+  if (verbMatch && verbMatch[1]) {
+    const candidate = verbMatch[1].trim().replace(/[’']s$/i, '');
+    if (candidate.length >= 2 && candidate.length <= 36 && !NOISE_CANDIDATE_RE.test(candidate)) {
+      return candidate;
+    }
+  }
+  return '';
+}
+
 function matchCompany(signal: Row, companies: Row[]): Row | null {
-  const haystack = (String(signal.article_title || '') + ' ' + String(signal.article_snippet || '')).toLowerCase();
+  const haystack = String(signal.article_title || '') + ' ' + String(signal.article_snippet || '');
   const sorted = companies
     .filter(company => String(company.name || '').trim().length > 1)
     .sort((a, b) => String(b.name || '').length - String(a.name || '').length);
   const directMatch = sorted.find(company => {
-    const name = String(company.name || '').trim().toLowerCase();
-    return name.length > 2 && haystack.includes(name);
+    const name = String(company.name || '').trim();
+    if (name.length <= 2) return false;
+    const regex = new RegExp(
+      '(?:^|[^A-Za-z0-9])' + escapeRegex(name) + '(?:$|[^A-Za-z0-9])',
+      name.length <= 4 ? '' : 'i',
+    );
+    return regex.test(haystack);
   });
   if (directMatch) return directMatch;
 
@@ -572,6 +610,7 @@ function findGraveyardWarning(company: Row, graveyard: Row[]): { companyName: st
 function classifyEventType(text: string): string {
   const low = text.toLowerCase();
   if (/\b(shuts? down|shutting down|winds? down|closure|ceases? operations|insolvency|bankruptcy|liquidation)\b/.test(low)) return 'Shutdown';
+  if (/\b(ipo|drhp|prospectus|sebi filing|public listing)\b/.test(low)) return 'IPO / Listing';
   if (/\b(acquires?|acquisition|acquired|stake|merger|buyout|takes over)\b/.test(low)) return 'M&A';
   if (/\b(raises?|raised|funding|fundraise|series [a-f]|seed round|pre-seed|investment round)\b/.test(low)) return 'Funding';
   if (/\b(launch(?:es|ed)?|unveils?|rolls? out|introduces?|releases?)\b/.test(low)) return 'Product launch';
@@ -613,9 +652,11 @@ function isMarketReading(signal: Row): boolean {
 }
 
 function isLowSignalMarketHeadline(signal: Row): boolean {
-  const title = String(signal.article_title || '').trim().toLowerCase();
+  const title = decodeHeadlineText(String(signal.article_title || '')).trim();
+  const cls = String(signal.article_classification || '');
   // Broad multi-story digests are useful in the Signals archive, but too vague for the homepage.
-  return /\b(?:daily|weekly|monthly)\s+(?:startup\s+)?round[\s-]?up\b|\bround[\s-]?up\b|\b(?:and|&)\s+more\s*$/i.test(title);
+  return /\b(?:daily|weekly|monthly)\s+(?:startup\s+)?round[\s-]?up\b|\bround[\s-]?up\b|(?:^|\s|[,;])(?:and|&)\s+more\s*$/i.test(title)
+    || (cls === 'multi_company_roundup' && /[,;].*\bmore\b/i.test(title));
 }
 
 function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: string[], forQueue: boolean): DeduplicatedSignalGroup[] {
@@ -636,7 +677,7 @@ function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: strin
     const mentions = extractedMentions(signal);
     const candidates = investableMentions(signal);
     const candidateName = !matched && candidates.length >= 1 ? String(candidates[0].name) : '';
-    const title = String(signal.article_title || '');
+    const title = decodeHeadlineText(String(signal.article_title || ''));
     const fp = storyFingerprint(title);
     const key = forQueue && matched
       ? 'company:' + String(matched.id)
@@ -704,7 +745,44 @@ function investorTakeaway(group: DeduplicatedSignalGroup): string {
   if (event === 'expansion') return `The expansion raises the execution bar; compare local acquisition costs, repeat demand and contribution margins.`;
   if (event === 'm&a') return `The transaction may reshape distribution or competitive positioning; assess integration risk and strategic fit.`;
   if (event === 'shutdown') return `The shutdown is a category caution signal; identify the failed assumption before underwriting similar models.`;
+  if (event === 'ipo / listing') return `The public filing opens unit-economics, revenue durability, and secondary-sale scrutiny across comparable Indian startups.`;
   return `This update may change the company's competitive position; validate customer adoption and commercial impact before changing conviction.`;
+}
+
+function storyCompanyTitle(group: DeduplicatedSignalGroup): string {
+  if (group.company) return cleanText(group.company.name);
+  const lead = extractLeadCompanyFromHeadline(group.headline);
+  if (lead) return lead;
+  if (group.candidateName) {
+    const cleaned = group.candidateName.replace(/^[A-Za-z0-9&.\s]+-[Bb]acked\s+/, '').trim();
+    if (cleaned) return cleaned;
+  }
+  return cleanText(group.eventType, 'Market update');
+}
+
+function storyContextSummary(group: DeduplicatedSignalGroup): string {
+  const raw = decodeHeadlineText(String(group.primary.snippet || '').replace(/\s+/g, ' ').trim());
+  const headNorm = normaliseText(group.headline);
+  const rawNorm = normaliseText(raw);
+  if (raw.length >= 30 && rawNorm !== headNorm && !rawNorm.startsWith(headNorm)) {
+    const cleaned = raw.replace(/\.{3}|…$/g, '').trim();
+    if (cleaned.length <= 185) return cleaned;
+    return cleaned.slice(0, 182).replace(/\s+\S*$/, '') + '…';
+  }
+  return investorTakeaway(group);
+}
+
+type GraveyardCategory = 'all' | 'Consumer' | 'Enterprise & AI' | 'Commerce' | 'Healthtech' | 'Mobility & Agri';
+
+function graveyardCategory(item: Row): Exclude<GraveyardCategory, 'all'> {
+  const sector = String(item.sector || '').toLowerCase();
+  const name = String(item.company_name || '').toLowerCase();
+  if (sector.includes('consumer')) return 'Consumer';
+  if (sector.includes('ai native') || sector.includes('enterprise') || sector.includes('saas')) return 'Enterprise & AI';
+  if (sector.includes('commerce')) return 'Commerce';
+  if (sector.includes('health')) return 'Healthtech';
+  if (name.includes('shoffr') || name.includes('greenikk')) return 'Mobility & Agri';
+  return 'Consumer';
 }
 
 function radarProductLine(company: Row): string {
@@ -796,6 +874,7 @@ export default function RedesignedWorkspace() {
   const [carouselOffset, setCarouselOffset] = useState(0);
   const [researchFilter, setResearchFilter] = useState<'all' | 'recommended_for_diligence' | 'watchlist' | 'passed'>('all');
   const [researchQuery, setResearchQuery] = useState('');
+  const [graveyardSectorFilter, setGraveyardSectorFilter] = useState<GraveyardCategory>('all');
   const [savedViews, setSavedViews] = useState<SavedView[]>(() => getLocalArray<SavedView>(SAVED_VIEWS_KEY));
   const [savedViewName, setSavedViewName] = useState('');
   const [selectedSavedView, setSelectedSavedView] = useState('');
@@ -925,13 +1004,14 @@ export default function RedesignedWorkspace() {
   );
 
   const latestSignalFor = (company: Row): Row | null => {
-    const name = String(company.name || '').trim().toLowerCase();
-    if (!name) return null;
+    const name = String(company.name || '').trim();
+    if (name.length <= 2) return null;
+    const regex = new RegExp(
+      '(?:^|[^A-Za-z0-9])' + escapeRegex(name) + '(?:$|[^A-Za-z0-9])',
+      name.length <= 4 ? '' : 'i',
+    );
     return signals
-      .filter(signal => {
-        const text = (String(signal.article_title || '') + ' ' + String(signal.article_snippet || '')).toLowerCase();
-        return text.includes(name);
-      })
+      .filter(signal => regex.test(String(signal.article_title || '') + ' ' + String(signal.article_snippet || '')))
       .sort((a, b) => dateValue(b) - dateValue(a))[0] || null;
   };
 
@@ -968,6 +1048,26 @@ export default function RedesignedWorkspace() {
       .filter(group => !isMarketReading(group.primary.raw) && !isLowSignalMarketHeadline(group.primary.raw))
       .slice(0, 5),
     [signals, companies, dismissedSignalIds],
+  );
+
+  const graveyardCounts = useMemo(() => {
+    const counts: Record<GraveyardCategory, number> = {
+      all: graveyard.length,
+      Consumer: 0,
+      'Enterprise & AI': 0,
+      Commerce: 0,
+      Healthtech: 0,
+      'Mobility & Agri': 0,
+    };
+    for (const item of graveyard) counts[graveyardCategory(item)] += 1;
+    return counts;
+  }, [graveyard]);
+
+  const filteredGraveyard = useMemo(
+    () => graveyardSectorFilter === 'all'
+      ? graveyard
+      : graveyard.filter(item => graveyardCategory(item) === graveyardSectorFilter),
+    [graveyard, graveyardSectorFilter],
   );
 
   // Thesis Spotlight (6 curated high-conviction startups for floating horizontal window)
@@ -1655,16 +1755,20 @@ export default function RedesignedWorkspace() {
             {whatChangedGroups.length > 0 && <div className="sil-home-stories">
               {whatChangedGroups.map(group => {
                 const sourceCount = new Set(group.articles.map(article => article.sourceName).filter(Boolean)).size;
-                const context = investorTakeaway(group);
+                const companyTitle = storyCompanyTitle(group);
+                const context = storyContextSummary(group);
                 return (
                   <article className="sil-home-story" key={group.key}>
                     <div className="sil-home-story-date">{group.date}</div>
                     <div className="sil-home-story-body">
-                      <h3>{group.headline}</h3>
+                      <div className="sil-home-story-head">
+                        <h3 className="sil-home-story-company-title">{companyTitle}</h3>
+                        {group.company && <span className="sil-home-story-in-radar">In Radar</span>}
+                      </div>
+                      <p className="sil-home-story-subtitle">{group.headline}</p>
                       <p className="sil-home-story-context">{context}</p>
                       <div className="sil-home-story-meta">
                         <span>{group.eventType}</span>
-                        {group.company && <span className="sil-home-story-company">{cleanText(group.company.name)}</span>}
                         <span className="sil-home-story-source-count">{sourceCount || group.articles.length} {(sourceCount || group.articles.length) === 1 ? 'source' : 'sources'}</span>
                         {group.articles.slice(0,2).filter(article => article.url).map(article => <a key={article.id} href={article.url} target="_blank" rel="noreferrer">{article.sourceName} <ArrowUpRight size={10}/></a>)}
                       </div>
@@ -2186,11 +2290,37 @@ export default function RedesignedWorkspace() {
               <h1>Startup Graveyard</h1>
               <p>Documented Indian shutdowns and pivots, converted into explicit screening rules for Radar.</p>
             </div>
-            <span className="sil-section-count">{graveyard.length} sourced cases</span>
+            <span className="sil-section-count">
+              {graveyardSectorFilter === 'all'
+                ? `${graveyard.length} sourced cases`
+                : `${filteredGraveyard.length} of ${graveyard.length} cases`}
+            </span>
+          </div>
+
+          <div className="sil-graveyard-controls">
+            <div className="sil-ic-pills" role="group" aria-label="Filter graveyard startups by sector">
+              {([
+                { key: 'all', label: 'All' },
+                { key: 'Consumer', label: 'Consumer' },
+                { key: 'Enterprise & AI', label: 'Enterprise & AI' },
+                { key: 'Commerce', label: 'Commerce' },
+                { key: 'Healthtech', label: 'Healthtech' },
+                { key: 'Mobility & Agri', label: 'Mobility & Agri' },
+              ] as const).map(opt => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  className={graveyardSectorFilter === opt.key ? 'active' : ''}
+                  onClick={() => setGraveyardSectorFilter(opt.key)}
+                >
+                  {opt.label} ({graveyardCounts[opt.key]})
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="sil-graveyard-grid">
-            {graveyard.map(item => {
+            {filteredGraveyard.map(item => {
               const similar = companies.filter(c => c.sector && c.sector === item.sector).slice(0, 3);
               const links = splitGraveyardUrls(item.evidence_urls);
               return (
