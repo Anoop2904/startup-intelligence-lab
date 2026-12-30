@@ -558,7 +558,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     let companyReportedEvidenceCount = 0;
     for (const item of validatedEvidence) {
       try {
-        evidenceDomains.add(new URL(normaliseUrl(String(item.source_url))).hostname.toLowerCase().replace(/^www\\./, ""));
+        evidenceDomains.add(new URL(normaliseUrl(String(item.source_url))).hostname.toLowerCase().replace(/^www\./, ""));
       } catch { /* malformed sources were already downgraded to Unverified */ }
       if (item.company_reported === true) companyReportedEvidenceCount++;
       else independentEvidenceCount++;
