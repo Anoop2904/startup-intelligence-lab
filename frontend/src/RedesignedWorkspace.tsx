@@ -35,7 +35,7 @@ type ScoreLine = {
 
 type ManualEditor = {
   oneLiner: string;
-  recommendation: 'Meet' | 'Watch' | 'Pass';
+  recommendation: '' | 'Meet' | 'Watch' | 'Pass';
   decisionReason: string;
   whyNow: string;
   biggestRisk: string;
@@ -454,7 +454,7 @@ function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: strin
 function makeEmptyEditor(company: Row): ManualEditor {
   return {
     oneLiner: String(company.description || ''),
-    recommendation: 'Watch',
+    recommendation: '',
     decisionReason: '',
     whyNow: '',
     biggestRisk: String(company.key_risks || company.key_investment_risks || ''),
@@ -982,6 +982,10 @@ export default function RedesignedWorkspace() {
   async function publishManualReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editor || !selectedCompany?.id) return;
+    if (!editor.recommendation) {
+      setError('Choose Meet, Watch or Pass before publishing this analyst report.');
+      return;
+    }
     if (!session) {
       setEditorOpen(false);
       setSigninOpen(true);
@@ -1940,7 +1944,7 @@ export default function RedesignedWorkspace() {
             </div>
             <label>One-line summary<textarea rows={2} value={editor.oneLiner} onChange={e => updateEditor('oneLiner', e.target.value)}/></label>
             <div className="sil-editor-two-col">
-              <label>Decision<select value={editor.recommendation} onChange={e => updateEditor('recommendation', e.target.value as ManualEditor['recommendation'])}><option>Meet</option><option>Watch</option><option>Pass</option></select></label>
+              <label>Decision<select required value={editor.recommendation} onChange={e => updateEditor('recommendation', e.target.value as ManualEditor['recommendation'])}><option value="">Select a decision</option><option>Meet</option><option>Watch</option><option>Pass</option></select></label>
               <label>Confidence<select value={editor.confidence} onChange={e => updateEditor('confidence', e.target.value as ManualEditor['confidence'])}><option>High</option><option>Medium</option><option>Low</option><option>Insufficient</option></select></label>
             </div>
             <label>Decision rationale<textarea required rows={2} value={editor.decisionReason} onChange={e => updateEditor('decisionReason', e.target.value)}/></label>
