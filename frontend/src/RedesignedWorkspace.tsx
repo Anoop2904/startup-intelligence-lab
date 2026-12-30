@@ -1954,7 +1954,7 @@ export default function RedesignedWorkspace() {
                   {typeof founder.contact_url === 'string' && /^https?:\/\//i.test(founder.contact_url) && (
                     <a href={founder.contact_url} target="_blank" rel="noreferrer">Contact route <ExternalLink size={10}/></a>
                   )}
-                  {founder.contact_confidence && <small>Contact source: {cleanText(founder.contact_confidence)}</small>}
+                  {founder.contact_confidence ? <small>Contact source: {cleanText(founder.contact_confidence)}</small> : null}
                 </div>
               )) : <p>{cleanText(reportContent.founders || companyRecord.founder_background)}</p>}
             </section>
