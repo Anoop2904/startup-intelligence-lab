@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   calculateEvidenceBackedScreening,
   claimContainsMetricValue,
+  claimContainsMetricUnit,
   claimSupportsTractionCategory,
   normalizeCompanyDomain,
   normalizeCompanyName,
@@ -869,6 +870,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     if (!claimSupportsTractionCategory(rawClaim, category)) {
       return response({ detail: "The source claim does not contain language supporting this traction category. Choose a category grounded in the exact source text." }, 422);
+    }
+    if (!claimContainsMetricUnit(rawClaim, metricUnit)) {
+      return response({ detail: "The selected metric unit is not explicit in the source claim. Use a unit or supported synonym that the source actually states." }, 422);
     }
     const { data: metric, error } = await admin.from("traction_metrics").upsert({
       startup_id: startupId, evidence_id: evidenceId, metric_name: metricName, metric_category: category,
