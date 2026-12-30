@@ -162,6 +162,8 @@ export type Database = {
       }
       discovery_queue: {
         Row: {
+          ai_category: string | null
+          ai_nativity: string | null
           airtable_source_record_id: string | null
           airtable_source_table_id: string | null
           canonical_startup_record_id: string | null
