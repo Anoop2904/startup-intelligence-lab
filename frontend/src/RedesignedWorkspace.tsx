@@ -1990,7 +1990,7 @@ export default function RedesignedWorkspace() {
                     <a href={founder.profile_url} target="_blank" rel="noreferrer"><Linkedin size={11}/> Public profile</a>
                   )}
                   {typeof founder.public_email === 'string' && founder.public_email.includes('@') && (
-                    <a href={`mailto:${founder.public_email}`}>Public contact email</a>
+                    <a href={`mailto:${founder.public_email}`}>{founder.public_email}</a>
                   )}
                   {typeof founder.contact_url === 'string' && /^https?:\/\//i.test(founder.contact_url) && (
                     <a href={founder.contact_url} target="_blank" rel="noreferrer">Contact route <ExternalLink size={10}/></a>
