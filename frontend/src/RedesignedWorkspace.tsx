@@ -647,7 +647,11 @@ export default function RedesignedWorkspace() {
       .sort((a, b) => {
         const da = effectiveDecisions.get(String(a.id || ''));
         const db = effectiveDecisions.get(String(b.id || ''));
-        return dateValue(db || {}) - dateValue(da || {});
+        const updatedAt = (row: Row | undefined) => {
+          const timestamp = new Date(String(row?.updated_at || row?.created_at || '')).getTime();
+          return Number.isNaN(timestamp) ? 0 : timestamp;
+        };
+        return updatedAt(db) - updatedAt(da);
       });
     return ordered.slice(0, 3).map(company => {
       const decisionRow = effectiveDecisions.get(String(company.id || ''));
