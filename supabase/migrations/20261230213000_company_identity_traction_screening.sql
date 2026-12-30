@@ -40,6 +40,7 @@ create table if not exists public.identity_resolution_events (
 );
 create index if not exists identity_resolution_candidate_idx on public.identity_resolution_events(normalized_candidate_name,created_at desc);
 create index if not exists identity_resolution_match_idx on public.identity_resolution_events(matched_startup_id,created_at desc);
+create index if not exists identity_resolution_events_source_item_idx on public.identity_resolution_events(source_item_id);
 
 create table if not exists public.investment_screenings (
  id uuid primary key default gen_random_uuid(), startup_id uuid not null references public.startups(id) on delete cascade,
