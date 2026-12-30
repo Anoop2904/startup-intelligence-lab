@@ -2,6 +2,7 @@ import {
   calculateEvidenceBackedScreening,
   normalizeCompanyDomain,
   normalizeCompanyName,
+  normalizeSourceDomain,
   rankIdentityCandidates,
   summarizeIdentityCandidates,
   SCREENING_WEIGHTS,
@@ -95,4 +96,11 @@ Deno.test("identity resolver catches minor spelling differences for human review
   const matches = rankIdentityCandidates({ name: "Clarc AI" }, [{ id: "1", name: "Clark AI" }]);
   assertEquals(matches[0].match_method, "fuzzy_name");
   assertEquals(matches[0].requires_human_confirmation, true);
+});
+
+
+Deno.test("source-domain normalization collapses subdomains for source-diversity gates", () => {
+  assertEquals(normalizeSourceDomain("https://press.example.com/article"), "example.com");
+  assertEquals(normalizeSourceDomain("https://www.example.com/about"), "example.com");
+  assertEquals(normalizeSourceDomain("https://news.example.co.uk/story"), "example.co.uk");
 });
