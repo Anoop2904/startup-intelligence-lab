@@ -72,7 +72,7 @@ const researchSchema = {
     description: { type: "string" },
     sector: { type: "string" },
     sub_sector: { type: "string" },
-    ai_category: { type: "string", enum: ["Consumer AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","AI Data & Evaluation","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Other AI","Unclear"] },
+    ai_category: { type: "string", enum: ["Consumer AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","AI Data & Evaluation","Industry AI","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Other AI","Unclear"] },
     ai_nativity: { type: "string", enum: ["AI-native","AI-enabled","AI-adjacent","Unclear"] },
     stage: { type: "string" },
     headquarters: { type: "string" },
