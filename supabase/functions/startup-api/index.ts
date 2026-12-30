@@ -150,7 +150,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         admin.from("startups").select("id", { count: "exact", head: true }),
         admin.from("source_items").select("id", { count: "exact", head: true }),
         admin.from("startup_research_reports").select("id", { count: "exact", head: true }).eq("status", "completed"),
-        admin.from("startups").select("id", { count: "exact", head: true }).not("ai_category", "is", null),
+        admin.from("startups").select("id", { count: "exact", head: true }).eq("ai_category", "Consumer AI"),
         admin.from("startup_scores").select("id", { count: "exact", head: true }).eq("evidence_complete", false),
         admin.from("startups")
           .select("id,name,website,description,sector,sub_sector,ai_category,ai_nativity,stage,headquarters,mandate_fit,research_confidence,status,created_at")
@@ -332,7 +332,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       admin.from("startup_research_reports").select("id", { count: "exact", head: true }),
       admin.from("evidence").select("id", { count: "exact", head: true }).eq("confidence", "Unverified"),
       admin.from("discovery_queue").select("id", { count: "exact", head: true }).eq("status", "Queued"),
-      admin.from("startups").select("id", { count: "exact", head: true }).not("ai_category", "is", null),
+      admin.from("startups").select("id", { count: "exact", head: true }).eq("ai_category", "Consumer AI"),
       admin.from("startup_scores").select("id", { count: "exact", head: true }).eq("evidence_complete", false),
     ]);
     const failed = [all, publicSignals, completedReports, totalReports, evidenceToVerify, queue, consumerAi, incompleteScores].find((item) => item.error)?.error;
