@@ -1,23 +1,26 @@
 # Startup Intelligence Lab
 
-**India Consumer AI Intelligence — from startup noise to investment conviction.**
+**India AI Startup Intelligence — from startup noise to investment conviction.**
 
-Startup Intelligence Lab is an evidence-led research workspace for discovering, screening and tracking Indian AI-native consumer companies. Its core question is not simply *which startups are raising?* It is *which companies are building durable consumer products where AI is central to the experience, and what evidence would justify a meeting or deeper diligence?*
-
-The product is intentionally narrower than a broad startup database. It aims to combine public-market discovery with company-level research and an explicit investment decision workflow.
+Startup Intelligence Lab is an evidence-led research workspace for discovering, resolving, researching, screening and tracking Indian AI companies across consumer, enterprise, infrastructure and specialist categories. Consumer AI is a first-class filter, not the boundary of the company universe.
 
 **Production workspace:** https://startup-intelligence-lab.vercel.app  
 **Repository:** https://github.com/Anoop2904/startup-intelligence-lab
 
-## Investment mandate
+## Investment research mandate
 
-- **Geography:** India.
-- **Primary focus:** Consumer AI-native products — AI is central to the product experience or core value proposition.
-- **Stage:** Seed to Series A is the priority range.
-- **Areas to investigate:** Personal finance, education, health and wellness, commerce, companions, and personal AI agents.
-- **Research standard:** Separate reported claims from independently corroborated evidence. A funding headline or article mention is a lead, not investment conviction.
+- **Geography:** India-linked companies, including overseas-headquartered companies with meaningful Indian founders or product/engineering operations.
+- **Universe:** AI-native and materially AI-enabled startups across all categories.
+- **Filters:** Consumer AI, Enterprise AI, Healthcare AI, Fintech AI, Climate AI, Voice AI, AI infrastructure, models, developer tools and other specialist categories.
+- **Research standard:** Separate company-reported claims, independent corroboration, analyst hypotheses and unknowns. A funding headline or article mention is a lead, not investment conviction.
 
-The current database also contains adjacent AI and non-consumer companies. These can be useful for market context and comparisons; their presence does not change the primary mandate.
+## Company intelligence logic
+
+- **Identity resolution:** exact domain/name and reviewed aliases rank above fuzzy similarity. Potential duplicates are surfaced for human review; company records are never automatically merged.
+- **Traction intelligence:** numeric traction-like claims are captured with their exact source text as candidates. A metric becomes verified only after a reviewer confirms value, unit, period and source.
+- **Investment screening:** seven weighted analyst criteria are linked to evidence. A provisional score is kept separate from the final score; final totals are withheld until source-diversity, primary-source and verified-traction gates pass.
+
+See [Company Intelligence Methodology](docs/COMPANY_INTELLIGENCE_METHODOLOGY.md) for the data model, scoring weights, evidence gates and API contract.
 
 ## Research workflow
 

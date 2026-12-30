@@ -1,4 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  calculateEvidenceBackedScreening,
+  normalizeCompanyDomain,
+  normalizeCompanyName,
+  rankIdentityCandidates,
+  SCREENING_WEIGHTS,
+  type ScreeningCriterion,
+} from "./logic.ts";
 
 const PROJECT_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
@@ -138,6 +146,128 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const url = new URL(req.url);
   const path = url.pathname.split("/startup-api").pop() || "/";
+
+  // Evidence-led company intelligence endpoints. GET routes are public/read-only;
+  // all mutations below require a signed-in researcher or administrator.
+  if (req.method === "GET" && path === "/api/intelligence/overview") {
+    const [snapshotResult, aliasResult, tractionResult, screeningResult] = await Promise.all([
+      admin.from("company_intelligence_snapshot").select("*").order("profile_completeness_pct", { ascending: true }).limit(1000),
+      admin.from("startup_aliases").select("id,verification_status").limit(5000),
+      admin.from("traction_metrics").select("id,verification_status,metric_category").limit(5000),
+      admin.from("investment_screenings").select("id,startup_id,status,total_score,score_category,created_at").order("created_at", { ascending: false }).limit(1000),
+    ]);
+    const failed = [snapshotResult, aliasResult, tractionResult, screeningResult].find((item) => item.error)?.error;
+    if (failed) {
+      console.error("Company intelligence overview failed:", failed.message);
+      return response({ detail: "Unable to load company intelligence overview." }, 503);
+    }
+    const snapshots = snapshotResult.data ?? [];
+    const aliases = aliasResult.data ?? [];
+    const traction = tractionResult.data ?? [];
+    const latestByCompany = new Map<string, Record<string, unknown>>();
+    for (const screening of screeningResult.data ?? []) {
+      const id = String(screening.startup_id);
+      if (!latestByCompany.has(id)) latestByCompany.set(id, screening as Record<string, unknown>);
+    }
+    return response({
+      totals: {
+        companies: snapshots.length,
+        companies_with_incomplete_profiles: snapshots.filter((row) => Number(row.profile_completeness_pct) < 70).length,
+        evidence_records: snapshots.reduce((sum, row) => sum + Number(row.evidence_count ?? 0), 0),
+        companies_with_no_independent_sources: snapshots.filter((row) => Number(row.independent_source_domains ?? 0) === 0).length,
+        aliases: aliases.length,
+        candidate_aliases: aliases.filter((row) => row.verification_status === "candidate").length,
+        traction_claim_candidates: traction.filter((row) => row.verification_status === "candidate").length,
+        verified_traction_metrics: traction.filter((row) => row.verification_status === "verified").length,
+        screened_companies: [...latestByCompany.values()].filter((row) => row.status === "screened").length,
+        provisional_screenings: [...latestByCompany.values()].filter((row) => row.status === "provisional").length,
+      },
+      companies_needing_research: snapshots.slice(0, 50),
+      latest_screenings: [...latestByCompany.values()].slice(0, 50),
+      methodology: {
+        identity: "Exact domain, canonical name and verified aliases outrank fuzzy name similarity. Similarity is a review cue, never an automatic merge.",
+        traction: "Numeric claims are captured as candidates. A metric is not counted as verified until value, unit, period and source are reviewed.",
+        screening: "Weighted analyst ratings are provisional until evidence coverage, source diversity, a primary source and at least one verified traction metric are present.",
+      },
+    });
+  }
+
+  if (req.method === "GET" && path === "/api/intelligence/identity") {
+    const name = (url.searchParams.get("name") ?? "").trim().slice(0, 200);
+    const website = (url.searchParams.get("website") ?? "").trim().slice(0, 500);
+    if (!name) return response({ detail: "Provide a company name to resolve." }, 422);
+    const [companiesResult, aliasesResult] = await Promise.all([
+      admin.from("startups").select("id,name,website,sector,ai_category,stage").limit(1000),
+      admin.from("startup_aliases").select("startup_id,alias,alias_type,verification_status").limit(5000),
+    ]);
+    if (companiesResult.error || aliasesResult.error) {
+      console.error("Identity candidate lookup failed:", companiesResult.error?.message ?? aliasesResult.error?.message);
+      return response({ detail: "Unable to resolve this company name." }, 503);
+    }
+    const aliasesByStartup = new Map<string, Array<{ alias: string; alias_type: string; verification_status: string }>>();
+    for (const alias of aliasesResult.data ?? []) {
+      const key = String(alias.startup_id);
+      const list = aliasesByStartup.get(key) ?? [];
+      list.push({ alias: String(alias.alias), alias_type: String(alias.alias_type), verification_status: String(alias.verification_status) });
+      aliasesByStartup.set(key, list);
+    }
+    const candidates = rankIdentityCandidates(
+      { name, website },
+      (companiesResult.data ?? []).map((company) => ({
+        id: String(company.id),
+        name: String(company.name),
+        website: typeof company.website === "string" ? company.website : null,
+        aliases: aliasesByStartup.get(String(company.id)) ?? [],
+      })),
+    );
+    return response({
+      input: { name, normalized_name: normalizeCompanyName(name), domain: normalizeCompanyDomain(website) || null },
+      candidates: candidates.map((candidate) => ({
+        ...candidate,
+        company: (companiesResult.data ?? []).find((row) => row.id === candidate.startup_id) ?? null,
+      })),
+      recommendation: candidates.length === 0 ? "No credible existing-entity match. Create a new candidate only after checking the source."
+        : candidates[0].match_score >= 97 ? "Strong identity match. Confirm source context before linking."
+        : candidates[0].match_score >= 75 ? "Possible match. Human verification required; do not merge automatically."
+        : "Weak match. Keep separate pending further research.",
+      automatic_merge_permitted: false,
+    });
+  }
+
+  const intelligenceCompanyMatch = path.match(/^\/api\/intelligence\/companies\/([0-9a-f-]{36})$/i);
+  if (req.method === "GET" && intelligenceCompanyMatch) {
+    const startupId = intelligenceCompanyMatch[1];
+    const [companyResult, snapshotResult, aliasesResult, tractionResult, screeningResult, identityResult] = await Promise.all([
+      admin.from("startups").select("id,name,website,description,sector,sub_sector,ai_category,ai_nativity,stage,headquarters,founded_year,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,investment_thesis,key_risks,key_investment_risks,mandate_fit,research_confidence,last_researched,last_verified").eq("id", startupId).maybeSingle(),
+      admin.from("company_intelligence_snapshot").select("*").eq("startup_id", startupId).maybeSingle(),
+      admin.from("startup_aliases").select("id,alias,alias_type,verification_status,source_url,confidence,notes,created_at").eq("startup_id", startupId).order("created_at", { ascending: false }).limit(100),
+      admin.from("traction_metrics").select("id,metric_name,metric_category,metric_value,metric_unit,metric_period,period_start,period_end,raw_claim,source_url,source_name,source_type,source_confidence,company_reported,verification_status,observed_at,verified_at,notes").eq("startup_id", startupId).order("created_at", { ascending: false }).limit(100),
+      admin.from("investment_screenings").select("*").eq("startup_id", startupId).order("created_at", { ascending: false }).limit(10),
+      admin.from("identity_resolution_events").select("id,candidate_name,match_score,match_method,decision,reasons,source_url,reviewed_at,created_at").eq("matched_startup_id", startupId).order("created_at", { ascending: false }).limit(20),
+    ]);
+    const failed = [companyResult, snapshotResult, aliasesResult, tractionResult, screeningResult, identityResult].find((item) => item.error)?.error;
+    if (failed) {
+      console.error("Company intelligence profile failed:", failed.message);
+      return response({ detail: "Unable to load company intelligence profile." }, 503);
+    }
+    if (!companyResult.data) return response({ detail: "Company not found." }, 404);
+    return response({
+      company: companyResult.data,
+      intelligence: snapshotResult.data,
+      identity: { aliases: aliasesResult.data ?? [], review_history: identityResult.data ?? [], automatic_merge_permitted: false },
+      traction: {
+        metrics: tractionResult.data ?? [],
+        verified_count: (tractionResult.data ?? []).filter((item) => item.verification_status === "verified").length,
+        candidate_count: (tractionResult.data ?? []).filter((item) => item.verification_status === "candidate").length,
+        note: "Candidate claims are not verified traction. Numeric values are only counted after review of unit, period, denominator and source.",
+      },
+      investment_screenings: screeningResult.data ?? [],
+      screening_methodology: {
+        weights: SCREENING_WEIGHTS,
+        gates: ["All seven criteria rated and individually cited", "At least five distinct evidence records", "At least three independent source domains", "At least one primary/company-reported source", "At least one verified traction metric"],
+      },
+    });
+  }
 
   // Public recruiter demo: explicitly whitelisted, read-only projections.
   // These routes run before workspace authentication. Never return raw table
@@ -662,6 +792,169 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const auth = await requireMember(req);
   if ("error" in auth) return auth.error ?? response({ detail: "Unable to verify workspace access." }, 500);
+
+  if (req.method === "POST" && path === "/api/intelligence/identity-review") {
+    if (!["admin", "researcher"].includes(auth.member.role)) return response({ detail: "Researcher or administrator access is required." }, 403);
+    let body: Record<string, unknown>;
+    try { body = await req.json(); } catch { return response({ detail: "Send a valid JSON request body." }, 400); }
+    const candidateName = typeof body.candidate_name === "string" ? body.candidate_name.trim().slice(0, 200) : "";
+    const startupId = typeof body.startup_id === "string" ? body.startup_id : "";
+    const decision = String(body.decision ?? "");
+    const aliasType = typeof body.alias_type === "string" ? body.alias_type : "brand";
+    const sourceUrl = typeof body.source_url === "string" ? body.source_url.trim() : "";
+    if (!candidateName || !normalizeCompanyName(candidateName)) return response({ detail: "A valid candidate company name is required." }, 422);
+    if (!["confirmed_same_company", "not_same_company", "needs_research", "new_company"].includes(decision)) return response({ detail: "Choose a valid identity review decision." }, 422);
+    if (["confirmed_same_company", "not_same_company"].includes(decision) && !/^[0-9a-f-]{36}$/i.test(startupId)) return response({ detail: "A canonical company is required to record this identity decision." }, 422);
+    if (aliasType && !["brand", "former_name", "trading_name", "other"].includes(aliasType)) return response({ detail: "Invalid alias type." }, 422);
+    if (sourceUrl && !/^https?:\/\//i.test(sourceUrl)) return response({ detail: "Source URL must be HTTP or HTTPS." }, 422);
+    if (decision === "confirmed_same_company" && !sourceUrl) return response({ detail: "A source URL is required before confirming a company alias." }, 422);
+    let matchedStartupId: string | null = null;
+    if (startupId && /^[0-9a-f-]{36}$/i.test(startupId)) {
+      const { data: company, error: companyError } = await admin.from("startups").select("id").eq("id", startupId).maybeSingle();
+      if (companyError || !company) return response({ detail: "Canonical company not found." }, 404);
+      matchedStartupId = startupId;
+    }
+    if (decision === "confirmed_same_company") {
+      const normalized = normalizeCompanyName(candidateName);
+      const { error: aliasError } = await admin.from("startup_aliases").upsert({
+        startup_id: startupId, alias: candidateName, normalized_alias: normalized, alias_type: aliasType,
+        verification_status: "verified", source_url: sourceUrl, source_label: "Analyst identity review",
+        confidence: "High", notes: typeof body.notes === "string" ? body.notes.slice(0, 1200) : null,
+        verified_at: new Date().toISOString(), verified_by: auth.member.email,
+      }, { onConflict: "startup_id,normalized_alias,alias_type" });
+      if (aliasError) return response({ detail: "Unable to save the verified company alias." }, 400);
+    }
+    const domain = typeof body.candidate_domain === "string" ? normalizeCompanyDomain(body.candidate_domain) : "";
+    const matchScore = Number.isFinite(Number(body.match_score)) ? Math.max(0, Math.min(100, Number(body.match_score))) : 0;
+    const { data: event, error } = await admin.from("identity_resolution_events").insert({
+      source_item_id: typeof body.source_item_id === "string" ? body.source_item_id : null,
+      candidate_name: candidateName, normalized_candidate_name: normalizeCompanyName(candidateName),
+      candidate_domain: domain || null, matched_startup_id: matchedStartupId,
+      match_score: matchScore, match_method: typeof body.match_method === "string" ? body.match_method.slice(0, 80) : "analyst_review",
+      decision, reasons: Array.isArray(body.reasons) ? body.reasons.slice(0, 10) : [],
+      source_url: sourceUrl || null, reviewed_by: auth.member.email, reviewed_at: new Date().toISOString(),
+    }).select("*").single();
+    if (error) return response({ detail: "Unable to save identity review history." }, 400);
+    return response({ event, alias_confirmed: decision === "confirmed_same_company", automatic_merge_permitted: false }, 201);
+  }
+
+  if (req.method === "POST" && path === "/api/intelligence/traction-metrics") {
+    if (!["admin", "researcher"].includes(auth.member.role)) return response({ detail: "Researcher or administrator access is required." }, 403);
+    let body: Record<string, unknown>;
+    try { body = await req.json(); } catch { return response({ detail: "Send a valid JSON request body." }, 400); }
+    const startupId = typeof body.startup_id === "string" ? body.startup_id : "";
+    const evidenceId = typeof body.evidence_id === "string" ? body.evidence_id : "";
+    const metricName = typeof body.metric_name === "string" ? body.metric_name.trim().slice(0, 120) : "";
+    const category = typeof body.metric_category === "string" ? body.metric_category : "";
+    const metricValue = Number(body.metric_value);
+    const metricUnit = typeof body.metric_unit === "string" ? body.metric_unit.trim().slice(0, 60) : "";
+    const metricPeriod = typeof body.metric_period === "string" ? body.metric_period.trim().slice(0, 100) : "";
+    const rawClaim = typeof body.raw_claim === "string" ? body.raw_claim.trim().slice(0, 3000) : "";
+    const allowedCategories = ["revenue","customers","users","usage","retention","growth","unit_economics","partnerships","product_adoption","other"];
+    if (!/^[0-9a-f-]{36}$/i.test(startupId) || !/^[0-9a-f-]{36}$/i.test(evidenceId)) return response({ detail: "A valid company and supporting evidence record are required." }, 422);
+    if (!metricName || !allowedCategories.includes(category) || !Number.isFinite(metricValue) || !metricUnit || !metricPeriod || !rawClaim) return response({ detail: "Provide metric name, category, numeric value, explicit unit, period and the exact source claim." }, 422);
+    const { data: evidence, error: evidenceError } = await admin.from("evidence").select("id,startup_id,claim,source_url,source_type,confidence,company_reported,retrieved_at").eq("id", evidenceId).eq("startup_id", startupId).maybeSingle();
+    if (evidenceError || !evidence) return response({ detail: "The cited evidence does not belong to this company." }, 422);
+    if (!evidence.source_url || !["High", "Medium"].includes(String(evidence.confidence))) return response({ detail: "Only source-linked High or Medium confidence evidence can support a verified metric. Improve the source record first." }, 422);
+    if (rawClaim !== String(evidence.claim ?? "")) return response({ detail: "The raw traction claim must exactly match the selected evidence record. Do not paraphrase or strengthen the source claim." }, 422);
+    const { data: metric, error } = await admin.from("traction_metrics").upsert({
+      startup_id: startupId, evidence_id: evidenceId, metric_name: metricName, metric_category: category,
+      metric_value: metricValue, metric_unit: metricUnit,
+      metric_period: metricPeriod,
+      period_start: typeof body.period_start === "string" ? body.period_start : null,
+      period_end: typeof body.period_end === "string" ? body.period_end : null,
+      raw_claim: rawClaim, source_url: evidence.source_url, source_name: typeof body.source_name === "string" ? body.source_name.slice(0, 160) : null,
+      source_type: evidence.source_type, source_confidence: evidence.confidence, company_reported: evidence.company_reported,
+      verification_status: "verified", observed_at: evidence.retrieved_at, verified_at: new Date().toISOString(),
+      verified_by: auth.member.email, notes: typeof body.notes === "string" ? body.notes.slice(0, 1200) : null, updated_at: new Date().toISOString(),
+    }, { onConflict: "evidence_id" }).select("*").single();
+    if (error || !metric) {
+      console.error("Traction metric verification failed:", error?.message);
+      return response({ detail: "Unable to save the verified traction metric." }, 400);
+    }
+    return response({ metric, verified: true }, 201);
+  }
+
+  if (req.method === "POST" && path === "/api/intelligence/screenings") {
+    if (!["admin", "researcher"].includes(auth.member.role)) return response({ detail: "Researcher or administrator access is required." }, 403);
+    let body: Record<string, unknown>;
+    try { body = await req.json(); } catch { return response({ detail: "Send a valid JSON request body." }, 400); }
+    const startupId = typeof body.startup_id === "string" ? body.startup_id : "";
+    if (!/^[0-9a-f-]{36}$/i.test(startupId)) return response({ detail: "A valid company profile is required." }, 422);
+    const rawCriteria = body.criteria && typeof body.criteria === "object" && !Array.isArray(body.criteria)
+      ? body.criteria as Record<string, unknown> : {};
+    const criteria: Partial<Record<ScreeningCriterion, { rating: number; rationale: string; evidence_ids: string[] }>> = {};
+    const evidenceIds = new Set<string>();
+    for (const key of Object.keys(SCREENING_WEIGHTS) as ScreeningCriterion[]) {
+      const item = rawCriteria[key] && typeof rawCriteria[key] === "object" && !Array.isArray(rawCriteria[key])
+        ? rawCriteria[key] as Record<string, unknown> : {};
+      const rating = Number(item.rating);
+      const rationale = typeof item.rationale === "string" ? item.rationale.trim().slice(0, 1200) : "";
+      const ids = Array.isArray(item.evidence_ids) ? [...new Set(item.evidence_ids.filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)))] : [];
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5 || rationale.length < 20 || ids.length === 0) {
+        return response({ detail: "Each screening criterion (" + key + ") needs a 1–5 rating, a reasoned rationale (at least 20 characters), and at least one evidence ID." }, 422);
+      }
+      criteria[key] = { rating, rationale, evidence_ids: ids };
+      ids.forEach((id) => evidenceIds.add(id));
+    }
+    const { data: evidenceRows, error: evidenceError } = await admin.from("evidence")
+      .select("id,source_url,source_type,confidence,company_reported")
+      .eq("startup_id", startupId).in("id", [...evidenceIds]);
+    if (evidenceError) return response({ detail: "Unable to validate screening evidence." }, 503);
+    if ((evidenceRows ?? []).length !== evidenceIds.size) return response({ detail: "Every cited evidence ID must belong to this company." }, 422);
+    const invalidEvidence = (evidenceRows ?? []).filter((item) => {
+      if (!item.source_url || !["High", "Medium"].includes(String(item.confidence))) return true;
+      try { return !new URL(String(item.source_url)).hostname; } catch { return true; }
+    });
+    if (invalidEvidence.length > 0) return response({ detail: "Every screening citation must be source-linked and rated High or Medium confidence. Remove or improve weaker evidence before scoring." }, 422);
+    const validEvidence = (evidenceRows ?? []).filter((item) => {
+      if (!item.source_url || !["High", "Medium"].includes(String(item.confidence))) return false;
+      try { return Boolean(new URL(String(item.source_url)).hostname); } catch { return false; }
+    });
+    const uniqueDomains = new Set<string>();
+    const independentDomains = new Set<string>();
+    let primarySourceCount = 0;
+    for (const item of validEvidence) {
+      try {
+        const domain = new URL(String(item.source_url)).hostname.toLowerCase().replace(/^www\\./, "");
+        uniqueDomains.add(domain);
+        if (item.company_reported === true) primarySourceCount += 1;
+        else independentDomains.add(domain);
+      } catch { /* invalid source URL does not count towards evidence gates */ }
+    }
+    const { count: verifiedTractionMetricCount, error: tractionError } = await admin.from("traction_metrics")
+      .select("id", { count: "exact", head: true }).eq("startup_id", startupId).eq("verification_status", "verified");
+    if (tractionError) return response({ detail: "Unable to validate verified traction metrics." }, 503);
+    const assessment = calculateEvidenceBackedScreening(criteria, {
+      uniqueEvidenceCount: validEvidence.length,
+      independentSourceDomains: independentDomains.size,
+      primarySourceCount,
+      verifiedTractionMetricCount: verifiedTractionMetricCount ?? 0,
+    });
+    const { data: screening, error } = await admin.from("investment_screenings").insert({
+      startup_id: startupId, methodology_version: assessment.methodology_version, status: assessment.status,
+      provisional_score: assessment.provisional_score ?? 0, total_score: assessment.total_score,
+      score_category: assessment.score_category, criterion_scores: criteria,
+      criterion_evidence: Object.fromEntries(Object.entries(criteria).map(([key, item]) => [key, item?.evidence_ids ?? []])),
+      evidence_coverage: { ...assessment.gates, missing_criteria: assessment.missing_criteria },
+      unique_source_domains: uniqueDomains.size, independent_source_domains: independentDomains.size,
+      primary_source_count: primarySourceCount, verified_traction_metric_count: verifiedTractionMetricCount ?? 0,
+      analyst_notes: typeof body.analyst_notes === "string" ? body.analyst_notes.slice(0, 3000) : null,
+      screened_by: auth.member.email,
+    }).select("*").single();
+    if (error || !screening) {
+      console.error("Investment screening save failed:", error?.message);
+      return response({ detail: "Unable to save investment screening." }, 400);
+    }
+    return response({
+      screening,
+      assessment,
+      explanation: assessment.status === "screened"
+        ? "All evidence gates passed. This is a structured diligence-priority score, not an investment recommendation."
+        : "This is provisional only. The score is withheld from the final total until all evidence gates pass.",
+    }, 201);
+  }
+
 
   if (req.method === "POST" && path === "/api/manual-analyst-reports") {
     if (!["admin", "researcher"].includes(auth.member.role)) {
