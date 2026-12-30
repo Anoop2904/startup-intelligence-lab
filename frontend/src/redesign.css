@@ -1830,6 +1830,35 @@ a { color: var(--accent); }
 .sil-evidence-heading > span { color: var(--text-2); font-size: 9.5px; }
 .sil-evidence-note { display: block; margin-top: 5px; color: var(--text-3); font-size: 10px; line-height: 1.45; }
 
+
+/* Persistent discovery verification queue */
+.sil-verification-intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 5px 0 10px;
+}
+.sil-verification-intro h2 { margin: 0 0 4px; color: var(--text); font-family: var(--serif); font-size: 19px; }
+.sil-verification-intro p { margin: 0; color: var(--text-2); font-size: 11px; line-height: 1.5; }
+.sil-verification-intro > span { flex: 0 0 auto; color: var(--text-2); font-size: 10px; font-weight: 700; }
+.sil-verification-audit-note { margin: 0 0 12px; color: var(--text-3); font-size: 10px; }
+.sil-verification-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sil-verification-card {
+  min-width: 0;
+  padding: 14px 15px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.sil-verification-card h3 { margin: 8px 0 5px; color: var(--text); font-size: 13px; }
+.sil-verification-card > p { margin: 0; color: var(--text-2); font-size: 11px; line-height: 1.55; }
+.sil-verification-status { color: var(--accent) !important; font-weight: 700; }
+.sil-verification-details { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.sil-verification-details span { padding: 4px 6px; border: 1px solid var(--border-subtle); border-radius: 5px; color: var(--text-2); font-size: 9px; }
+.sil-verification-card > small { display: block; margin-top: 9px; color: var(--text-3); font-size: 9.5px; line-height: 1.45; }
+.sil-verification-card .sil-source-link { margin-top: 10px; }
+
 /* Responsive */
 @media (max-width: 1060px) {
   .sil-app-header {
@@ -1861,6 +1890,8 @@ a { color: var(--accent); }
   .sil-mandate-strip { grid-template-columns: 1fr; gap: 12px; }
   .sil-company-quality-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sil-evidence-health { grid-template-columns: 1fr; gap: 10px; }
+  .sil-verification-grid { grid-template-columns: 1fr; }
+  .sil-verification-intro { align-items: flex-start; flex-direction: column; }
   .sil-mandate-workflow { justify-content: flex-start; }
   .sil-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sil-kpi-item { border-bottom: 1px solid var(--border); }
