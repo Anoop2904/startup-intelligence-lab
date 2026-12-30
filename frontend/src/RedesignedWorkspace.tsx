@@ -2024,21 +2024,18 @@ export default function RedesignedWorkspace() {
             <section>
               <h3>Traction &amp; Funding Evidence</h3>
               <p>{cleanText(reportContent.traction || companyRecord.traction_signals || companyRecord.funding_stage_verified)}</p>
-              {formatReportedRound(companyRecord) && (
+              {formatReportedRound(companyRecord) ? (
                 <p><b>Latest disclosed round:</b> {formatReportedRound(companyRecord)}</p>
-              )}
-              {!formatReportedRound(companyRecord) && Number(companyRecord.funding_total_reported_usd) > 0 && (
-                <p><b>Historical cumulative funding (Inc42, USD):</b> {String.fromCharCode(36) + Number(companyRecord.funding_total_reported_usd).toLocaleString('en-US')}</p>
-              )}
-              {typeof companyRecord.funding_investors_reported === 'string' && companyRecord.funding_investors_reported && (
+              ) : null}
+              {typeof companyRecord.funding_investors_reported === 'string' && companyRecord.funding_investors_reported ? (
                 <p><b>Reported investors:</b> {companyRecord.funding_investors_reported}</p>
-              )}
-              {typeof companyRecord.funding_data_note === 'string' && companyRecord.funding_data_note && (
+              ) : null}
+              {typeof companyRecord.funding_data_note === 'string' && companyRecord.funding_data_note ? (
                 <small>{companyRecord.funding_data_note}</small>
-              )}
-              {typeof companyRecord.funding_source_url === 'string' && (companyRecord.funding_source_url.startsWith('https://') || companyRecord.funding_source_url.startsWith('http://')) && (
-                <p><a href={companyRecord.funding_source_url} target="_blank" rel="noreferrer">Funding source <ExternalLink size={10}/></a></p>
-              )}
+              ) : null}
+              {typeof companyRecord.funding_source_url === 'string' && companyRecord.funding_source_url.startsWith('http') ? (
+                <p><a href={companyRecord.funding_source_url} target="_blank" rel="noreferrer">Funding source</a></p>
+              ) : null}
             </section>
             <section>
               <h3>Founders</h3>
