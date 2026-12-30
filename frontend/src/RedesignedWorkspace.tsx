@@ -275,7 +275,7 @@ function deriveAICategory(company: Row): string {
   const explicit = String(company.ai_category || '').trim();
   if (explicit) return explicit;
   const text = [company.sub_sector, company.description, company.product_and_problem, company.sector].map(value => String(value || '')).join(' ').toLowerCase();
-  if (/consumer\\s*\\+\\s*ai|consumer ai|companion|personal assistant|personal finance|wellness|wearable|tutor|learning app|brain games/.test(text)) return 'Consumer AI';
+  if (/consumer\s*\+\s*ai|consumer ai|companion|personal assistant|personal finance|wellness|wearable|tutor|learning app|brain games/.test(text)) return 'Consumer AI';
   if (/health|medical|clinical|patient|diagnostic|hospital|pharma/.test(text)) return 'Healthcare AI';
   if (/fintech|finance|credit|loan|bank|insurance|payments/.test(text)) return 'Fintech AI';
   if (/voice|speech|conversational|call agent/.test(text)) return 'Voice AI';
