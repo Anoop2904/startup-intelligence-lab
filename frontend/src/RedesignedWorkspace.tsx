@@ -754,6 +754,10 @@ export default function RedesignedWorkspace() {
   const meetCount = effectiveDecisionsList.filter(d => d.decision === 'recommended_for_diligence').length;
   const watchCount = effectiveDecisionsList.filter(d => d.decision === 'watchlist').length;
   const passCount = effectiveDecisionsList.filter(d => d.decision === 'passed').length;
+  const highConfidenceCount = companies.filter(company => String(company.research_confidence || '').toLowerCase() === 'high').length;
+  const lowConfidenceCount = companies.filter(company => String(company.research_confidence || '').toLowerCase() === 'low').length;
+  const missingThesisCount = companies.filter(company => !String(company.investment_thesis || '').trim()).length;
+  const missingWebsiteCount = companies.filter(company => !String(company.website || '').trim()).length;
 
   async function openCompany(company: Row) {
     setSelectedCompany(company);
@@ -1205,6 +1209,16 @@ export default function RedesignedWorkspace() {
               <span className="sil-kpi-label">Pass</span>
               <b className="tone-pass">{passCount.toLocaleString('en-IN')}</b>
               <small>Manually marked Pass</small>
+            </div>
+          </section>
+
+          <section className="sil-evidence-health" aria-label="Research coverage quality">
+            <div className="sil-evidence-health-heading"><strong>Research coverage</strong><span>Coverage indicators, not investment ratings.</span></div>
+            <div className="sil-evidence-health-metrics">
+              <div><b>{highConfidenceCount}</b><span>High confidence</span></div>
+              <div><b>{lowConfidenceCount}</b><span>Low confidence</span></div>
+              <div><b>{missingThesisCount}</b><span>Missing thesis</span></div>
+              <div><b>{missingWebsiteCount}</b><span>Missing website</span></div>
             </div>
           </section>
 
