@@ -128,4 +128,5 @@ Deno.test("traction unit verification requires an explicit source unit or suppor
   assertEquals(claimContainsMetricUnit("Revenue reached $5M ARR", "USD"), true);
   assertEquals(claimContainsMetricUnit("Revenue reached INR 2.5 crore", "INR"), true);
   assertEquals(claimContainsMetricUnit("The platform crossed 1.2M users", "customers"), false);
+  assertEquals(claimContainsMetricUnit("The platform crossed 1.2M users", "rs"), false);
 });
