@@ -106,7 +106,7 @@ select s.name,s.website,s.description,'AI Native',s.ai_category,'AI startup trac
 from seed s
 where not exists(select 1 from public.startups x where lower(regexp_replace(trim(x.name),'[^a-z0-9]','','gi'))=lower(regexp_replace(trim(s.name),'[^a-z0-9]','','gi')));
 
-with seed(name,stage,funding_usd,investors) as (
+with seed(name,website,description,ai_category,founded_year,headquarters,stage,funding_usd,investors) as (
  values
 ('Eightfold AI','https://eightfold.ai','AI-powered talent intelligence and workforce platform.','HR AI',2016,'Delhi NCR','Late Stage',391000000,'Foundation Capital; Lightspeed Venture Partners; General Catalyst; Capital One Ventures'),
 ('Observe AI','https://observe.ai','AI platform for contact-centre conversations and voice operations.','Voice AI',2017,'Bengaluru / San Mateo','Late Stage',214000000,'Y Combinator; Menlo Ventures; Nexus Venture Partners; SoftBank'),
@@ -218,7 +218,7 @@ set website=coalesce(nullif(trim(x.website),''),s.website),
 from seed s
 where lower(regexp_replace(trim(x.name),'[^a-z0-9]','','gi'))=lower(regexp_replace(trim(s.name),'[^a-z0-9]','','gi'));
 
-with seed(name,stage,funding_usd,investors) as (
+with seed(name,website,description,ai_category,founded_year,headquarters,stage,funding_usd,investors) as (
  values
 ('Eightfold AI','https://eightfold.ai','AI-powered talent intelligence and workforce platform.','HR AI',2016,'Delhi NCR','Late Stage',391000000,'Foundation Capital; Lightspeed Venture Partners; General Catalyst; Capital One Ventures'),
 ('Observe AI','https://observe.ai','AI platform for contact-centre conversations and voice operations.','Voice AI',2017,'Bengaluru / San Mateo','Late Stage',214000000,'Y Combinator; Menlo Ventures; Nexus Venture Partners; SoftBank'),
