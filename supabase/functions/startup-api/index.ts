@@ -1,6 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   calculateEvidenceBackedScreening,
+  claimContainsMetricValue,
+  claimSupportsTractionCategory,
   normalizeCompanyDomain,
   normalizeCompanyName,
   normalizeSourceDomain,
@@ -862,6 +864,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (evidenceError || !evidence) return response({ detail: "The cited evidence does not belong to this company." }, 422);
     if (!evidence.source_url || !["High", "Medium"].includes(String(evidence.confidence))) return response({ detail: "Only source-linked High or Medium confidence evidence can support a verified metric. Improve the source record first." }, 422);
     if (rawClaim !== String(evidence.claim ?? "")) return response({ detail: "The raw traction claim must exactly match the selected evidence record. Do not paraphrase or strengthen the source claim." }, 422);
+    if (!claimContainsMetricValue(rawClaim, metricValue)) {
+      return response({ detail: "The entered metric value is not present in the source claim. Normalize only a number explicitly stated by the source (for example, 1.2M = 1,200,000)." }, 422);
+    }
+    if (!claimSupportsTractionCategory(rawClaim, category)) {
+      return response({ detail: "The source claim does not contain language supporting this traction category. Choose a category grounded in the exact source text." }, 422);
+    }
     const { data: metric, error } = await admin.from("traction_metrics").upsert({
       startup_id: startupId, evidence_id: evidenceId, metric_name: metricName, metric_category: category,
       metric_value: metricValue, metric_unit: metricUnit,
