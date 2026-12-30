@@ -180,6 +180,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_category?: string | null
+          ai_nativity?: string | null
           airtable_source_record_id?: string | null
           airtable_source_table_id?: string | null
           canonical_startup_record_id?: string | null
@@ -197,6 +199,8 @@ export type Database = {
           verification_status?: string | null
         }
         Update: {
+          ai_category?: string | null
+          ai_nativity?: string | null
           airtable_source_record_id?: string | null
           airtable_source_table_id?: string | null
           canonical_startup_record_id?: string | null
@@ -832,6 +836,8 @@ export type Database = {
       }
       startups: {
         Row: {
+          ai_category: string | null
+          ai_nativity: string | null
           airtable_source_record_id: string | null
           airtable_source_table_id: string | null
           business_model: string | null
