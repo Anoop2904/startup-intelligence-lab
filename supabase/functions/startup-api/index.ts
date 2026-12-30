@@ -3,6 +3,7 @@ import {
   calculateEvidenceBackedScreening,
   claimContainsMetricValue,
   claimContainsMetricUnit,
+  claimContainsMetricPeriod,
   claimSupportsTractionCategory,
   normalizeCompanyDomain,
   normalizeCompanyName,
@@ -873,6 +874,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     if (!claimContainsMetricUnit(rawClaim, metricUnit)) {
       return response({ detail: "The selected metric unit is not explicit in the source claim. Use a unit or supported synonym that the source actually states." }, 422);
+    }
+    if (!claimContainsMetricPeriod(rawClaim, metricPeriod)) {
+      return response({ detail: "The selected metric period is not explicit in the source claim. Use the period wording stated by the source rather than inferring a reporting window." }, 422);
     }
     const { data: metric, error } = await admin.from("traction_metrics").upsert({
       startup_id: startupId, evidence_id: evidenceId, metric_name: metricName, metric_category: category,

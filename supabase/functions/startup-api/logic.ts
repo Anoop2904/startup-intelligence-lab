@@ -236,6 +236,20 @@ export function claimContainsMetricUnit(rawClaim: string, metricUnit: string): b
   });
 }
 
+export function claimContainsMetricPeriod(rawClaim: string, metricPeriod: string): boolean {
+  const normalize = (value: string) => value.toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+  const claim = normalize(rawClaim);
+  const period = normalize(metricPeriod);
+  if (!claim || !period) return false;
+  return (" " + claim + " ").includes(" " + period + " ")
+    || claim.replace(/\s/g, "").includes(period.replace(/\s/g, ""));
+}
+
 export function claimSupportsTractionCategory(rawClaim: string, category: string): boolean {
   const pattern = TRACTION_CATEGORY_PATTERNS[category];
   if (!pattern?.test(rawClaim)) return false;
