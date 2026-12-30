@@ -206,6 +206,19 @@ function extractFundingSnippet(raw: unknown): string {
   return '';
 }
 
+function formatReportedRound(company: Row): string {
+  const amount = Number(company.funding_round_amount_reported);
+  const currency = cleanText(company.funding_round_currency, '');
+  if (!Number.isFinite(amount) || amount <= 0 || !currency) return '';
+  const formatted = currency === 'INR'
+    ? '₹' + (amount >= 10000000 ? (amount / 10000000).toFixed(amount % 10000000 === 0 ? 0 : 1) + ' Cr' : amount >= 100000 ? (amount / 100000).toFixed(1) + ' L' : amount.toLocaleString('en-IN'))
+    : currency + ' ' + amount.toLocaleString('en-US');
+  const round = cleanText(company.funding_round_type, 'Funding round');
+  const date = cleanText(company.funding_source_date, '');
+  const dateLabel = date ? new Date(date + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '';
+  return [formatted, round, dateLabel].filter(Boolean).join(' · ');
+}
+
 function formatStageFunding(company: Row): string {
   const rawStage = cleanText(company.stage, '');
   const stage = rawStage
@@ -2011,6 +2024,21 @@ export default function RedesignedWorkspace() {
             <section>
               <h3>Traction &amp; Funding Evidence</h3>
               <p>{cleanText(reportContent.traction || companyRecord.traction_signals || companyRecord.funding_stage_verified)}</p>
+              {formatReportedRound(companyRecord) && (
+                <p><b>Latest disclosed round:</b> {formatReportedRound(companyRecord)}</p>
+              )}
+              {!formatReportedRound(companyRecord) && Number(companyRecord.funding_total_reported_usd) > 0 && (
+                <p><b>Historical cumulative funding (Inc42, USD):</b> {String.fromCharCode(36) + Number(companyRecord.funding_total_reported_usd).toLocaleString('en-US')}</p>
+              )}
+              {typeof companyRecord.funding_investors_reported === 'string' && companyRecord.funding_investors_reported && (
+                <p><b>Reported investors:</b> {companyRecord.funding_investors_reported}</p>
+              )}
+              {typeof companyRecord.funding_data_note === 'string' && companyRecord.funding_data_note && (
+                <small>{companyRecord.funding_data_note}</small>
+              )}
+              {typeof companyRecord.funding_source_url === 'string' && (companyRecord.funding_source_url.startsWith('https://') || companyRecord.funding_source_url.startsWith('http://')) && (
+                <p><a href={companyRecord.funding_source_url} target="_blank" rel="noreferrer">Funding source <ExternalLink size={10}/></a></p>
+              )}
             </section>
             <section>
               <h3>Founders</h3>

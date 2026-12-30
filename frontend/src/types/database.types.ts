@@ -854,6 +854,9 @@ export type Database = {
           founder_background: string | null
           funding_data_confidence: string | null
           funding_data_note: string | null
+          funding_round_amount_reported: number | null
+          funding_round_currency: string | null
+          funding_round_type: string | null
           funding_investors_reported: string | null
           funding_source_date: string | null
           funding_source_url: string | null
@@ -901,6 +904,9 @@ export type Database = {
           ai_nativity?: string | null
           funding_data_confidence?: string | null
           funding_data_note?: string | null
+          funding_round_amount_reported?: number | null
+          funding_round_currency?: string | null
+          funding_round_type?: string | null
           funding_investors_reported?: string | null
           funding_source_date?: string | null
           funding_source_url?: string | null
@@ -947,6 +953,9 @@ export type Database = {
           ai_nativity?: string | null
           funding_data_confidence?: string | null
           funding_data_note?: string | null
+          funding_round_amount_reported?: number | null
+          funding_round_currency?: string | null
+          funding_round_type?: string | null
           funding_investors_reported?: string | null
           funding_source_date?: string | null
           funding_source_url?: string | null

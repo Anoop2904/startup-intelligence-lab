@@ -218,7 +218,7 @@ const companyExtractionSchema = {
                 role_in_article: { type: "string" },
                 sector_hypothesis: { type: "string" },
                 stage_hypothesis: { type: "string" },
-                ai_category: { type: "string", enum: ["Consumer AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","AI Data & Evaluation","Industry AI","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Other AI","Not AI","Unclear"] },
+                ai_category: { type: "string", enum: ["Consumer AI","Climate AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","AI Data & Evaluation","Industry AI","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Other AI","Not AI","Unclear"] },
                 ai_nativity: { type: "string", enum: ["AI-native","AI-enabled","AI-adjacent","Unclear","Not AI"] },
                 investment_relevance: { type: "string", enum: ["high", "medium", "low", "none"] },
                 is_investable_candidate: { type: "boolean" },
