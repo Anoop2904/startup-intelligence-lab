@@ -755,6 +755,7 @@ export default function RedesignedWorkspace() {
   const watchCount = effectiveDecisionsList.filter(d => d.decision === 'watchlist').length;
   const passCount = effectiveDecisionsList.filter(d => d.decision === 'passed').length;
   const highConfidenceCount = companies.filter(company => String(company.research_confidence || '').toLowerCase() === 'high').length;
+  const mediumConfidenceCount = companies.filter(company => ['medium', 'med'].includes(String(company.research_confidence || '').toLowerCase())).length;
   const lowConfidenceCount = companies.filter(company => String(company.research_confidence || '').toLowerCase() === 'low').length;
   const missingThesisCount = companies.filter(company => !String(company.investment_thesis || '').trim()).length;
   const missingWebsiteCount = companies.filter(company => !String(company.website || '').trim()).length;
@@ -1220,6 +1221,7 @@ export default function RedesignedWorkspace() {
             <div className="sil-evidence-health-heading"><strong>Research coverage</strong><span>Coverage indicators, not investment ratings.</span></div>
             <div className="sil-evidence-health-metrics">
               <div><b>{highConfidenceCount}</b><span>High confidence</span></div>
+              <div><b>{mediumConfidenceCount}</b><span>Medium confidence</span></div>
               <div><b>{lowConfidenceCount}</b><span>Low confidence</span></div>
               <div><b>{missingThesisCount}</b><span>Missing thesis</span></div>
               <div><b>{missingWebsiteCount}</b><span>Missing website</span></div>
