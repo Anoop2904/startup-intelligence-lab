@@ -1927,3 +1927,12 @@ a { color: var(--accent); }
   .sil-overlay { position: static; display: block; background: white; }
   .sil-company-drawer { width: 100%; height: auto; padding: 0; border: 0; }
 }
+
+.sil-verification-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sil-verification-actions .sil-source-link { margin-top: 0; }
