@@ -910,6 +910,20 @@ export default function RedesignedWorkspace() {
     setToast('Search Radar to link this signal to an existing profile.');
   }
 
+  function searchRadarForCandidate(candidate: Row) {
+    const name = String(candidate.company_name || '').trim();
+    if (!name) return;
+    setQuery(name);
+    setFitFilter('');
+    setAiCategoryFilter('');
+    setStageFilter('');
+    setCityFilter('');
+    setNextStepFilter('');
+    setSelectedSavedView('');
+    setView('radar');
+    setToast(`Searching Radar for "${name}". Confirm the canonical company before linking any identity.`);
+  }
+
   function dismissTriageGroup(group: DeduplicatedSignalGroup) {
     const ids = group.articles.map(a => a.id).filter(Boolean);
     setDismissedSignalIds(current => Array.from(new Set([...current, ...ids])));
@@ -1202,8 +1216,7 @@ export default function RedesignedWorkspace() {
       </nav>
 
       <div className="sil-header-right">
-        <span className="sil-evidence-pill"><ShieldCheck size={14}/> Evidence-led</span>
-        <span className="sil-demo-badge" title="Public research workspace; local pins and saved views stay in this browser.">
+         <span className="sil-demo-badge" title="Public research workspace; local pins and saved views stay in this browser.">
           <span className="sil-demo-dot"/>
           {session ? 'Analyst Mode' : 'Portfolio Demo'}
         </span>
@@ -1212,9 +1225,7 @@ export default function RedesignedWorkspace() {
 
     <div className="sil-main">
       <header className="sil-topbar">
-        <div className="sil-breadcrumb">
-          India <span>/</span> Early-Stage AI <span>/</span> {navItems.find(item => item.id === view)?.label || 'Workspace'}
-        </div>
+        <div className="sil-breadcrumb">{navItems.find(item => item.id === view)?.label || 'Workspace'}</div>
         <form className="sil-global-search" onSubmit={event => { event.preventDefault(); submitGlobalSearch(); }}>
           <Search size={14}/>
           <input
@@ -1226,9 +1237,6 @@ export default function RedesignedWorkspace() {
           <kbd>↵</kbd>
         </form>
         <div className="sil-topbar-actions">
-          <span className="sil-meta-pill">
-            {Number(summary.startup_count || companies.length).toLocaleString('en-IN')} companies · {totalScannedArticles.toLocaleString('en-IN')} articles scanned
-          </span>
           <button
             type="button"
             className="sil-icon-button"
@@ -1253,59 +1261,43 @@ export default function RedesignedWorkspace() {
           <div className="sil-page-heading">
             <div>
               <h1>Investment brief</h1>
-              <p>India AI intelligence: discover companies across applications, infrastructure and verticals, review evidence, and record investment decisions only when the case is supported.</p>
+              <p>Track promising AI companies, review evidence and manage investment decisions.</p>
             </div>
             <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>
               Open Radar <ArrowRight size={14}/>
             </button>
           </div>
 
-          <section className="sil-mandate-strip" aria-label="Investment mandate">
-            <div><span className="sil-mandate-eyebrow">Investment mandate</span><strong>India · AI companies</strong><p>Track AI-native and materially AI-enabled businesses across consumer, enterprise, infrastructure and vertical applications. Consumer AI is available as a dedicated filter.</p></div>
-            <div className="sil-mandate-workflow"><span>Discover</span><b>→</b><span>Verify</span><b>→</b><span>Assess</span><b>→</b><span>Decide</span></div>
-          </section>
 
           <section className="sil-kpi-strip" aria-label="Recorded investment decisions">
             <div className="sil-kpi-item">
               <span className="sil-kpi-label">Active decisions</span>
               <b className="tone-neutral">{(meetCount + watchCount + passCount).toLocaleString('en-IN')}</b>
-              <small>Explicitly recorded</small>
+
             </div>
             <div className="sil-kpi-item">
               <span className="sil-kpi-label">Meet</span>
               <b className="tone-meet">{meetCount.toLocaleString('en-IN')}</b>
-              <small>Manually marked Meet</small>
+
             </div>
             <div className="sil-kpi-item">
               <span className="sil-kpi-label">Watch</span>
               <b className="tone-watch">{watchCount.toLocaleString('en-IN')}</b>
-              <small>Manually marked Watch</small>
+
             </div>
             <div className="sil-kpi-item">
               <span className="sil-kpi-label">Pass</span>
               <b className="tone-pass">{passCount.toLocaleString('en-IN')}</b>
-              <small>Manually marked Pass</small>
+
             </div>
           </section>
 
-          <section className="sil-evidence-health" aria-label="Research coverage quality">
-            <div className="sil-evidence-health-heading"><strong>AI universe coverage</strong><span>Coverage indicators across {aiCompanies.length} tracked AI companies. Counts reflect current database classification, not investment readiness.</span></div>
-            <div className="sil-evidence-health-metrics">
-              <div><b>{inMandateCount}</b><span>Core AI</span></div>
-              <div><b>{adjacentCount}</b><span>AI-adjacent</span></div>
-              <div><b>{highConfidenceCount}</b><span>High confidence</span></div>
-              <div><b>{mediumConfidenceCount}</b><span>Medium confidence</span></div>
-              <div><b>{lowConfidenceCount}</b><span>Low confidence</span></div>
-              <div><b>{missingThesisCount}</b><span>Missing thesis</span></div>
-              <div><b>{missingWebsiteCount}</b><span>Missing website</span></div>
-            </div>
-          </section>
 
           <section className="sil-section">
             <div className="sil-section-heading">
               <div>
                 <h2>Recorded decisions</h2>
-                <p>Only companies with a saved analyst decision appear here. New companies are not automatically recommended.</p>
+                <p>Companies you have marked Meet, Watch or Pass.</p>
               </div>
               <span className="sil-section-count">{priorityCards.length} shown</span>
             </div>
@@ -1573,11 +1565,18 @@ export default function RedesignedWorkspace() {
                   <div className="sil-verification-details">
                     <span>{cleanText(candidate.sector_hypothesis, 'Sector not assessed')}</span>
                     <span>{cleanText(candidate.stage_hypothesis, 'Stage not assessed')}</span>
+                    {candidate.ai_category ? <span>{cleanText(candidate.ai_category)}</span> : null}
+                    {candidate.ai_nativity ? <span>{cleanText(candidate.ai_nativity)}</span> : null}
                   </div>
                   {candidate.verification_notes ? <small>{cleanText(candidate.verification_notes)}</small> : null}
-                  {typeof candidate.discovery_url === 'string' && /^https?:\/\//i.test(candidate.discovery_url) && (
-                    <a href={candidate.discovery_url} target="_blank" rel="noreferrer" className="sil-source-link">Open original source <ExternalLink size={11}/></a>
-                  )}
+                  <div className="sil-verification-actions">
+                    <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={() => searchRadarForCandidate(candidate)}>
+                      <Search size={12}/> Check Radar for match
+                    </button>
+                    {typeof candidate.discovery_url === 'string' && /^https?:\/\//i.test(candidate.discovery_url) && (
+                      <a href={candidate.discovery_url} target="_blank" rel="noreferrer" className="sil-source-link">Review source <ExternalLink size={11}/></a>
+                    )}
+                  </div>
                 </article>
               ))}
             </div>
@@ -1589,7 +1588,7 @@ export default function RedesignedWorkspace() {
           <div className="sil-page-heading">
             <div>
               <h1>Startup Radar</h1>
-              <p>High-density screening table across tracked early-stage Indian startups.</p>
+              <p>Search and compare tracked AI companies.</p>
             </div>
             <button type="button" className="sil-button sil-button-secondary" onClick={exportRadarCsv}>
               Export CSV
@@ -1667,7 +1666,7 @@ export default function RedesignedWorkspace() {
 
           <div className="sil-table-summary">
             <span>Showing <b>{filteredCompanies.length.toLocaleString('en-IN')}</b> of <b>{aiCompanies.length.toLocaleString('en-IN')}</b> AI companies</span>
-            <span>Click any row to open investment brief</span>
+
           </div>
 
           {loading && <div className="sil-empty">Loading company profiles…</div>}
@@ -1771,7 +1770,7 @@ export default function RedesignedWorkspace() {
           <div className="sil-page-heading">
             <div>
               <h1>Investment decisions</h1>
-              <p>Your saved Meet, Watch and Pass decisions, with rationale and the next evidence milestone.</p>
+              <p>Your saved investment decisions.</p>
             </div>
             <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>
               Add from Radar <Plus size={14}/>
