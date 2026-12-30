@@ -416,6 +416,12 @@ function isMarketReading(signal: Row): boolean {
   return /(opinion|roundup|editorial|market reading|weekly recap|perspective|weekly funding)/.test(text);
 }
 
+function isLowSignalMarketHeadline(signal: Row): boolean {
+  const title = String(signal.article_title || '').trim().toLowerCase();
+  // Broad multi-story digests are useful in the Signals archive, but too vague for the homepage.
+  return /\b(?:daily|weekly|monthly)\s+(?:startup\s+)?round[\s-]?up\b|\bround[\s-]?up\b|\b(?:and|&)\s+more\s*$/i.test(title);
+}
+
 function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: string[], forQueue: boolean): DeduplicatedSignalGroup[] {
   const filtered = signals.filter(signal => {
     const id = String(signal.id || '');
@@ -708,9 +714,12 @@ export default function RedesignedWorkspace() {
     });
   }, [companies, effectiveDecisions, signals]);
 
-  // Deduplicated What Changed (top 5 stories on This Week)
+  // Homepage market pulse: keep specific, actionable developments; leave roundups and opinion pieces in the full Signals archive.
   const whatChangedGroups = useMemo(
-    () => buildSignalGroups(signals, companies, dismissedSignalIds, false).filter(g => !isNoiseMarketArticle(g.primary.raw)).slice(0, 5),
+    () => buildSignalGroups(signals, companies, dismissedSignalIds, false)
+      .filter(group => !isNoiseMarketArticle(group.primary.raw))
+      .filter(group => !isMarketReading(group.primary.raw) && !isLowSignalMarketHeadline(group.primary.raw))
+      .slice(0, 5),
     [signals, companies, dismissedSignalIds],
   );
 
@@ -1309,18 +1318,31 @@ export default function RedesignedWorkspace() {
 
           <section className="sil-home-section sil-home-market">
             <div className="sil-home-section-head">
-              <div><span className="sil-home-kicker">MARKET PULSE</span><h2>What’s changing</h2><p>Deduplicated developments, with the original sources kept close to the story.</p></div>
+              <div><span className="sil-home-kicker">MARKET INTELLIGENCE</span><h2>What’s changing</h2><p>Specific developments worth an investor’s attention, with source evidence kept close.</p></div>
               <button type="button" className="sil-home-link" onClick={() => { setView('discover'); setDiscoverTab('signals'); }}>See all signals <ArrowRight size={14}/></button>
             </div>
-            {whatChangedGroups.length === 0 && !loading && <div className="sil-home-empty"><b>No recent market updates available.</b><span>Refresh the workspace to check for new research.</span></div>}
+            {whatChangedGroups.length === 0 && !loading && <div className="sil-home-empty"><b>No specific market developments to feature right now.</b><span>Broader roundups and opinion pieces remain available in the full Signals feed.</span></div>}
             {whatChangedGroups.length > 0 && <div className="sil-home-stories">
-              {whatChangedGroups.map(group => (
-                <article className="sil-home-story" key={group.key}>
-                  <div className="sil-home-story-date">{group.date}</div>
-                  <div className="sil-home-story-body"><h3>{group.headline}</h3><div className="sil-home-story-meta"><span>{group.thesisTag}</span>{group.company && <span>{cleanText(group.company.name)}</span>}{group.articles.slice(0,2).map(article => <a key={article.id} href={article.url} target="_blank" rel="noreferrer">{article.sourceName} <ArrowUpRight size={10}/></a>)}</div></div>
-                  <button type="button" className="sil-home-story-action" onClick={() => { setSelectedTriageKey(group.key); setView('discover'); setDiscoverTab('signals'); }}>Review <ArrowRight size={13}/></button>
-                </article>
-              ))}
+              {whatChangedGroups.map(group => {
+                const sourceCount = new Set(group.articles.map(article => article.sourceName).filter(Boolean)).size;
+                const context = cleanText(group.summary, cleanText(group.primary.snippet, 'Open the original source to inspect the reported development.'));
+                return (
+                  <article className="sil-home-story" key={group.key}>
+                    <div className="sil-home-story-date">{group.date}</div>
+                    <div className="sil-home-story-body">
+                      <h3>{group.headline}</h3>
+                      <p className="sil-home-story-context">{context}</p>
+                      <div className="sil-home-story-meta">
+                        <span>{group.thesisTag}</span>
+                        {group.company && <span className="sil-home-story-company">{cleanText(group.company.name)}</span>}
+                        <span className="sil-home-story-source-count">{sourceCount || group.articles.length} {(sourceCount || group.articles.length) === 1 ? 'source' : 'sources'}</span>
+                        {group.articles.slice(0,2).filter(article => article.url).map(article => <a key={article.id} href={article.url} target="_blank" rel="noreferrer">{article.sourceName} <ArrowUpRight size={10}/></a>)}
+                      </div>
+                    </div>
+                    <button type="button" className="sil-home-story-action" onClick={() => { setSelectedTriageKey(group.key); setView('discover'); setDiscoverTab('signals'); }}>Investigate <ArrowRight size={13}/></button>
+                  </article>
+                );
+              })}
             </div>}
           </section>
 
