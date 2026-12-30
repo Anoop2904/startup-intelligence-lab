@@ -4,7 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity, Archive, ArrowRight, ArrowUpRight, Bookmark, BookOpen, BrainCircuit, BriefcaseBusiness,
-  Building2, CheckCircle2, ChevronDown, CircleAlert, Copy, Database, ExternalLink, FileSearch,
+  Building2, CheckCircle2, CircleAlert, Copy, Database, ExternalLink, FileSearch,
   Filter, Globe2, LayoutGrid, Layers3, Linkedin, List, ListTodo, LogOut, Mail, MessageSquare, Plus, RefreshCw,
   Search, Send, ShieldCheck, SlidersHorizontal, TrendingUp, Rss, Sparkles, X
 } from 'lucide-react';
@@ -72,6 +72,8 @@ const researchToolItems: { id: View; label: string; icon: LucideIcon }[] = [
   { id: 'sources', label: 'Source Registry', icon: Globe2 },
   { id: 'operating-manual', label: 'Operating Manual', icon: BookOpen },
 ];
+
+const navigationItems = [...primaryNavItems, ...researchToolItems];
 
 const collectionPaths: Partial<Record<View, string>> = {
   'startup-radar': '/api/startups?limit=100',
@@ -702,29 +704,16 @@ export default function PrivateWorkspace() {
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><BrainCircuit size={22}/></div><div><b>STARTUP</b><span>INTELLIGENCE LAB</span></div></div>
       <div className="nav-section-label">WORKSPACE</div>
-      <nav className="primary-nav">
-        {primaryNavItems.map(({ id, label, icon: Icon }) => (
+      <nav className="primary-nav" aria-label="Main navigation">
+        {navigationItems.map(({ id, label, icon: Icon }) => (
           <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); setActiveReport(null); }}>
-            <Icon size={17}/><span>{label}</span>{id === 'public-signals' ? <small>{summary.public_signal_count}</small> : null}
+            <Icon size={17}/><span>{label}</span>{id === 'public-signals' && summary.public_signal_count > 0 ? <small>{summary.public_signal_count}</small> : null}
           </button>
         ))}
       </nav>
-      <details className="tool-nav" open={researchToolItems.some(item => item.id === activeView)}>
-        <summary><span>Research tools</span><ChevronDown size={15}/></summary>
-        <nav>
-          {researchToolItems.map(({ id, label, icon: Icon }) => (
-            <button type="button" key={id} className={activeView === id ? 'active' : ''} onClick={() => { setActiveView(id); setSearch(''); setShowLeadForm(false); setActiveReport(null); }}>
-              <Icon size={16}/><span>{label}</span>
-            </button>
-          ))}
-        </nav>
-      </details>
       <div className="side-foot">
         <span className="side-principle"><ShieldCheck size={14}/> Evidence before conviction</span>
-        {session ? <>
-          <small>{session.user.email}</small>
-          <button className="side-signout" type="button" onClick={signOut}><LogOut size={14}/> Sign out</button>
-        </> : <small>Open workspace · No login required</small>}
+        {session && <button className="side-signout" type="button" onClick={signOut}><LogOut size={14}/> Sign out</button>}
       </div>
     </aside>
 
