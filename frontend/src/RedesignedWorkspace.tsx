@@ -289,15 +289,15 @@ function decisionCodeFromLabel(label: string): DecisionCode | 'removed' {
 function deriveThesisBullets(company: Row, reportContent: Row): [string, string, string] {
   const problem = cleanText(
     reportContent.product || company.product_and_problem || company.description,
-    `${cleanText(company.name, 'The company')} targets workflow friction in ${cleanText(company.sector, 'its target sector')}.`,
+    'Problem statement not sufficiently documented.',
   );
   const wedge = cleanText(
     reportContent.why_now || company.why_interesting || company.traction_signals,
-    `Early wedge built around ${cleanText(company.sub_sector || company.sector, 'focused workflow automation')}.`,
+    'No catalyst or traction evidence documented.',
   );
   const moat = cleanText(
     reportContent.my_view || company.investment_thesis || company.distribution_strategy,
-    'Defensibility depends on workflow lock-in, proprietary data feedback loops, and capital-efficient distribution.',
+    'Defensibility has not yet been assessed from available evidence.',
   );
   return [problem, wedge, moat];
 }
@@ -308,7 +308,7 @@ function deriveFounderQuestions(company: Row, reportContent: Row): string[] {
   }
   const name = String(company.name || '');
   return [
-    cleanText(company.next_milestone, `What are the clearest 90-day retention and paid-conversion milestones for ${name || 'this product'}?`),
+    `What evidence demonstrates progress against ${cleanText(company.next_milestone, 'the next 90-day retention and paid-conversion milestone')}?`,
     `How do you defend against incumbent or foundation-model bundling given: ${deriveKeyRisk(company).toLowerCase()}?`,
     'What portion of current usage is paid production vs. pilot or promotional adoption?',
   ];
@@ -810,7 +810,7 @@ export default function RedesignedWorkspace() {
     if (group.company?.id) {
       const id = String(group.company.id);
       setTrackedStartupIds(current => current.includes(id) ? current : [id, ...current]);
-      setToast(`${String(group.company.name)} added to Radar watchlist.`);
+      setToast(`${String(group.company.name)} pinned in this browser's Radar view.`);
       await openCompany(group.company);
       return;
     }
@@ -1123,7 +1123,7 @@ export default function RedesignedWorkspace() {
 
       <div className="sil-header-right">
         <span className="sil-evidence-pill"><ShieldCheck size={14}/> Evidence-led</span>
-        <span className="sil-demo-badge" title="Public read-only investor review mode">
+        <span className="sil-demo-badge" title="Public research workspace; local pins and saved views stay in this browser.">
           <span className="sil-demo-dot"/>
           {session ? 'Analyst Mode' : 'Portfolio Demo'}
         </span>
