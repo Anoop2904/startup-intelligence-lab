@@ -11,7 +11,7 @@ import './redesign.css';
 
 type Row = Record<string, unknown>;
 type View = 'week' | 'discover' | 'radar' | 'shortlist' | 'graveyard';
-type DiscoverTab = 'signals' | 'reading' | 'trends';
+type DiscoverTab = 'signals' | 'reading' | 'trends' | 'verification';
 type DecisionCode = 'recommended_for_diligence' | 'watchlist' | 'passed';
 type DecisionLabel = 'Meet' | 'Watch' | 'Pass' | 'New';
 
@@ -500,6 +500,7 @@ export default function RedesignedWorkspace() {
   const [signals, setSignals] = useState<Row[]>([]);
   const [decisions, setDecisions] = useState<Row[]>([]);
   const [reports, setReports] = useState<Row[]>([]);
+  const [discoveryCandidates, setDiscoveryCandidates] = useState<Row[]>([]);
   const [trends, setTrends] = useState<Row[]>([]);
   const [graveyard, setGraveyard] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -585,6 +586,7 @@ export default function RedesignedWorkspace() {
       '/api/source-items',
       '/api/startup-decisions',
       '/api/research-reports?limit=100',
+      '/api/discovery-queue',
       '/api/market-trends',
       '/api/graveyard',
     ];
@@ -595,12 +597,13 @@ export default function RedesignedWorkspace() {
           .catch(reason => ({ ok: false as const, reason })),
       ),
     );
-    const [summaryResult, companiesResult, signalsResult, decisionsResult, reportsResult, trendsResult, graveyardResult] = results;
+    const [summaryResult, companiesResult, signalsResult, decisionsResult, reportsResult, discoveryQueueResult, trendsResult, graveyardResult] = results;
     if (summaryResult.ok) setSummary(summaryResult.data);
     if (companiesResult.ok) setCompanies(Array.isArray(companiesResult.data.items) ? companiesResult.data.items : []);
     if (signalsResult.ok) setSignals(Array.isArray(signalsResult.data.items) ? signalsResult.data.items : []);
     if (decisionsResult.ok) setDecisions(Array.isArray(decisionsResult.data.items) ? decisionsResult.data.items : []);
     if (reportsResult.ok) setReports(Array.isArray(reportsResult.data.items) ? reportsResult.data.items : []);
+    if (discoveryQueueResult.ok) setDiscoveryCandidates(Array.isArray(discoveryQueueResult.data.items) ? discoveryQueueResult.data.items : []);
     if (trendsResult.ok) setTrends(Array.isArray(trendsResult.data.items) ? trendsResult.data.items : []);
     if (graveyardResult.ok) setGraveyard(Array.isArray(graveyardResult.data.items) ? graveyardResult.data.items : []);
 
@@ -692,6 +695,12 @@ export default function RedesignedWorkspace() {
     () => triageQueue.find(item => item.key === selectedTriageKey) || triageQueue[0] || null,
     [triageQueue, selectedTriageKey],
   );
+
+  const activeDiscoveryCandidates = useMemo(
+    () => discoveryCandidates.filter(item => String(item.status || '').toLowerCase() !== 'rejected'),
+    [discoveryCandidates],
+  );
+  const rejectedDiscoveryCandidateCount = discoveryCandidates.length - activeDiscoveryCandidates.length;
 
   const marketReading = useMemo(
     () => signals.filter(signal =>
@@ -1364,6 +1373,9 @@ export default function RedesignedWorkspace() {
             <button type="button" role="tab" aria-selected={discoverTab === 'trends'} className={discoverTab === 'trends' ? 'active' : ''} onClick={() => setDiscoverTab('trends')}>
               Trends <span>{trends.length}</span>
             </button>
+            <button type="button" role="tab" aria-selected={discoverTab === 'verification'} className={discoverTab === 'verification' ? 'active' : ''} onClick={() => setDiscoverTab('verification')}>
+              Verification <span>{activeDiscoveryCandidates.length}</span>
+            </button>
           </div>
 
           {discoverTab === 'signals' && <>
@@ -1500,6 +1512,35 @@ export default function RedesignedWorkspace() {
               </article>
             ))}
           </div>}
+          {discoverTab === 'verification' && <>
+            <div className="sil-verification-intro">
+              <div><h2>Manual verification queue</h2><p>Leads saved from discovery. These are not yet company profiles and should not be treated as investment recommendations.</p></div>
+              <span>{activeDiscoveryCandidates.length} awaiting review</span>
+            </div>
+            {rejectedDiscoveryCandidateCount > 0 && <p className="sil-verification-audit-note">{rejectedDiscoveryCandidateCount} rejected false-positive candidates are retained in the audit trail and excluded from this active queue.</p>}
+            {activeDiscoveryCandidates.length === 0 && <div className="sil-empty-card"><div><b>No saved leads awaiting verification</b><p>When you promote an unlinked company signal, it will appear here until it is resolved.</p></div></div>}
+            <div className="sil-verification-grid">
+              {activeDiscoveryCandidates.map((candidate, idx) => (
+                <article className="sil-verification-card" key={String(candidate.id || idx)}>
+                  <div className="sil-discover-meta">
+                    <span>{cleanText(candidate.discovery_source, 'Public source')}</span>
+                    <span>{formatDate(candidate.discovered_at)}</span>
+                    <span className="sil-verification-status">{cleanText(candidate.status, 'Queued')}</span>
+                  </div>
+                  <h3>{cleanText(candidate.company_name, 'Unnamed lead')}</h3>
+                  <p>{cleanText(candidate.discovery_signal, 'No source excerpt recorded.')}</p>
+                  <div className="sil-verification-details">
+                    <span>{cleanText(candidate.sector_hypothesis, 'Sector not assessed')}</span>
+                    <span>{cleanText(candidate.stage_hypothesis, 'Stage not assessed')}</span>
+                  </div>
+                  {candidate.verification_notes && <small>{cleanText(candidate.verification_notes)}</small>}
+                  {typeof candidate.discovery_url === 'string' && /^https?:\/\//i.test(candidate.discovery_url) && (
+                    <a href={candidate.discovery_url} target="_blank" rel="noreferrer" className="sil-source-link">Open original source <ExternalLink size={11}/></a>
+                  )}
+                </article>
+              ))}
+            </div>
+          </>}
         </>}
 
         {/* SCREEN 3: STARTUP RADAR — HIGH-DENSITY INC42-STYLE TABLE */}
