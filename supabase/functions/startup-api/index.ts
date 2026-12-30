@@ -150,11 +150,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
         admin.from("startups").select("id", { count: "exact", head: true }),
         admin.from("source_items").select("id", { count: "exact", head: true }),
         admin.from("startup_research_reports").select("id", { count: "exact", head: true }).eq("status", "completed"),
-        admin.from("startups").select("id", { count: "exact", head: true }).eq("sector", "Consumer + AI"),
+        admin.from("startups").select("id", { count: "exact", head: true }).not("ai_category", "is", null),
         admin.from("startup_scores").select("id", { count: "exact", head: true }).eq("evidence_complete", false),
         admin.from("startups")
-          .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at")
-          .eq("sector", "Consumer + AI")
+          .select("id,name,website,description,sector,sub_sector,ai_category,ai_nativity,stage,headquarters,mandate_fit,research_confidence,status,created_at")
           .order("created_at", { ascending: false })
           .limit(5),
         admin.from("source_items")
@@ -191,7 +190,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const startupId = publicStartupMatch[1];
       const [startupResult, evidenceResult] = await Promise.all([
         admin.from("startups")
-          .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,evidence_count,evidence_quality,last_researched,last_verified")
+          .select("id,name,website,description,sector,sub_sector,ai_category,ai_nativity,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,evidence_count,evidence_quality,last_researched,last_verified")
           .eq("id", startupId)
           .maybeSingle(),
         admin.from("evidence")
@@ -219,7 +218,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const offset = safeInteger(url.searchParams.get("offset"), 0, 0, 1_000_000);
       const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
       let query = admin.from("startups").select(
-        "id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,evidence_count,evidence_quality,last_researched,last_verified",
+        "id,name,website,description,sector,sub_sector,ai_category,ai_nativity,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,evidence_count,evidence_quality,last_researched,last_verified",
         { count: "exact" },
       );
       if (q) query = query.ilike("name", `%${q}%`);
@@ -333,7 +332,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       admin.from("startup_research_reports").select("id", { count: "exact", head: true }),
       admin.from("evidence").select("id", { count: "exact", head: true }).eq("confidence", "Unverified"),
       admin.from("discovery_queue").select("id", { count: "exact", head: true }).eq("status", "Queued"),
-      admin.from("startups").select("id", { count: "exact", head: true }).eq("sector", "Consumer + AI"),
+      admin.from("startups").select("id", { count: "exact", head: true }).not("ai_category", "is", null),
       admin.from("startup_scores").select("id", { count: "exact", head: true }).eq("evidence_complete", false),
     ]);
     const failed = [all, publicSignals, completedReports, totalReports, evidenceToVerify, queue, consumerAi, incompleteScores].find((item) => item.error)?.error;
@@ -360,7 +359,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const offset = safeInteger(url.searchParams.get("offset"), 0, 0, 1_000_000);
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
     let query = admin.from("startups").select(
-      "id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,evidence_count,evidence_quality,last_researched,last_verified,startup_scores(total,category,evidence_complete,scored_at)",
+      "id,name,website,description,sector,sub_sector,ai_category,ai_nativity,stage,headquarters,mandate_fit,research_confidence,status,created_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,evidence_count,evidence_quality,last_researched,last_verified,startup_scores(total,category,evidence_complete,scored_at)",
       { count: "exact" },
     );
     if (q) query = query.ilike("name", `%${q}%`);
@@ -391,7 +390,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const startupId = publicStartupIdMatch[1];
     const [startupResult, founderResult, evidenceResult, scoresResult] = await Promise.all([
       admin.from("startups")
-        .select("id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,updated_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,funding_stage_verified,research_stage,score_breakdown_text,evidence_count,evidence_quality,last_researched,last_verified")
+        .select("id,name,website,description,sector,sub_sector,ai_category,ai_nativity,stage,headquarters,mandate_fit,research_confidence,status,created_at,updated_at,founded_year,founder_background,product_and_problem,target_customer,business_model,distribution_strategy,traction_signals,competitors,why_interesting,investment_thesis,key_risks,key_investment_risks,next_milestone,funding_stage_verified,research_stage,score_breakdown_text,evidence_count,evidence_quality,last_researched,last_verified")
         .eq("id", startupId).maybeSingle(),
       admin.from("founders").select("id,name,role,profile_url,public_email,contact_url,contact_source_url,contact_confidence,contact_verified_at").eq("startup_id", startupId),
       admin.from("evidence").select("id,claim,source_url,source_type,company_reported,retrieved_at,confidence,notes").eq("startup_id", startupId).order("retrieved_at", { ascending: false }).limit(50),
@@ -852,7 +851,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const offset = safeInteger(url.searchParams.get("offset"), 0, 0, 1_000_000);
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
     let query = admin.from("startups").select(
-      "id,name,website,description,sector,sub_sector,stage,headquarters,mandate_fit,research_confidence,status,created_at,startup_scores(total,category,scored_at)",
+      "id,name,website,description,sector,sub_sector,ai_category,ai_nativity,stage,headquarters,mandate_fit,research_confidence,status,created_at,startup_scores(total,category,scored_at)",
       { count: "exact" },
     );
     if (q) query = query.ilike("name", `%${q}%`);
