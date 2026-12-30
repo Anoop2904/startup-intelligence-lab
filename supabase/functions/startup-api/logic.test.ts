@@ -2,7 +2,9 @@ import {
   calculateEvidenceBackedScreening,
   normalizeCompanyDomain,
   normalizeCompanyName,
+  normalizeSourceDomain,
   rankIdentityCandidates,
+  summarizeIdentityCandidates,
   SCREENING_WEIGHTS,
 } from "./logic.ts";
 function assertEquals(actual: unknown, expected: unknown) {
@@ -62,4 +64,43 @@ Deno.test("screening only publishes a total after all evidence gates pass", () =
   assertEquals(result.status, "screened");
   assertEquals(result.total_score, 80);
   assertEquals(result.score_category, "High-priority diligence");
+});
+
+
+Deno.test("exact canonical-name matches still require human confirmation", () => {
+  const matches = rankIdentityCandidates({ name: "Acme AI" }, [{ id: "1", name: "ACME AI" }]);
+  assertEquals(matches[0].requires_human_confirmation, true);
+});
+
+Deno.test("identity resolver uses candidate domain aliases", () => {
+  const matches = rankIdentityCandidates(
+    { name: "Acme Labs", website: "https://www.acme.ai/product" },
+    [{ id: "1", name: "Acme Labs India",
+      aliases: [{ alias: "acme.ai", alias_type: "domain", verification_status: "candidate" }] }],
+  );
+  assertEquals(matches[0].match_method, "candidate_domain_alias");
+  assertEquals(matches[0].match_score, 92);
+  assertEquals(matches[0].requires_human_confirmation, true);
+});
+
+Deno.test("identity resolver flags close high-confidence candidates as ambiguous", () => {
+  const summary = summarizeIdentityCandidates([
+    { startup_id: "1", company_name: "Acme AI", match_score: 99, match_method: "exact_canonical_name" },
+    { startup_id: "2", company_name: "Acme AI Labs", match_score: 96, match_method: "verified_alias" },
+  ]);
+  assertEquals(summary.ambiguous, true);
+  assertEquals(summary.suggested_startup_id, null);
+});
+
+Deno.test("identity resolver catches minor spelling differences for human review", () => {
+  const matches = rankIdentityCandidates({ name: "Clarc AI" }, [{ id: "1", name: "Clark AI" }]);
+  assertEquals(matches[0].match_method, "fuzzy_name");
+  assertEquals(matches[0].requires_human_confirmation, true);
+});
+
+
+Deno.test("source-domain normalization collapses subdomains for source-diversity gates", () => {
+  assertEquals(normalizeSourceDomain("https://press.example.com/article"), "example.com");
+  assertEquals(normalizeSourceDomain("https://www.example.com/about"), "example.com");
+  assertEquals(normalizeSourceDomain("https://news.example.co.uk/story"), "example.co.uk");
 });
