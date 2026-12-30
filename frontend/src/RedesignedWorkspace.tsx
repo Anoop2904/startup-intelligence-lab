@@ -1082,7 +1082,7 @@ export default function RedesignedWorkspace() {
   }
 
   const navItems: { id: View; label: string; icon: typeof Activity }[] = [
-    { id: 'week', label: 'This week', icon: Activity },
+    { id: 'week', label: 'Investment brief', icon: Activity },
     { id: 'discover', label: 'Discover', icon: Sparkles },
     { id: 'radar', label: 'Radar', icon: Target },
     { id: 'shortlist', label: 'Shortlist', icon: Bookmark },
@@ -1176,7 +1176,7 @@ export default function RedesignedWorkspace() {
         {view === 'week' && <>
           <div className="sil-page-heading">
             <div>
-              <h1>This week</h1>
+              <h1>Investment brief</h1>
               <p>India Consumer AI intelligence: track emerging companies, review evidence, and record investment decisions only when the case is supported.</p>
             </div>
             <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>
