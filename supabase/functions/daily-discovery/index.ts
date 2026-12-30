@@ -109,13 +109,16 @@ const feeds = [
 const EXCLUDED_SIGNAL_PATTERN =
   /\b(mutual funds?|stock markets?|share prices?|sensex|nifty|equity funds?|portfolio returns?|personal finance|tax planning|tax bill|tds rates?|f\s*&\s*o|futures? and options|commodity prices?|market outlook|technical analysis|sip returns?|fixed deposits?)\b/i;
 
+const AI_RELEVANT_SIGNAL_PATTERN =
+  /\b(ai|artificial intelligence|machine learning|deep learning|genai|generative ai|llm|large language model|voice ai|agentic ai|ai agents|ai-powered|ai-native)\b/i;
+
 const RELEVANT_SIGNAL_PATTERN =
   /\b(start[- ]?ups?|founders?|entrepreneurs?|funding|raises?|raised|seed round|series [a-h]|venture capital|artificial intelligence|\bai\b|saas|deep[- ]tech|fintech|healthtech|climatetech|space[- ]tech|robotics|semiconductors?|enterprise tech|b2b|product launch|accelerator|incubator|dpiit|revenue growth|acquisition|acquires|venture debt)\b/i;
 
 function isLikelyStartupSignal(item: { title: string; description: string; searchQuery: string }) {
   const text = (item.title + " " + item.description).replace(/\s+/g, " ").trim();
   if (EXCLUDED_SIGNAL_PATTERN.test(text)) return false;
-  if (item.searchQuery === "ET Entrepreneur Funding") return RELEVANT_SIGNAL_PATTERN.test(text);
+  if (!AI_RELEVANT_SIGNAL_PATTERN.test(text)) return false;
   return RELEVANT_SIGNAL_PATTERN.test(text);
 }
 
@@ -347,6 +350,7 @@ function ruleBasedCompanyMentions(item: ArticleForExtraction, existingCompanies:
   const normalisedSource = normaliseMentionText(sourceText);
   const properName = "[A-Z][A-Za-z0-9&.'’()-]*(?:\\s+[A-Z][A-Za-z0-9&.'’()-]*){0,3}";
   const action = "(?:raises?|raised|bags?|bagged|secures?|secured|nets?|closes?|closed|lands?|gets?|files?|filed|launches?|launched|acquires?|acquired|reports?|reported|records?|recorded|clocks?|posts?|posted|expands?|expanded|crosses?|hits?|surges?|offloads?|announces?|announced|opens?|entered|enters?|brings?|introduces?|unveils?)";
+  const aiMentioned = /\b(ai|artificial intelligence|machine learning|deep learning|genai|generative ai|llm|large language model|voice ai|agentic ai|ai-powered|ai-native)\b/i.test(sourceText);
   const candidates = new Map<string, { name: string; role: string; cue: string }>();
 
   const add = (rawName: string, role: string, cue: string) => {
@@ -405,7 +409,7 @@ function ruleBasedCompanyMentions(item: ArticleForExtraction, existingCompanies:
     const isExisting = existingCompanies.some(company =>
       normaliseMentionText(company.name) === normaliseMentionText(candidate.name)
     );
-    const isCandidate = !isExisting && candidate.role !== "Existing company in the Lab mentioned by this article";
+    const isCandidate = aiMentioned && !isExisting && candidate.role !== "Existing company in the Lab mentioned by this article";
     return {
       name: candidate.name,
       aliases: [],
@@ -413,8 +417,8 @@ function ruleBasedCompanyMentions(item: ArticleForExtraction, existingCompanies:
       role_in_article: candidate.role,
       sector_hypothesis: "",
       stage_hypothesis: "",
-      ai_category: "",
-      ai_nativity: "Unclear",
+      ai_category: aiMentioned ? "Other AI" : "Not AI",
+      ai_nativity: aiMentioned ? "Unclear" : "Not AI",
       investment_relevance: isCandidate ? "medium" : "low",
       is_investable_candidate: isCandidate,
       evidence_quote: evidenceQuote,
@@ -704,7 +708,13 @@ async function extractPendingCompanyMentions(requestedLimit = 15) {
           : "none";
         const matchesExistingCompany = existingNames.has(canonicalKey)
           || aliasKeys.some((alias) => existingNames.has(alias));
+        const aiRelevantArticle = /\b(ai|artificial intelligence|machine learning|deep learning|genai|generative ai|llm|large language model|voice ai|agentic ai|ai-powered|ai-native)\b/i.test(
+          [item.article_title, item.article_snippet, item.article_text ?? ""].join(" "),
+        );
         const isCandidate = mention.is_investable_candidate === true
+          && aiRelevantArticle
+          && mention.ai_category !== "Not AI"
+          && mention.ai_nativity !== "Not AI"
           && isPlausibleEntityName(name)
           && !matchesExistingCompany
           && (entityType === "startup" || entityType === "private_company")
