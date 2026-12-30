@@ -852,6 +852,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const { data: evidence, error: evidenceError } = await admin.from("evidence").select("id,startup_id,claim,source_url,source_type,confidence,company_reported,retrieved_at").eq("id", evidenceId).eq("startup_id", startupId).maybeSingle();
     if (evidenceError || !evidence) return response({ detail: "The cited evidence does not belong to this company." }, 422);
     if (!evidence.source_url || !["High", "Medium"].includes(String(evidence.confidence))) return response({ detail: "Only source-linked High or Medium confidence evidence can support a verified metric. Improve the source record first." }, 422);
+    if (rawClaim !== String(evidence.claim ?? "")) return response({ detail: "The raw traction claim must exactly match the selected evidence record. Do not paraphrase or strengthen the source claim." }, 422);
     const { data: metric, error } = await admin.from("traction_metrics").upsert({
       startup_id: startupId, evidence_id: evidenceId, metric_name: metricName, metric_category: category,
       metric_value: metricValue, metric_unit: metricUnit,
@@ -897,7 +898,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .eq("startup_id", startupId).in("id", [...evidenceIds]);
     if (evidenceError) return response({ detail: "Unable to validate screening evidence." }, 503);
     if ((evidenceRows ?? []).length !== evidenceIds.size) return response({ detail: "Every cited evidence ID must belong to this company." }, 422);
-    const validEvidence = (evidenceRows ?? []).filter((item) => item.source_url && ["High", "Medium"].includes(String(item.confidence)));
+    const validEvidence = (evidenceRows ?? []).filter((item) => {
+      if (!item.source_url || !["High", "Medium"].includes(String(item.confidence))) return false;
+      try { return Boolean(new URL(String(item.source_url)).hostname); } catch { return false; }
+    });
     const uniqueDomains = new Set<string>();
     const independentDomains = new Set<string>();
     let primarySourceCount = 0;
