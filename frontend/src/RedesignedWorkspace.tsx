@@ -365,8 +365,7 @@ function findGraveyardWarning(company: Row, graveyard: Row[]): { companyName: st
   else if (sector.includes('commerce')) targetName = 'Otipy';
 
   const matched = (targetName && graveyard.find(g => String(g.company_name || '') === targetName))
-    || graveyard.find(g => g.sector && String(g.sector).toLowerCase() === sector)
-    || graveyard[0];
+    || graveyard.find(g => g.sector && sector && String(g.sector).toLowerCase() === sector);
 
   if (!matched) return null;
   return {
@@ -1199,6 +1198,9 @@ export default function RedesignedWorkspace() {
   const companyRecord = asRow(companyDetail?.startup || selectedCompany);
   const companyFounders = listOf(companyDetail?.founders);
   const companyEvidence = listOf(companyDetail?.evidence);
+  const companyTractionMetrics = listOf(companyDetail?.traction_metrics);
+  const verifiedTractionMetrics = companyTractionMetrics.filter(item => String(item.verification_status || '').toLowerCase() === 'verified');
+  const candidateTractionMetrics = companyTractionMetrics.filter(item => String(item.verification_status || '').toLowerCase() === 'candidate');
   const reportContent = asRow(companyReport?.report);
   const drawerThesis = deriveThesisBullets(companyRecord, reportContent);
   const drawerQuestions = deriveFounderQuestions(companyRecord, reportContent);
@@ -2004,8 +2006,28 @@ export default function RedesignedWorkspace() {
 
           <div className="sil-profile-grid">
             <section>
-              <h3>Traction &amp; Funding Evidence</h3>
-              <p>{cleanText(reportContent.traction || companyRecord.traction_signals || companyRecord.funding_stage_verified)}</p>
+              <h3>Traction Evidence</h3>
+              <p>{cleanText(reportContent.traction || companyRecord.traction_signals, 'No structured traction narrative is documented yet.')}</p>
+              <div className="sil-traction-status-line">
+                <span><b>{verifiedTractionMetrics.length}</b> verified metrics</span>
+                <span><b>{candidateTractionMetrics.length}</b> claims awaiting review</span>
+              </div>
+              {companyTractionMetrics.length > 0 && <div className="sil-traction-metric-list">
+                {companyTractionMetrics.slice(0, 8).map((metric, idx) => {
+                  const verified = String(metric.verification_status || '').toLowerCase() === 'verified';
+                  const value = metric.metric_value !== null && metric.metric_value !== undefined
+                    ? String(metric.metric_value) + (metric.metric_unit ? ' ' + String(metric.metric_unit) : '')
+                    : 'Value not normalised';
+                  return <article key={String(metric.id || idx)} className="sil-traction-metric">
+                    <div><b>{cleanText(metric.metric_name, cleanText(metric.metric_category, 'Traction claim'))}</b><span className={verified ? 'sil-traction-verified' : 'sil-traction-candidate'}>{verified ? 'Verified' : cleanText(metric.verification_status, 'Candidate')}</span></div>
+                    <p>{value}{metric.metric_period ? ' · ' + String(metric.metric_period) : ''}</p>
+                    {metric.raw_claim && <small>Source claim: “{String(metric.raw_claim)}”</small>}
+                    {metric.source_url && /^https?:\/\//i.test(String(metric.source_url)) && <a href={String(metric.source_url)} target="_blank" rel="noreferrer">Open evidence source <ExternalLink size={10}/></a>}
+                  </article>;
+                })}
+              </div>}
+              {companyTractionMetrics.length === 0 && <small className="sil-traction-empty">No structured traction metrics have been verified for this company. Funding announcements are shown separately below and are not treated as traction.</small>}
+              <h3 className="sil-funding-subheading">Funding context</h3>
               {formatReportedRound(companyRecord) && (
                 <p><b>Latest disclosed round:</b> {formatReportedRound(companyRecord)}</p>
               )}
