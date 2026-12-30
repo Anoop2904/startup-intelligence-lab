@@ -15,62 +15,62 @@ type DiscoverTab = 'signals' | 'reading' | 'trends';
 type DecisionCode = 'recommended_for_diligence' | 'watchlist' | 'passed';
 type DecisionLabel = 'Meet' | 'Watch' | 'Pass' | 'New';
 
-type LightspeedPick = {
+type SpotlightPick = {
   id: string;
   name: string;
   thesisTag: string;
   fundingBadge: string;
-  whyLightspeed: string;
+  whyThesis: string;
   diligenceFocus: string;
 };
 
-const LIGHTSPEED_THESIS_PICKS: LightspeedPick[] = [
+const THESIS_SPOTLIGHT_PICKS: SpotlightPick[] = [
   {
     id: '0b45cb6a-7d29-45cc-91c8-bb782af7ccbe',
     name: 'Oolka',
-    thesisTag: 'Lightspeed Thesis · Consumer Fintech AI',
+    thesisTag: 'Thesis · Consumer Fintech AI',
     fundingBadge: 'Series B · $45M',
-    whyLightspeed: 'Action-first personal finance agent Dhruva hit 15M+ users & 60M monthly messages—owning recurring consumer money decisions.',
+    whyThesis: 'Action-first personal finance agent Dhruva hit 15M+ users & 60M monthly messages—owning recurring consumer money decisions.',
     diligenceFocus: 'Diligence: D90 repeat agent usage & unbiased credit-partner economics.',
   },
   {
     id: '48492078-cbee-4b9a-aa90-8c91fccf75cb',
     name: 'Equal AI',
-    thesisTag: 'Lightspeed Thesis · Consumer Daily Habit',
+    thesisTag: 'Thesis · Consumer Daily Habit',
     fundingBadge: 'Series B · $30M',
-    whyLightspeed: 'AI call-screening agent scaled to 1M+ MAU & 350K+ DAU via an everyday Indian consumer telephony wedge.',
+    whyThesis: 'AI call-screening agent scaled to 1M+ MAU & 350K+ DAU via an everyday Indian consumer telephony wedge.',
     diligenceFocus: 'Diligence: iOS/Android OS restrictions & consumer vs. enterprise focus.',
   },
   {
     id: '407d998a-5973-4596-b0b1-48bcd2e11ef2',
     name: 'Arivihan',
-    thesisTag: 'Lightspeed Thesis · Bharat Consumer AI',
+    thesisTag: 'Thesis · Bharat Consumer AI',
     fundingBadge: 'Series A · $10M',
-    whyLightspeed: 'Vernacular AI tutoring unlocked 80% Tier-4 & rural penetration at a fraction of legacy offline coaching CAC.',
+    whyThesis: 'Vernacular AI tutoring unlocked 80% Tier-4 & rural penetration at a fraction of legacy offline coaching CAC.',
     diligenceFocus: 'Diligence: Paid annual renewal rates & curriculum explanation accuracy.',
   },
   {
     id: 'e0ec9020-3301-4cb3-b46a-8f84a4ea05a0',
     name: 'SuperLiving',
-    thesisTag: 'Lightspeed Portfolio · Consumer Health AI',
+    thesisTag: 'Thesis · Consumer Health AI',
     fundingBadge: 'Series A · $7M',
-    whyLightspeed: '15 specialized AI wellness coaches built for Indian diets reached 24K+ paid subscribers & ~50 min daily engagement.',
+    whyThesis: '15 specialized AI wellness coaches built for Indian diets reached 24K+ paid subscribers & ~50 min daily engagement.',
     diligenceFocus: 'Diligence: Cohort durability past month 3 & non-seasonal health retention.',
   },
   {
     id: '28dee18d-dac2-4a33-b9ee-4ac67d1ba923',
     name: 'Bolna',
-    thesisTag: 'Lightspeed Thesis · Applied Voice AI Infra',
+    thesisTag: 'Thesis · Applied Voice AI Infra',
     fundingBadge: 'Seed · Indic Voice',
-    whyLightspeed: 'Self-serve multilingual voice-agent orchestration captures India-first enterprise telephony automation.',
+    whyThesis: 'Self-serve multilingual voice-agent orchestration captures India-first enterprise telephony automation.',
     diligenceFocus: 'Diligence: Gross margin after LLM/telephony COGS & dialect accuracy.',
   },
   {
     id: '43fe1f71-daf2-4484-ac85-1b0d1e727b90',
     name: 'August AI',
-    thesisTag: 'Lightspeed Thesis · Consumer Health Companion',
+    thesisTag: 'Thesis · Consumer Health Companion',
     fundingBadge: 'Early · $15M reported',
-    whyLightspeed: 'Between-visit health intelligence shifting toward agentic appointment booking and care navigation.',
+    whyThesis: 'Between-visit health intelligence shifting toward agentic appointment booking and care navigation.',
     diligenceFocus: 'Diligence: Clinical escalation guardrails & free-chat monetization.',
   },
 ];
@@ -109,7 +109,7 @@ const COMPANY_SIGNAL_OVERRIDES: Record<string, { whyNow: string; keyRisk: string
     keyRisk: 'OS telephony limits & parent enterprise split',
   },
   Gushwork: {
-    whyNow: '$2.1M Lightspeed seed; AI-search lead gen',
+    whyNow: '$2.1M seed round; AI-search lead gen',
     keyRisk: 'LLM citation volatility & SMB CAC payback',
   },
   Kello: {
@@ -157,7 +157,7 @@ const COMPANY_SIGNAL_OVERRIDES: Record<string, { whyNow: string; keyRisk: string
     keyRisk: 'Post-novelty fluency churn & 2026 metric lag',
   },
   SuperLiving: {
-    whyNow: '$7M Lightspeed Series A; 24K paid in 4 months',
+    whyNow: '$7M Series A; 24K paid in 4 months',
     keyRisk: 'Wellness seasonality & unsupported health claims',
   },
   Supernova: {
@@ -248,7 +248,7 @@ const CURATED_STARTER_DECISIONS = [
   { id: '0b45cb6a-7d29-45cc-91c8-bb782af7ccbe', decision: 'recommended_for_diligence', rationale: 'Action-oriented personal finance agent Dhruva reached 15M+ users and 60M monthly messages with strong consumer retention wedge.', question: 'How many registered users are monthly active, repeat users of the agent, and monetised cleanly?', nextStep: 'Schedule partner intro; validate repeat agent usage & credit-partner neutrality.' },
   { id: '48492078-cbee-4b9a-aa90-8c91fccf75cb', decision: 'recommended_for_diligence', rationale: 'Daily AI call-screening assistant reached 1M+ MAU & 350K+ DAU, proving high-frequency consumer habit on Indian telephony.', question: 'What share of screened calls leads to a trusted user action across iOS and Android OS constraints?', nextStep: 'Review cohort DAU/MAU curves, false-positive rates, and consumer vs. enterprise focus.' },
   { id: '407d998a-5973-4596-b0b1-48bcd2e11ef2', decision: 'recommended_for_diligence', rationale: 'Vernacular AI tutoring unlocked 80% Tier-4 & rural penetration at 1/10th offline coaching cost—strong Bharat AI distribution.', question: 'What do 90-day paid renewal rates and independently measured exam gains look like by cohort?', nextStep: 'Request Tier-4 cohort retention, paid conversion, and curriculum accuracy benchmarks.' },
-  { id: 'e0ec9020-3301-4cb3-b46a-8f84a4ea05a0', decision: 'watchlist', rationale: 'Lightspeed-backed preventive wellness AI coaches hit 24K paid subscribers in 4 months with ~50 min daily engagement.', question: 'Does cohort adherence hold beyond seasonal weight-loss spikes without clinical claim risk?', nextStep: 'Track Q1/Q2 paid cohort durability and repeat coach opens.' },
+  { id: 'e0ec9020-3301-4cb3-b46a-8f84a4ea05a0', decision: 'watchlist', rationale: 'Preventive wellness AI coaches hit 24K paid subscribers in 4 months with ~50 min daily engagement.', question: 'Does cohort adherence hold beyond seasonal weight-loss spikes without clinical claim risk?', nextStep: 'Track Q1/Q2 paid cohort durability and repeat coach opens.' },
   { id: '28dee18d-dac2-4a33-b9ee-4ac67d1ba923', decision: 'watchlist', rationale: 'Self-serve Indian-language voice agent orchestration captures fast-growing SMB and enterprise telephony automation demand.', question: 'How do gross margins hold up after LLM + telephony COGS on noisy regional dialects?', nextStep: 'Benchmark latency, dialect WER, and net dollar retention across top 10 accounts.' },
   { id: '0c41eb30-a8f5-4d43-af99-8818894efd9a', decision: 'passed', rationale: 'Product pivoted from AI companions toward vernacular interactive stories with unconfirmed public retention metrics.', question: 'What is the current live core loop and can human-assisted story creation scale profitably?', nextStep: 'Revisit only after durable paid D30 retention on the story product is proven.' },
   { id: 'ab5f8ba7-6627-4827-990a-fd49f6eda156', decision: 'passed', rationale: 'Ambient wearable hardware faces steep margin, always-on privacy, and smartphone OS bundling headwinds.', question: 'What are shipped active units, weekly recall accuracy, and hardware support costs?', nextStep: 'Revisit when verified device-level retention and gross margin data emerge.' },
@@ -970,9 +970,9 @@ export default function RedesignedWorkspace() {
     [signals, companies, dismissedSignalIds],
   );
 
-  // Lightspeed Ventures Thesis Spotlight (6 curated high-conviction startups for floating horizontal window)
+  // Thesis Spotlight (6 curated high-conviction startups for floating horizontal window)
   const attentionCards = useMemo(() => {
-    return LIGHTSPEED_THESIS_PICKS.map(pick => {
+    return THESIS_SPOTLIGHT_PICKS.map(pick => {
       const company = companies.find(item => String(item.id) === pick.id)
         || companies.find(item => String(item.name || '').toLowerCase() === pick.name.toLowerCase());
       if (!company) return null;
@@ -983,7 +983,7 @@ export default function RedesignedWorkspace() {
         whyNow: deriveWhyNow(company, latestSignalFor(company)),
         risk: deriveKeyRisk(company),
       };
-    }).filter((item): item is { company: Row; pick: LightspeedPick; signal: Row | null; whyNow: string; risk: string } => Boolean(item));
+    }).filter((item): item is { company: Row; pick: SpotlightPick; signal: Row | null; whyNow: string; risk: string } => Boolean(item));
   }, [companies, signals]);
 
   // Discover Triage Queue (deduplicated startup signals)
@@ -1291,7 +1291,7 @@ export default function RedesignedWorkspace() {
       { key: 'watchlist', title: 'WATCH (Diligence Milestones)' },
       { key: 'passed', title: 'PASS (Monitored / Out of Mandate)' },
     ];
-    const lines = ['*Startup Intelligence Lab — Weekly Lightspeed Thesis Memo*', ''];
+    const lines = ['*Startup Intelligence Lab — Weekly Investment Memo*', ''];
     for (const sec of sections) {
       const items = effectiveDecisionsList.filter(item => item.decision === sec.key);
       lines.push(`*${sec.title} (${items.length})*`);
@@ -1563,11 +1563,11 @@ export default function RedesignedWorkspace() {
         {view === 'week' && <>
           <section className="sil-home-hero sil-home-hero-compact">
             <div className="sil-home-hero-top">
-              <div className="sil-home-eyebrow">LIGHTSPEED VENTURE PARTNERS <span>·</span> INDIA AI INVESTMENT WORKSPACE</div>
+              <div className="sil-home-eyebrow">STARTUP INTELLIGENCE LAB <span>·</span> INDIA AI INVESTMENT WORKSPACE</div>
               <span className="sil-home-pill-stat">{aiCompanies.length} vetted startups · {signals.length} signals</span>
             </div>
             <h1>Find the companies <em>worth understanding.</em></h1>
-            <p>High-conviction Indian AI startups screened through Lightspeed’s consumer, voice, and applied-AI thesis.</p>
+            <p>High-conviction Indian AI startups screened across consumer habits, voice infrastructure, and applied AI.</p>
             <form className="sil-home-search" onSubmit={event => { event.preventDefault(); submitGlobalSearch(); }}>
               <Search size={17}/>
               <input value={globalQuery} onChange={event => setGlobalQuery(event.target.value)} placeholder="Search companies, themes, or traction (e.g. Consumer AI, Voice AI, Series B)" aria-label="Search the startup ecosystem"/>
@@ -1584,9 +1584,9 @@ export default function RedesignedWorkspace() {
           <section className="sil-home-section">
             <div className="sil-home-section-head">
               <div>
-                <span className="sil-home-kicker">LIGHTSPEED THESIS SPOTLIGHT</span>
+                <span className="sil-home-kicker">THESIS SPOTLIGHT</span>
                 <h2>Worth your attention</h2>
-                <p>Six investable startups aligned with Lightspeed’s consumer habit, Bharat AI, and applied voice/health theses. Hover to pause.</p>
+                <p>Six investable startups aligned across consumer habits, Bharat AI, and applied voice/health theses. Hover to pause.</p>
               </div>
               <div className="sil-float-controls">
                 <button
@@ -1615,8 +1615,8 @@ export default function RedesignedWorkspace() {
                 <button type="button" className="sil-home-link" onClick={() => setView('radar')}>Explore all {aiCompanies.length} <ArrowRight size={14}/></button>
               </div>
             </div>
-            {loading && <div className="sil-empty">Loading Lightspeed thesis spotlight…</div>}
-            {!loading && attentionCards.length > 0 && <div className="sil-float-window" aria-label="Floating Lightspeed thesis companies">
+            {loading && <div className="sil-empty">Loading thesis spotlight…</div>}
+            {!loading && attentionCards.length > 0 && <div className="sil-float-window" aria-label="Floating thesis spotlight companies">
               <div
                 className={'sil-float-track' + (carouselPaused ? ' paused' : '')}
                 style={carouselOffset > 0 ? { transform: `translateX(-${carouselOffset * 340}px)`, animation: 'none' } : undefined}
@@ -1630,7 +1630,7 @@ export default function RedesignedWorkspace() {
                     <button type="button" className="sil-home-company-title" onClick={() => openCompany(company)}>
                       {cleanText(company.name)} <ArrowUpRight size={15}/>
                     </button>
-                    <p className="sil-home-company-desc">{pick.whyLightspeed}</p>
+                    <p className="sil-home-company-desc">{pick.whyThesis}</p>
                     <div className="sil-home-evidence">
                       <span>WHY NOW · {pick.fundingBadge}</span>
                       <p>{whyNow}</p>
@@ -1677,7 +1677,7 @@ export default function RedesignedWorkspace() {
           </section>
 
           <section className="sil-home-explore">
-            <div><span className="sil-home-kicker">GO DEEPER</span><h2>Explore the ecosystem</h2><p>Jump straight into Lightspeed-aligned verticals backed by vetted research briefs.</p></div>
+            <div><span className="sil-home-kicker">GO DEEPER</span><h2>Explore the ecosystem</h2><p>Jump straight into core AI verticals backed by vetted research briefs.</p></div>
             <div className="sil-home-category-grid">
               {[
                 {label:'Consumer AI',detail:'Everyday consumer agents, tutoring & wellness'},
@@ -2042,7 +2042,7 @@ export default function RedesignedWorkspace() {
           <div className="sil-page-heading">
             <div>
               <h1>My Research &amp; IC Pipeline</h1>
-              <p>Curated Lightspeed-aligned conviction board with open diligence questions, next steps, and one-click partner memo export.</p>
+              <p>Curated early-stage conviction board with open diligence questions, next steps, and one-click partner memo export.</p>
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button type="button" className="sil-button sil-button-primary" onClick={copyWeeklyPartnerMemo}>
