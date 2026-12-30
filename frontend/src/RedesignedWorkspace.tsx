@@ -1533,7 +1533,7 @@ export default function RedesignedWorkspace() {
                     <span>{cleanText(candidate.sector_hypothesis, 'Sector not assessed')}</span>
                     <span>{cleanText(candidate.stage_hypothesis, 'Stage not assessed')}</span>
                   </div>
-                  {candidate.verification_notes && <small>{cleanText(candidate.verification_notes)}</small>}
+                  {candidate.verification_notes ? <small>{cleanText(candidate.verification_notes)}</small> : null}
                   {typeof candidate.discovery_url === 'string' && /^https?:\/\//i.test(candidate.discovery_url) && (
                     <a href={candidate.discovery_url} target="_blank" rel="noreferrer" className="sil-source-link">Open original source <ExternalLink size={11}/></a>
                   )}
