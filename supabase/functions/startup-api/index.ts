@@ -845,10 +845,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const category = typeof body.metric_category === "string" ? body.metric_category : "";
     const metricValue = Number(body.metric_value);
     const metricUnit = typeof body.metric_unit === "string" ? body.metric_unit.trim().slice(0, 60) : "";
+    const metricPeriod = typeof body.metric_period === "string" ? body.metric_period.trim().slice(0, 100) : "";
     const rawClaim = typeof body.raw_claim === "string" ? body.raw_claim.trim().slice(0, 3000) : "";
     const allowedCategories = ["revenue","customers","users","usage","retention","growth","unit_economics","partnerships","product_adoption","other"];
     if (!/^[0-9a-f-]{36}$/i.test(startupId) || !/^[0-9a-f-]{36}$/i.test(evidenceId)) return response({ detail: "A valid company and supporting evidence record are required." }, 422);
-    if (!metricName || !allowedCategories.includes(category) || !Number.isFinite(metricValue) || !metricUnit || !rawClaim) return response({ detail: "Provide metric name, category, numeric value, unit and the exact source claim." }, 422);
+    if (!metricName || !allowedCategories.includes(category) || !Number.isFinite(metricValue) || !metricUnit || !metricPeriod || !rawClaim) return response({ detail: "Provide metric name, category, numeric value, explicit unit, period and the exact source claim." }, 422);
     const { data: evidence, error: evidenceError } = await admin.from("evidence").select("id,startup_id,claim,source_url,source_type,confidence,company_reported,retrieved_at").eq("id", evidenceId).eq("startup_id", startupId).maybeSingle();
     if (evidenceError || !evidence) return response({ detail: "The cited evidence does not belong to this company." }, 422);
     if (!evidence.source_url || !["High", "Medium"].includes(String(evidence.confidence))) return response({ detail: "Only source-linked High or Medium confidence evidence can support a verified metric. Improve the source record first." }, 422);
@@ -856,7 +857,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const { data: metric, error } = await admin.from("traction_metrics").upsert({
       startup_id: startupId, evidence_id: evidenceId, metric_name: metricName, metric_category: category,
       metric_value: metricValue, metric_unit: metricUnit,
-      metric_period: typeof body.metric_period === "string" ? body.metric_period.slice(0, 100) : null,
+      metric_period: metricPeriod,
       period_start: typeof body.period_start === "string" ? body.period_start : null,
       period_end: typeof body.period_end === "string" ? body.period_end : null,
       raw_claim: rawClaim, source_url: evidence.source_url, source_name: typeof body.source_name === "string" ? body.source_name.slice(0, 160) : null,
@@ -898,6 +899,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .eq("startup_id", startupId).in("id", [...evidenceIds]);
     if (evidenceError) return response({ detail: "Unable to validate screening evidence." }, 503);
     if ((evidenceRows ?? []).length !== evidenceIds.size) return response({ detail: "Every cited evidence ID must belong to this company." }, 422);
+    const invalidEvidence = (evidenceRows ?? []).filter((item) => {
+      if (!item.source_url || !["High", "Medium"].includes(String(item.confidence))) return true;
+      try { return !new URL(String(item.source_url)).hostname; } catch { return true; }
+    });
+    if (invalidEvidence.length > 0) return response({ detail: "Every screening citation must be source-linked and rated High or Medium confidence. Remove or improve weaker evidence before scoring." }, 422);
     const validEvidence = (evidenceRows ?? []).filter((item) => {
       if (!item.source_url || !["High", "Medium"].includes(String(item.confidence))) return false;
       try { return Boolean(new URL(String(item.source_url)).hostname); } catch { return false; }
