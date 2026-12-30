@@ -1421,7 +1421,7 @@ export default function RedesignedWorkspace() {
                     >
                       <div className="sil-triage-item-top">
                         <span>{group.date} · {group.articles.map(a => a.sourceName).join(', ')}</span>
-                        <span className="sil-thesis-tag">{group.thesisTag}</span>
+                        <span className="sil-thesis-tag">{group.eventType}</span>
                       </div>
                       <h3>{title}</h3>
                       <p>{group.headline}</p>
