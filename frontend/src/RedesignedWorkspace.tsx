@@ -22,6 +22,7 @@ type SavedView = {
   stage: string;
   city: string;
   nextStep: string;
+  aiCategory?: string;
 };
 
 type ScoreLine = {
@@ -263,6 +264,25 @@ function deriveKeyRisk(company: Row): string {
   if (candidates.length > 0) return candidates[0];
   if (String(company.mandate_fit || '') === 'Outside Mandate') return 'Outside core AI mandate';
   return 'Key risk not yet documented';
+}
+
+function deriveAICategory(company: Row): string {
+  const explicit = String(company.ai_category || '').trim();
+  if (explicit) return explicit;
+  const text = [company.sub_sector, company.description, company.product_and_problem, company.sector].map(value => String(value || '')).join(' ').toLowerCase();
+  if (/consumer|companion|personal assistant|personal finance|wellness|wearable|tutor|learning app|brain games/.test(text)) return 'Consumer AI';
+  if (/health|medical|clinical|patient|diagnostic|hospital|pharma/.test(text)) return 'Healthcare AI';
+  if (/fintech|finance|credit|loan|bank|insurance|payments/.test(text)) return 'Fintech AI';
+  if (/voice|speech|conversational|call agent/.test(text)) return 'Voice AI';
+  if (/developer|coding|code review|software engineering/.test(text)) return 'Developer Tools';
+  if (/infrastructure|inference|gpu|model hosting|cloud platform/.test(text)) return 'AI Infrastructure';
+  if (/foundation model|large language model|llm|research model/.test(text)) return 'AI Research & Models';
+  if (/video|image|music|creative|media|avatar/.test(text)) return 'Media & Creativity AI';
+  if (/marketing|advertising|content generation|seo/.test(text)) return 'Marketing AI';
+  if (/sales|revenue intelligence|lead generation/.test(text)) return 'Sales AI';
+  if (/presentation|productivity|meeting assistant/.test(text)) return 'Productivity AI';
+  if (/enterprise|b2b|saas|agent|automation/.test(text)) return 'Enterprise AI';
+  return 'Other AI';
 }
 
 function confidenceInfo(value: unknown): { label: 'High' | 'Med' | 'Low'; tone: 'high' | 'med' | 'low' } {
@@ -512,6 +532,7 @@ export default function RedesignedWorkspace() {
   const [query, setQuery] = useState('');
   const [globalQuery, setGlobalQuery] = useState('');
   const [fitFilter, setFitFilter] = useState('');
+  const [aiCategoryFilter, setAiCategoryFilter] = useState('');
   const [stageFilter, setStageFilter] = useState('');
   const [cityFilter, setCityFilter] = useState('');
   const [nextStepFilter, setNextStepFilter] = useState('');
@@ -727,10 +748,8 @@ export default function RedesignedWorkspace() {
           .includes(needle),
       );
     }
-    if (fitFilter) {
-      if (fitFilter === 'Consumer + AI') items = items.filter(c => String(c.sector || '') === 'Consumer + AI');
-      else items = items.filter(c => String(c.mandate_fit || '') === fitFilter);
-    }
+    if (fitFilter) items = items.filter(c => String(c.mandate_fit || '') === fitFilter);
+    if (aiCategoryFilter) items = items.filter(c => deriveAICategory(c) === aiCategoryFilter);
     if (stageFilter) {
       items = items.filter(c => formatStageFunding(c).toLowerCase().includes(stageFilter.toLowerCase()));
     }
@@ -761,20 +780,16 @@ export default function RedesignedWorkspace() {
       return confRank(b) - confRank(a);
     });
     return items;
-  }, [companies, query, fitFilter, stageFilter, cityFilter, nextStepFilter, sortMode, effectiveDecisions, signals]);
+  }, [companies, query, fitFilter, aiCategoryFilter, stageFilter, cityFilter, nextStepFilter, sortMode, effectiveDecisions, signals]);
 
   // KPI metrics (In Diligence, Meet, Watch, Pass)
   const meetCount = effectiveDecisionsList.filter(d => d.decision === 'recommended_for_diligence').length;
   const watchCount = effectiveDecisionsList.filter(d => d.decision === 'watchlist').length;
   const passCount = effectiveDecisionsList.filter(d => d.decision === 'passed').length;
-  const consumerAiCompanies = companies.filter(company => {
-    const sector = String(company.sector || '').toLowerCase();
-    const subSector = String(company.sub_sector || '').toLowerCase();
-    return sector.includes('consumer') || subSector.includes('consumer');
-  });
-  const inMandateCompanies = consumerAiCompanies.filter(company => String(company.mandate_fit || '') === 'Core AI');
+  const aiCompanies = companies.filter(company => Boolean(String(company.ai_category || '').trim()) || String(company.sector || '').toLowerCase().includes('ai'));
+  const inMandateCompanies = aiCompanies.filter(company => String(company.mandate_fit || '') === 'Core AI');
   const inMandateCount = inMandateCompanies.length;
-  const adjacentCount = consumerAiCompanies.filter(company => String(company.mandate_fit || '') === 'AI-Adjacent').length;
+  const adjacentCount = aiCompanies.filter(company => String(company.mandate_fit || '') === 'AI-Adjacent').length;
   const highConfidenceCount = inMandateCompanies.filter(company => String(company.research_confidence || '').toLowerCase() === 'high').length;
   const mediumConfidenceCount = inMandateCompanies.filter(company => ['medium', 'med'].includes(String(company.research_confidence || '').toLowerCase())).length;
   const lowConfidenceCount = inMandateCompanies.filter(company => String(company.research_confidence || '').toLowerCase() === 'low').length;
@@ -865,6 +880,7 @@ export default function RedesignedWorkspace() {
     }
     setQuery(group.candidateName || '');
     setFitFilter('');
+    setAiCategoryFilter('');
     setStageFilter('');
     setCityFilter('');
     setNextStepFilter('');
@@ -899,7 +915,7 @@ export default function RedesignedWorkspace() {
 
   function saveRadarView() {
     const name = savedViewName.trim() || `View ${savedViews.length + 1}`;
-    const next: SavedView = { name, query, fit: fitFilter, stage: stageFilter, city: cityFilter, nextStep: nextStepFilter };
+    const next: SavedView = { name, query, fit: fitFilter, aiCategory: aiCategoryFilter, stage: stageFilter, city: cityFilter, nextStep: nextStepFilter };
     setSavedViews(current => [next, ...current.filter(item => item.name !== name)].slice(0, 12));
     setSelectedSavedView(name);
     setSavedViewName('');
@@ -912,6 +928,7 @@ export default function RedesignedWorkspace() {
     if (!found) return;
     setQuery(found.query);
     setFitFilter(found.fit);
+    setAiCategoryFilter(found.aiCategory || '');
     setStageFilter(found.stage);
     setCityFilter(found.city);
     setNextStepFilter(found.nextStep);
@@ -920,6 +937,7 @@ export default function RedesignedWorkspace() {
   function clearRadarFilters() {
     setQuery('');
     setFitFilter('');
+    setAiCategoryFilter('');
     setStageFilter('');
     setCityFilter('');
     setNextStepFilter('');
@@ -932,6 +950,7 @@ export default function RedesignedWorkspace() {
     if (!value) return;
     setQuery(value);
     setFitFilter('');
+    setAiCategoryFilter('');
     setStageFilter('');
     setCityFilter('');
     setNextStepFilter('');
@@ -1212,7 +1231,7 @@ export default function RedesignedWorkspace() {
           <div className="sil-page-heading">
             <div>
               <h1>Investment brief</h1>
-              <p>India Consumer AI intelligence: track emerging companies, review evidence, and record investment decisions only when the case is supported.</p>
+              <p>India AI intelligence: discover companies across applications, infrastructure and verticals, review evidence, and record investment decisions only when the case is supported.</p>
             </div>
             <button type="button" className="sil-button sil-button-secondary" onClick={() => setView('radar')}>
               Open Radar <ArrowRight size={14}/>
@@ -1220,7 +1239,7 @@ export default function RedesignedWorkspace() {
           </div>
 
           <section className="sil-mandate-strip" aria-label="Investment mandate">
-            <div><span className="sil-mandate-eyebrow">Investment mandate</span><strong>India · Consumer AI-native</strong><p>Seed to Series A focus. Prioritise products where AI is central to the consumer experience, not a feature added to an existing business.</p></div>
+            <div><span className="sil-mandate-eyebrow">Investment mandate</span><strong>India · AI-native companies</strong><p>Track AI-native businesses across consumer, enterprise, infrastructure and vertical applications. Consumer AI is available as a dedicated company filter.</p></div>
             <div className="sil-mandate-workflow"><span>Discover</span><b>→</b><span>Verify</span><b>→</b><span>Assess</span><b>→</b><span>Decide</span></div>
           </section>
 
@@ -1248,7 +1267,7 @@ export default function RedesignedWorkspace() {
           </section>
 
           <section className="sil-evidence-health" aria-label="Research coverage quality">
-            <div className="sil-evidence-health-heading"><strong>Consumer AI coverage</strong><span>Coverage indicators for 11 core Consumer AI companies; one AI-adjacent company is tracked separately.</span></div>
+            <div className="sil-evidence-health-heading"><strong>AI universe coverage</strong><span>Coverage indicators across {aiCompanies.length} tracked AI companies. Counts reflect current database classification, not investment readiness.</span></div>
             <div className="sil-evidence-health-metrics">
               <div><b>{inMandateCount}</b><span>Core AI</span></div>
               <div><b>{adjacentCount}</b><span>AI-adjacent</span></div>
@@ -1580,10 +1599,26 @@ export default function RedesignedWorkspace() {
               {radarCities.map(city => <option key={city} value={city}>{city}</option>)}
             </select>
 
+            <select aria-label="AI category" className="sil-compact-select" value={aiCategoryFilter} onChange={e => setAiCategoryFilter(e.target.value)}>
+              <option value="">AI Focus: All</option>
+              <option value="Consumer AI">Consumer AI</option>
+              <option value="Enterprise AI">Enterprise AI</option>
+              <option value="Healthcare AI">Healthcare AI</option>
+              <option value="Fintech AI">Fintech AI</option>
+              <option value="Voice AI">Voice AI</option>
+              <option value="Developer Tools">Developer Tools</option>
+              <option value="AI Infrastructure">AI Infrastructure</option>
+              <option value="AI Research & Models">AI Research &amp; Models</option>
+              <option value="Media & Creativity AI">Media &amp; Creativity AI</option>
+              <option value="Marketing AI">Marketing AI</option>
+              <option value="Sales AI">Sales AI</option>
+              <option value="Productivity AI">Productivity AI</option>
+              <option value="Other AI">Other AI</option>
+            </select>
+
             <select aria-label="Thesis Fit" className="sil-compact-select" value={fitFilter} onChange={e => setFitFilter(e.target.value)}>
               <option value="">Thesis Fit: All</option>
               <option value="Core AI">Core AI</option>
-              <option value="Consumer + AI">Consumer + AI</option>
               <option value="AI-Adjacent">AI-Adjacent</option>
               <option value="Outside Mandate">Outside Mandate</option>
             </select>
@@ -1614,7 +1649,7 @@ export default function RedesignedWorkspace() {
               <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={saveRadarView}>
                 <Bookmark size={12}/> Save
               </button>
-              {(query || fitFilter || stageFilter || cityFilter || nextStepFilter) && (
+              {(query || fitFilter || aiCategoryFilter || stageFilter || cityFilter || nextStepFilter) && (
                 <button type="button" className="sil-button sil-button-quiet sil-button-small" onClick={clearRadarFilters}>Clear</button>
               )}
             </div>
