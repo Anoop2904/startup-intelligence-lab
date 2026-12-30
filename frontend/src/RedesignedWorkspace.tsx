@@ -753,7 +753,10 @@ export default function RedesignedWorkspace() {
           .includes(needle),
       );
     }
-    if (fitFilter) items = items.filter(c => String(c.mandate_fit || '') === fitFilter);
+    if (fitFilter) {
+      if (fitFilter === 'Consumer + AI') items = items.filter(c => deriveAICategory(c) === 'Consumer AI');
+      else items = items.filter(c => String(c.mandate_fit || '') === fitFilter);
+    }
     if (aiCategoryFilter) items = items.filter(c => isAICompany(c) && deriveAICategory(c) === aiCategoryFilter);
     if (stageFilter) {
       items = items.filter(c => formatStageFunding(c).toLowerCase().includes(stageFilter.toLowerCase()));
