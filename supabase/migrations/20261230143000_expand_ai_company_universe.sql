@@ -27,6 +27,9 @@ ai_nativity = case
 end
 where ai_category is null or ai_nativity is null;
 
+-- Zoomedo is a consumer health marketplace, not an AI company; do not classify it from the word 'consumer' alone.
+update public.startups set ai_category = null, ai_nativity = 'Unclear' where lower(name) = 'zoomedo' and mandate_fit = 'Outside Mandate';
+
 with seed(name,website,description,ai_category,founded_year,headquarters,source_name,source_url) as (
  values
 ('Arintra','https://www.arintra.com','Autonomous medical coding for healthcare providers.','Healthcare AI',2020,'San Francisco / Bengaluru','AIBoomi','https://aiboomi.org/blogs/introducing-anchor-30-indias-ai-native-companies-at-scale/'),
