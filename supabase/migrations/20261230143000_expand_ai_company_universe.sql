@@ -1,7 +1,10 @@
 alter table public.startups add column if not exists ai_category text;
 alter table public.startups add column if not exists ai_nativity text;
+alter table public.discovery_queue add column if not exists ai_category text;
+alter table public.discovery_queue add column if not exists ai_nativity text;
 create index if not exists startups_ai_category_idx on public.startups (ai_category);
 create index if not exists startups_ai_nativity_idx on public.startups (ai_nativity);
+create index if not exists discovery_queue_ai_category_idx on public.discovery_queue (ai_category);
 
 update public.startups
 set ai_category = case
@@ -61,7 +64,6 @@ with seed(name,website,description,ai_category,founded_year,headquarters,source_
 ('Neuron7.ai','https://neuron7.ai','AI-powered service resolution and support intelligence.','Enterprise AI',2020,'Bengaluru','Inc42','https://inc42.com/startups/indian-ai-startup-tracker/'),
 ('MathCo','https://www.themathcompany.com','AI and advanced analytics solutions for enterprise decision-making.','Enterprise AI',2016,'Bengaluru','Inc42','https://inc42.com/startups/indian-ai-startup-tracker/'),
 ('Leena AI','https://leena.ai','AI assistant for employee experience and enterprise HR workflows.','Enterprise AI',2018,'Delhi NCR','Inc42','https://inc42.com/startups/indian-ai-startup-tracker/'),
-('Nanonets','https://nanonets.com','AI document processing and workflow automation.','Enterprise AI',2017,'Bengaluru / Pune','Inc42','https://inc42.com/startups/indian-ai-startup-tracker/'),
 ('Entropik','https://entropik.io','AI-based consumer research and experience intelligence.','Research AI',2016,'Bengaluru','Inc42','https://inc42.com/startups/indian-ai-startup-tracker/'),
 ('Avaamo','https://avaamo.ai','Conversational AI assistants for enterprise customer and employee workflows.','Conversational AI',2014,'India / United States','Inc42','https://inc42.com/startups/indian-ai-startup-tracker/'),
 ('SuperOps','https://superops.com','AI-enabled IT management and service operations platform.','IT Operations AI',2020,'Chennai','Inc42','https://inc42.com/startups/indian-ai-startup-tracker/'),
