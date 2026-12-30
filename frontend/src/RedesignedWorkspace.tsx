@@ -2021,8 +2021,8 @@ export default function RedesignedWorkspace() {
                   return <article key={String(metric.id || idx)} className="sil-traction-metric">
                     <div><b>{cleanText(metric.metric_name, cleanText(metric.metric_category, 'Traction claim'))}</b><span className={verified ? 'sil-traction-verified' : 'sil-traction-candidate'}>{verified ? 'Verified' : cleanText(metric.verification_status, 'Candidate')}</span></div>
                     <p>{value}{metric.metric_period ? ' · ' + String(metric.metric_period) : ''}</p>
-                    {metric.raw_claim && <small>Source claim: “{String(metric.raw_claim)}”</small>}
-                    {metric.source_url && /^https?:\/\//i.test(String(metric.source_url)) && <a href={String(metric.source_url)} target="_blank" rel="noreferrer">Open evidence source <ExternalLink size={10}/></a>}
+                    {typeof metric.raw_claim === 'string' && metric.raw_claim && <small>Source claim: “{metric.raw_claim}”</small>}
+                    {typeof metric.source_url === 'string' && /^https?:\/\//i.test(metric.source_url) && <a href={metric.source_url} target="_blank" rel="noreferrer">Open evidence source <ExternalLink size={10}/></a>}
                   </article>;
                 })}
               </div>}
