@@ -211,6 +211,27 @@ export function claimContainsMetricValue(rawClaim: string, metricValue: number):
   return false;
 }
 
+const TRACTION_UNIT_ALIASES: Record<string, string[]> = {
+  usd: ["usd", "us dollars", "$"],
+  inr: ["inr", "rupees", "rs", "₹"],
+  eur: ["eur", "euros", "€"],
+  gbp: ["gbp", "pounds", "£"],
+  users: ["user", "users", "mau", "dau", "downloads", "subscribers", "installs"],
+  customers: ["customer", "customers", "clients", "merchants", "accounts"],
+  orders: ["order", "orders", "transactions"],
+  percentage: ["%", "percent", "percentage"],
+  minutes: ["minute", "minutes", "mins"],
+  calls: ["call", "calls"],
+};
+
+export function claimContainsMetricUnit(rawClaim: string, metricUnit: string): boolean {
+  const unit = metricUnit.trim().toLowerCase();
+  if (!unit) return false;
+  const aliases = TRACTION_UNIT_ALIASES[unit] ?? [unit];
+  const normalizedClaim = rawClaim.toLowerCase();
+  return aliases.some((alias) => normalizedClaim.includes(alias));
+}
+
 export function claimSupportsTractionCategory(rawClaim: string, category: string): boolean {
   const pattern = TRACTION_CATEGORY_PATTERNS[category];
   if (!pattern?.test(rawClaim)) return false;
