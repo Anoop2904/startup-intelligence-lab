@@ -546,9 +546,39 @@ Deno.serve(async (req: Request): Promise<Response> => {
       report.company_name = String(startupContext.name);
     }
     const companyName = String(report.company_name ?? "").trim();
-    const confidence = String(report.research_confidence ?? "Insufficient");
-    if (confidence === "High" && citations.length < 3) report.research_confidence = "Medium";
-    if (citations.length < 2 && report.research_confidence === "Medium") report.research_confidence = "Low";
+    const modelConfidence = String(report.research_confidence ?? "Insufficient");
+    const confidenceRank: Record<string, number> = { Insufficient: 0, Low: 1, Medium: 2, High: 3 };
+    const validatedEvidence = Array.isArray(report.evidence)
+      ? (report.evidence as Array<Record<string, unknown>>).filter(item =>
+          Boolean(normaliseUrl(String(item.source_url ?? "")))
+          && String(item.confidence ?? "Unverified") !== "Unverified")
+      : [];
+    const evidenceDomains = new Set<string>();
+    let independentEvidenceCount = 0;
+    let companyReportedEvidenceCount = 0;
+    for (const item of validatedEvidence) {
+      try {
+        evidenceDomains.add(new URL(normaliseUrl(String(item.source_url))).hostname.toLowerCase().replace(/^www\\./, ""));
+      } catch { /* malformed sources were already downgraded to Unverified */ }
+      if (item.company_reported === true) companyReportedEvidenceCount++;
+      else independentEvidenceCount++;
+    }
+    let evidenceConfidence = "Insufficient";
+    if (validatedEvidence.length >= 1) evidenceConfidence = "Low";
+    if (validatedEvidence.length >= 3 && evidenceDomains.size >= 2 && independentEvidenceCount >= 1) {
+      evidenceConfidence = "Medium";
+    }
+    if (validatedEvidence.length >= 6 && evidenceDomains.size >= 4
+      && independentEvidenceCount >= 3 && companyReportedEvidenceCount >= 1) {
+      evidenceConfidence = "High";
+    }
+    report.research_confidence = (confidenceRank[modelConfidence] ?? 0) <= (confidenceRank[evidenceConfidence] ?? 0)
+      ? modelConfidence
+      : evidenceConfidence;
+    report.research_confidence_basis =
+      validatedEvidence.length + " cited claims across " + evidenceDomains.size + " unique domains; "
+      + independentEvidenceCount + " independent-source claims and "
+      + companyReportedEvidenceCount + " company-reported claims. This is evidence coverage, not investment attractiveness.";
 
     const rawUsage = payload.usage && typeof payload.usage === "object"
       ? payload.usage as Record<string, unknown>
