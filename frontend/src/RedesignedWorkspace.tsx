@@ -4,7 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bookmark, Check, CheckCircle2,
   CircleAlert, Copy, ExternalLink, FileText, Link2, Linkedin, Plus, RefreshCw, Search,
-  ShieldCheck, Sparkles, Target, TrendingUp, X
+  Sparkles, Target, TrendingUp, X
 } from 'lucide-react';
 import { supabase, supabasePublishableKey } from './lib/supabase';
 import './redesign.css';
@@ -1680,12 +1680,12 @@ export default function RedesignedWorkspace() {
               <div className="sil-home-eyebrow">STARTUP INTELLIGENCE LAB <span>·</span> INDIA AI INVESTMENT WORKSPACE</div>
               <span className="sil-home-pill-stat">{aiCompanies.length} vetted startups · {signals.length} signals</span>
             </div>
-            <h1>Find the companies <em>worth understanding.</em></h1>
+            <h1>Find the next <em>buzz in Indian AI.</em></h1>
             <p>High-conviction Indian AI startups screened across consumer habits, voice infrastructure, and applied AI.</p>
             <form className="sil-home-search" onSubmit={event => { event.preventDefault(); submitGlobalSearch(); }}>
-              <Search size={17}/>
+              <Search size={18}/>
               <input value={globalQuery} onChange={event => setGlobalQuery(event.target.value)} placeholder="Search companies, themes, or traction (e.g. Consumer AI, Voice AI, Series B)" aria-label="Search the startup ecosystem"/>
-              <button type="submit">Explore <ArrowRight size={14}/></button>
+              <button type="submit">Explore <ArrowRight size={15}/></button>
             </form>
             <div className="sil-home-search-hints">
               <span>Thesis filters:</span>
@@ -1802,16 +1802,16 @@ export default function RedesignedWorkspace() {
                 {label:'Voice AI',detail:'Indic speech models & telephony workflows'},
                 {label:'Healthcare AI',detail:'Clinical evidence & preventive health companions'},
                 {label:'Fintech AI',detail:'Personal finance & BFSI relationship intelligence'},
-              ].map(item => <button type="button" key={item.label} onClick={() => { setQuery(''); setAiCategoryFilter(item.label); setView('radar'); }}><span>{item.label}</span><small>{item.detail}</small><ArrowUpRight size={15}/></button>)}
+              ].map(item => <button type="button" key={item.label} onClick={() => { setQuery(''); setAiCategoryFilter(item.label); setView('radar'); }}><span>{item.label}</span><small>{item.detail}</small><ArrowUpRight size={17}/></button>)}
             </div>
           </section>
 
           <section className="sil-home-research">
             <div><span className="sil-home-kicker">PARTNER WORKFLOW</span><h2>Continue your research</h2><p>Jump into the vetted company universe, your IC conviction board, or institutional failure lessons.</p></div>
             <div className="sil-home-research-actions">
-              <button type="button" onClick={() => setView('radar')}><Target size={17}/><span><b>Explore vetted startups</b><small>{aiCompanies.length} High &amp; Medium confidence AI profiles</small></span><ArrowRight size={15}/></button>
-              <button type="button" onClick={() => setView('shortlist')}><Bookmark size={17}/><span><b>My Research &amp; IC Pipeline</b><small>{meetCount} Meet · {watchCount} Watch · {passCount} Pass decisions</small></span><ArrowRight size={15}/></button>
-              <button type="button" onClick={() => setView('graveyard')}><ArrowDownRight size={17}/><span><b>Startup Graveyard</b><small>{graveyard.length} post-mortems &amp; Radar screening rules</small></span><ArrowRight size={15}/></button>
+              <button type="button" onClick={() => setView('radar')}><Target size={18}/><span><b>Explore vetted startups</b><small>{aiCompanies.length} High &amp; Medium confidence AI profiles</small></span><ArrowRight size={16}/></button>
+              <button type="button" onClick={() => setView('shortlist')}><Bookmark size={18}/><span><b>My Research &amp; IC Pipeline</b><small>{meetCount} Meet · {watchCount} Watch · {passCount} Pass decisions</small></span><ArrowRight size={16}/></button>
+              <button type="button" onClick={() => setView('graveyard')}><ArrowDownRight size={18}/><span><b>Startup Graveyard</b><small>{graveyard.length} documented post-mortems &amp; failure patterns</small></span><ArrowRight size={16}/></button>
             </div>
           </section>
         </>}
@@ -1851,7 +1851,9 @@ export default function RedesignedWorkspace() {
                   const isActive = activeTriageItem?.key === group.key;
                   const title = group.company
                     ? cleanText(group.company.name)
-                    : group.candidateName || concisePhrase(group.headline, 6);
+                    : (!isLowSignalMarketHeadline(group.primary.raw) && extractLeadCompanyFromHeadline(group.headline))
+                      || group.candidateName
+                      || concisePhrase(group.headline, 6);
                   return (
                     <button
                       type="button"
@@ -1870,72 +1872,97 @@ export default function RedesignedWorkspace() {
                 })}
               </div>
 
-              {activeTriageItem && <aside className="sil-triage-detail">
-                <div className="sil-discover-meta">
-                  <span className="sil-thesis-tag">{activeTriageItem.eventType}</span>
-                  <span>{activeTriageItem.date}</span>
-                  <span>{activeTriageItem.articles.length} {activeTriageItem.articles.length === 1 ? 'source' : 'sources'}</span>
-                </div>
-                <h2>
-                  {activeTriageItem.company
-                    ? cleanText(activeTriageItem.company.name)
-                    : activeTriageItem.candidateName || concisePhrase(activeTriageItem.headline, 7)}
-                </h2>
-                <p style={{ margin: 0, color: 'var(--text)', fontSize: '14px', lineHeight: 1.5 }}>{activeTriageItem.headline}</p>
-
-                <div className="sil-signal-context">
-                  <div>
-                    <b>Investor Takeaway</b>
-                    <p>{investorTakeaway(activeTriageItem)}</p>
-                  </div>
-                  {cleanText(activeTriageItem.primary.snippet, '') && normaliseText(activeTriageItem.primary.snippet) !== normaliseText(activeTriageItem.headline) && (
-                    <div>
-                      <b>Coverage Summary</b>
-                      <p>{cleanText(activeTriageItem.primary.snippet)}</p>
+              {activeTriageItem && (() => {
+                const isRoundupHeadline = isLowSignalMarketHeadline(activeTriageItem.primary.raw);
+                const detailCompanyTitle = activeTriageItem.company
+                  ? cleanText(activeTriageItem.company.name)
+                  : !isRoundupHeadline
+                    ? (extractLeadCompanyFromHeadline(activeTriageItem.headline) || activeTriageItem.candidateName || '')
+                    : '';
+                const cleanedSnippet = cleanText(activeTriageItem.primary.snippet, '').replace(/\s+/g, ' ').trim();
+                const showSnippet = Boolean(cleanedSnippet)
+                  && normaliseText(cleanedSnippet) !== normaliseText(activeTriageItem.headline)
+                  && !normaliseText(cleanedSnippet).startsWith(normaliseText(activeTriageItem.headline));
+                return (
+                  <aside className="sil-triage-detail">
+                    <div className="sil-triage-detail-header">
+                      <div className="sil-discover-meta">
+                        <span className="sil-thesis-tag">{activeTriageItem.eventType}</span>
+                        {isRoundupHeadline && <span className="sil-triage-roundup-tag">Ecosystem Roundup</span>}
+                        <span>{activeTriageItem.date}</span>
+                        <span>{activeTriageItem.articles.length} {activeTriageItem.articles.length === 1 ? 'source' : 'sources'}</span>
+                      </div>
                     </div>
-                  )}
-                </div>
 
-                {activeTriageItem.company && (
-                  <div className="sil-signal-linked-card">
-                    <div>
-                      <span>Tracked in Explore · {deriveAICategory(activeTriageItem.company)}</span>
-                      <b>{cleanText(activeTriageItem.company.name)} ({formatStageFunding(activeTriageItem.company)})</b>
+                    <div className="sil-triage-detail-title">
+                      {detailCompanyTitle ? (
+                        <>
+                          <h2>{detailCompanyTitle}</h2>
+                          <p className="sil-triage-subtitle">{activeTriageItem.headline}</p>
+                        </>
+                      ) : (
+                        <h2>{activeTriageItem.headline}</h2>
+                      )}
                     </div>
-                    <button type="button" className="sil-text-link" onClick={() => openCompany(activeTriageItem.company!)}>
-                      Open Brief <ArrowRight size={13}/>
-                    </button>
-                  </div>
-                )}
 
-                <div className="sil-discover-meta">
-                  {activeTriageItem.articles.map(article => (
-                    <a key={article.id} href={article.url} target="_blank" rel="noreferrer" className="sil-source-chip">
-                      {article.sourceName} <ArrowUpRight size={11}/>
-                    </a>
-                  ))}
-                </div>
+                    <div className="sil-signal-context">
+                      {showSnippet && (
+                        <div className="sil-signal-context-block">
+                          <b>Coverage Summary</b>
+                          <p>{cleanedSnippet}</p>
+                        </div>
+                      )}
+                      <div className="sil-signal-context-block">
+                        <b>Investor Takeaway</b>
+                        <p>{investorTakeaway(activeTriageItem)}</p>
+                      </div>
+                    </div>
 
-                <div className="sil-triage-actions">
-                  <button type="button" className="sil-button sil-button-primary sil-button-small" onClick={() => promoteTriageGroup(activeTriageItem)}>
-                    <Plus size={14}/> {activeTriageItem.company ? 'Open Company Profile' : 'Track Signal'}
-                  </button>
-                  <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={() => linkToExistingRadar(activeTriageItem)}>
-                    <Link2 size={14}/> Find in Explore
-                  </button>
-                  <button
-                    type="button"
-                    className="sil-button sil-button-secondary sil-button-small"
-                    onClick={() => researchSignal(activeTriageItem.primary.raw)}
-                    disabled={researchingSignalId === activeTriageItem.primary.id}
-                  >
-                    <Sparkles size={14}/> {researchingSignalId === activeTriageItem.primary.id ? 'Researching…' : 'AI Brief'}
-                  </button>
-                  <button type="button" className="sil-button sil-button-quiet sil-button-small" onClick={() => dismissTriageGroup(activeTriageItem)}>
-                    Dismiss
-                  </button>
-                </div>
-              </aside>}
+                    {activeTriageItem.company && (
+                      <div className="sil-signal-linked-card">
+                        <div>
+                          <span>Tracked in Explore · {deriveAICategory(activeTriageItem.company)}</span>
+                          <b>{cleanText(activeTriageItem.company.name)} ({formatStageFunding(activeTriageItem.company)})</b>
+                        </div>
+                        <button type="button" className="sil-text-link" onClick={() => openCompany(activeTriageItem.company!)}>
+                          Open Brief <ArrowRight size={13}/>
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="sil-triage-sources-row">
+                      <span className="sil-triage-sources-label">Sources</span>
+                      <div className="sil-discover-meta">
+                        {activeTriageItem.articles.map(article => (
+                          <a key={article.id} href={article.url} target="_blank" rel="noreferrer" className="sil-source-chip">
+                            {article.sourceName} <ArrowUpRight size={11}/>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="sil-triage-actions">
+                      <button type="button" className="sil-button sil-button-primary sil-button-small" onClick={() => promoteTriageGroup(activeTriageItem)}>
+                        <Plus size={14}/> {activeTriageItem.company ? 'Open Company Profile' : 'Track Signal'}
+                      </button>
+                      <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={() => linkToExistingRadar(activeTriageItem)}>
+                        <Link2 size={14}/> Find in Explore
+                      </button>
+                      <button
+                        type="button"
+                        className="sil-button sil-button-secondary sil-button-small"
+                        onClick={() => researchSignal(activeTriageItem.primary.raw)}
+                        disabled={researchingSignalId === activeTriageItem.primary.id}
+                      >
+                        <Sparkles size={14}/> {researchingSignalId === activeTriageItem.primary.id ? 'Researching…' : 'AI Brief'}
+                      </button>
+                      <button type="button" className="sil-button sil-button-quiet sil-button-small sil-triage-dismiss" onClick={() => dismissTriageGroup(activeTriageItem)}>
+                        Dismiss
+                      </button>
+                    </div>
+                  </aside>
+                );
+              })()}
             </div>}
           </>}
 
@@ -2302,7 +2329,7 @@ export default function RedesignedWorkspace() {
           <div className="sil-page-heading">
             <div>
               <h1>Startup Graveyard</h1>
-              <p>Documented Indian shutdowns and pivots, converted into explicit screening rules for Radar.</p>
+              <p>Documented Indian shutdowns and pivots, capturing funding history and key failure lessons.</p>
             </div>
             <span className="sil-section-count">
               {graveyardSectorFilter === 'all'
@@ -2358,11 +2385,6 @@ export default function RedesignedWorkspace() {
                   <div>
                     <b style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-3)' }}>What happened</b>
                     <p style={{ marginTop: '3px', color: 'var(--text-2)' }}>{cleanText(item.reason || item.documented_failure_factors)}</p>
-                  </div>
-
-                  <div className="sil-screening-rule">
-                    <b><ShieldCheck size={13}/> Screening Rule for Radar</b>
-                    <p>{cleanText(item.screening_rule || item.lessons_for_founders_and_investors)}</p>
                   </div>
 
                   {links.length > 0 && <div className="sil-graveyard-sources">
