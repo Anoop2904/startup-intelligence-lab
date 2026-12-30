@@ -3,6 +3,7 @@ import {
   calculateEvidenceBackedScreening,
   normalizeCompanyDomain,
   normalizeCompanyName,
+  normalizeSourceDomain,
   rankIdentityCandidates,
   summarizeIdentityCandidates,
   SCREENING_WEIGHTS,
@@ -920,7 +921,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     let primarySourceCount = 0;
     for (const item of validEvidence) {
       try {
-        const domain = new URL(String(item.source_url)).hostname.toLowerCase().replace(/^www\\./, "");
+        const domain = normalizeSourceDomain(String(item.source_url));
         uniqueDomains.add(domain);
         if (item.company_reported === true) primarySourceCount += 1;
         else independentDomains.add(domain);
