@@ -572,7 +572,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const quotaRow = Array.isArray(quota.data) ? quota.data[0] : null;
     if (!quotaRow?.allowed) return response({ detail: "The public lead-creation limit has been reached for today. Try again tomorrow." }, 429);
 
-    const validAICategories = ["Consumer AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","Other AI","AI Data & Evaluation","Industry AI","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Unclear","Not AI"];
+    const validAICategories = ["Consumer AI","Climate AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","Other AI","AI Data & Evaluation","Industry AI","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Unclear","Not AI"];
     const validAINativities = ["AI-native","AI-enabled","AI-adjacent","Unclear","Not AI"];
     const requestedCategory = typeof body.ai_category === "string" ? body.ai_category : "";
     const requestedNativity = typeof body.ai_nativity === "string" ? body.ai_nativity : "";
@@ -1010,7 +1010,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (!["Core AI", "AI-Adjacent", "Outside Mandate", "Unclear"].includes(mandate)) {
       return response({ detail: "Invalid mandate_fit value." }, 422);
     }
-    const validAICategories = ["Consumer AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","Other AI","AI Data & Evaluation","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Unclear","Not AI"];
+    const validAICategories = ["Consumer AI","Climate AI","Enterprise AI","Healthcare AI","Fintech AI","Voice AI","Developer Tools","AI Infrastructure","AI Research & Models","Media & Creativity AI","Marketing AI","Sales AI","Productivity AI","Other AI","AI Data & Evaluation","Conversational AI","HR AI","IT Operations AI","Logistics AI","Research AI","Quantum AI","Edge AI","Commerce AI","Customer Intelligence AI","Workforce AI","Unclear","Not AI"];
     const validAINativities = ["AI-native","AI-enabled","AI-adjacent","Unclear","Not AI"];
     const aiCategory = typeof payload.ai_category === "string" ? payload.ai_category : "";
     const aiNativity = typeof payload.ai_nativity === "string" ? payload.ai_nativity : "";
