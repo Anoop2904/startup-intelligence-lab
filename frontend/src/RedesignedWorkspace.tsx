@@ -758,12 +758,14 @@ export default function RedesignedWorkspace() {
   const meetCount = effectiveDecisionsList.filter(d => d.decision === 'recommended_for_diligence').length;
   const watchCount = effectiveDecisionsList.filter(d => d.decision === 'watchlist').length;
   const passCount = effectiveDecisionsList.filter(d => d.decision === 'passed').length;
-  const inMandateCompanies = companies.filter(company => {
+  const consumerAiCompanies = companies.filter(company => {
     const sector = String(company.sector || '').toLowerCase();
     const subSector = String(company.sub_sector || '').toLowerCase();
     return sector.includes('consumer') || subSector.includes('consumer');
   });
+  const inMandateCompanies = consumerAiCompanies.filter(company => String(company.mandate_fit || '') === 'Core AI');
   const inMandateCount = inMandateCompanies.length;
+  const adjacentCount = consumerAiCompanies.filter(company => String(company.mandate_fit || '') === 'AI-Adjacent').length;
   const highConfidenceCount = inMandateCompanies.filter(company => String(company.research_confidence || '').toLowerCase() === 'high').length;
   const mediumConfidenceCount = inMandateCompanies.filter(company => ['medium', 'med'].includes(String(company.research_confidence || '').toLowerCase())).length;
   const lowConfidenceCount = inMandateCompanies.filter(company => String(company.research_confidence || '').toLowerCase() === 'low').length;
@@ -1228,9 +1230,10 @@ export default function RedesignedWorkspace() {
           </section>
 
           <section className="sil-evidence-health" aria-label="Research coverage quality">
-            <div className="sil-evidence-health-heading"><strong>Consumer AI coverage</strong><span>Coverage indicators for the current 12-company mandate; not investment ratings.</span></div>
+            <div className="sil-evidence-health-heading"><strong>Consumer AI coverage</strong><span>Coverage indicators for 11 core Consumer AI companies; one AI-adjacent company is tracked separately.</span></div>
             <div className="sil-evidence-health-metrics">
-              <div><b>{inMandateCount}</b><span>In mandate</span></div>
+              <div><b>{inMandateCount}</b><span>Core AI</span></div>
+              <div><b>{adjacentCount}</b><span>AI-adjacent</span></div>
               <div><b>{highConfidenceCount}</b><span>High confidence</span></div>
               <div><b>{mediumConfidenceCount}</b><span>Medium confidence</span></div>
               <div><b>{lowConfidenceCount}</b><span>Low confidence</span></div>
