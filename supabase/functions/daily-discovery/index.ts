@@ -321,15 +321,15 @@ const GENERIC_ENTITY_NAME_KEYS = new Set([
 ]);
 
 function isPlausibleEntityName(rawName: string): boolean {
-  const name = rawName.replace(/^[\\s"'“”‘’.,:;]+|[\\s"'“”‘’.,:;]+$/g, "").replace(/\\s+/g, " ").trim();
+  const name = rawName.replace(/^[\s"'“”‘’.,:;]+|[\s"'“”‘’.,:;]+$/g, "").replace(/\s+/g, " ").trim();
   const key = normaliseMentionText(name);
   if (!key || name.length < 2 || name.length > 100) return false;
   if (GENERIC_ENTITY_NAME_KEYS.has(key)) return false;
-  if (/^(?:news\\s+all\\s+stories|all\\s+stories|read\\s+more|daily\\s+roundup|startup\\s+news|breaking\\s+news|exclusive)\\b/i.test(name)) return false;
-  if (/^(?:it|they|them|we|you|he|she|this|that)\\b/i.test(name) && name.split(/\\s+/).length <= 2) return false;
+  if (/^(?:news\s+all\s+stories|all\s+stories|read\s+more|daily\s+roundup|startup\s+news|breaking\s+news|exclusive)\b/i.test(name)) return false;
+  if (/^(?:it|they|them|we|you|he|she|this|that)\b/i.test(name) && name.split(/\s+/).length <= 2) return false;
   const genericTokens = new Set(["the", "and", "for", "from", "with", "news", "stories", "read", "more", "exclusive", "breaking", "update", "startup", "company", "business", "platform", "series", "funding", "market"]);
   const meaningful = key.split(" ").filter(token => token.length >= 3 && !genericTokens.has(token));
-  return meaningful.length > 0 && name.split(/\\s+/).length <= 6;
+  return meaningful.length > 0 && name.split(/\s+/).length <= 6;
 }
 
 function ruleBasedCompanyMentions(item: ArticleForExtraction, existingCompanies: Array<{ id: string; name: string }>) {
