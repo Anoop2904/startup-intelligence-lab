@@ -1596,13 +1596,11 @@ export default function RedesignedWorkspace() {
   const drawerThesis = deriveThesisBullets(companyRecord, reportContent);
   const drawerQuestions = deriveFounderQuestions(companyRecord, reportContent);
   const drawerWarning = selectedCompany ? findGraveyardWarning(companyRecord, graveyard) : null;
-  const companyConfidence = confidenceInfo(companyRecord.research_confidence);
   const highEvidenceCount = companyEvidence.filter(item => String(item.confidence || '').toLowerCase() === 'high').length;
   const mediumEvidenceCount = companyEvidence.filter(item => String(item.confidence || '').toLowerCase() === 'medium').length;
   const unverifiedEvidenceCount = companyEvidence.filter(item => /unverified|unknown|low/i.test(String(item.confidence || ''))).length;
   const companyReportedCount = companyEvidence.filter(item => item.company_reported === true).length;
   const sourcedEvidenceCount = companyEvidence.filter(item => typeof item.source_url === 'string' && /^https?:\/\//i.test(item.source_url)).length;
-  const founderProfileCount = companyFounders.filter(item => typeof item.profile_url === 'string' && /^https?:\/\//i.test(item.profile_url)).length;
   const researchCitations = listOf(companyReport?.citations).filter(item => typeof item.url === 'string' && /^https?:\/\//i.test(item.url));
   const reportIsHumanReviewed = reportContent.human_reviewed === true || reportContent.analyst_reviewed === true;
   const totalScannedArticles = Number(summary.public_signal_count || signals.length || 0);
@@ -1641,7 +1639,7 @@ export default function RedesignedWorkspace() {
     </header>
 
     <div className="sil-main">
-      <header className="sil-topbar">
+      {view !== 'week' && <header className="sil-topbar">
         <div className="sil-breadcrumb">{navItems.find(item => item.id === view)?.label || 'Workspace'}</div>
         <form className="sil-global-search" onSubmit={event => { event.preventDefault(); submitGlobalSearch(); }}>
           <Search size={14}/>
@@ -1664,7 +1662,7 @@ export default function RedesignedWorkspace() {
             <RefreshCw size={15} className={refreshing ? 'sil-spin' : ''}/>
           </button>
         </div>
-      </header>
+      </header>}
 
       {error && <div className="sil-alert">
         <CircleAlert size={16}/>
@@ -1672,7 +1670,7 @@ export default function RedesignedWorkspace() {
         <button type="button" onClick={() => setError('')} aria-label="Dismiss error"><X size={15}/></button>
       </div>}
 
-      <main className="sil-page">
+      <main className={'sil-page' + (view === 'week' ? ' sil-page-home' : '')}>
         {/* SCREEN 1: EDITORIAL STARTUP DISCOVERY HOME */}
         {view === 'week' && <>
           <section className="sil-home-hero sil-home-hero-compact">
@@ -2467,21 +2465,6 @@ export default function RedesignedWorkspace() {
         </div>
 
         {!loadingCompany && <>
-          <section className="sil-company-quality" aria-label="Company research quality">
-            <div className="sil-company-quality-heading">
-              <span className={`sil-confidence-pill tone-${companyConfidence.tone}`}>{companyConfidence.label} profile confidence</span>
-              <span>{cleanText(companyRecord.mandate_fit, 'Mandate fit not assessed')}</span>
-              <span>Researched {formatDate(companyRecord.last_researched)}</span>
-              <span>Last verified {formatDate(companyRecord.last_verified)}</span>
-            </div>
-            <div className="sil-company-quality-stats">
-              <div><b>{companyEvidence.length}</b><span>Claims linked</span></div>
-              <div><b>{sourcedEvidenceCount}</b><span>With source URL</span></div>
-              <div><b>{unverifiedEvidenceCount}</b><span>Unverified / low</span></div>
-              <div><b>{founderProfileCount}/{companyFounders.length}</b><span>Founder profiles</span></div>
-            </div>
-            <p>Confidence describes the completeness and quality of the available research, not the attractiveness of the investment.</p>
-          </section>
           <div className="sil-drawer-card">
             <h3>Investment Thesis (3-Bullet Brief)</h3>
             <ul className="sil-thesis-bullets">

@@ -2058,6 +2058,11 @@ a { color: var(--accent); }
   white-space: normal;
 }
 
+/* Home sits directly beneath sticky nav with tighter top spacing */
+.sil-page.sil-page-home {
+  padding-top: 16px;
+}
+
 /* Compact hero expanded slightly on both sides with proportional typography */
 .sil-home-hero.sil-home-hero-compact {
   padding: 28px 36px;
@@ -2098,9 +2103,14 @@ a { color: var(--accent); }
   line-height: 1.08;
 }
 .sil-home-hero.sil-home-hero-compact > p {
-  max-width: 740px;
-  font-size: 15px;
-  line-height: 1.55;
+  max-width: 100%;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+@media (min-width: 1060px) {
+  .sil-home-hero.sil-home-hero-compact > p {
+    white-space: nowrap;
+  }
 }
 .sil-home-hero.sil-home-hero-compact .sil-home-search {
   margin-top: 18px;
@@ -2153,6 +2163,7 @@ a { color: var(--accent); }
 }
 .sil-float-track {
   display: flex;
+  align-items: stretch;
   gap: 14px;
   width: max-content;
   animation: silFloatMarquee 48s linear infinite;
@@ -2166,9 +2177,68 @@ a { color: var(--accent); }
 .sil-float-card {
   width: 326px;
   flex: 0 0 326px;
-  min-height: 238px;
+  height: 328px;
+  min-height: 328px;
+  display: grid;
+  grid-template-rows: 24px 30px 60px 1fr 22px;
+  gap: 10px;
+  align-content: stretch;
+  padding: 18px 18px 16px;
   border-top: 3px solid #4A1D42;
   box-shadow: 0 6px 18px rgba(47, 31, 43, 0.04);
+}
+.sil-float-card .sil-home-card-meta {
+  align-items: center;
+  margin: 0;
+}
+.sil-float-card .sil-home-company-title {
+  margin: 0;
+  align-self: center;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.sil-float-card .sil-home-company-desc {
+  margin: 0;
+  height: 58px;
+  line-height: 1.52;
+  -webkit-line-clamp: 3;
+}
+.sil-float-card .sil-home-evidence {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 5px;
+  margin-top: 0;
+  height: 100%;
+  padding: 12px 13px;
+  align-content: start;
+}
+.sil-float-card .sil-home-evidence > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sil-float-card .sil-home-evidence p {
+  margin: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.sil-float-card .sil-home-evidence small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  margin-top: auto;
+}
+.sil-float-card .sil-home-card-footer {
+  margin-top: 0;
+  align-items: center;
 }
 .sil-ls-thesis-pill {
   display: inline-flex;
@@ -2402,5 +2472,125 @@ a { color: var(--accent); }
 @media (max-width: 760px) {
   .sil-ic-strip { grid-template-columns: 1fr; }
   .sil-float-card { width: 285px; flex: 0 0 285px; }
+}
+
+/* Unified UI/UX inside Slide-Over Company Drawer */
+.sil-company-drawer {
+  padding: 26px 28px 52px;
+}
+.sil-company-drawer .sil-drawer-header h2 {
+  font-size: 30px;
+}
+.sil-company-drawer .sil-drawer-header p {
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.sil-company-drawer .sil-drawer-action-row {
+  margin: 16px 0 18px;
+}
+.sil-company-drawer .sil-drawer-card,
+.sil-company-drawer .sil-company-intelligence,
+.sil-company-drawer .sil-research-report-card,
+.sil-company-drawer .sil-profile-grid section {
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  margin-bottom: 14px;
+}
+.sil-company-drawer .sil-profile-grid {
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.sil-company-drawer .sil-profile-grid section {
+  margin-bottom: 0;
+}
+.sil-company-drawer .sil-drawer-card h3,
+.sil-company-drawer .sil-company-intelligence-heading h3,
+.sil-company-drawer .sil-profile-grid h3,
+.sil-company-drawer .sil-research-report-head h3 {
+  margin: 0 0 11px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.sil-company-drawer .sil-company-intelligence-heading {
+  margin-bottom: 13px;
+}
+.sil-company-drawer .sil-company-intelligence-heading span {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.sil-company-drawer .sil-thesis-bullets {
+  gap: 10px;
+}
+.sil-company-drawer .sil-thesis-bullets li {
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.58;
+  color: var(--text-2);
+}
+.sil-company-drawer .sil-thesis-bullets li b {
+  font-size: 11px;
+  padding-top: 2px;
+}
+.sil-company-drawer .sil-company-facts-grid {
+  gap: 11px;
+}
+.sil-company-drawer .sil-company-facts-grid article {
+  padding: 13px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.sil-company-drawer .sil-company-facts-grid b {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+.sil-company-drawer .sil-company-facts-grid p {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.sil-company-drawer .sil-question-list {
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.58;
+  color: var(--text-2);
+}
+.sil-company-drawer .sil-graveyard-warning {
+  padding: 15px 18px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+.sil-company-drawer .sil-graveyard-warning p {
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.sil-company-drawer .sil-profile-grid p,
+.sil-company-drawer .sil-evidence-row p {
+  font-size: 12.5px;
+  line-height: 1.58;
+}
+.sil-company-drawer .sil-rationale-field {
+  margin: 14px 0;
+  font-size: 12px;
+}
+.sil-company-drawer .sil-rationale-field textarea {
+  font-size: 13px;
+  border-radius: 10px;
+  padding: 11px 13px;
+}
+@media (max-width: 720px) {
+  .sil-company-drawer .sil-company-facts-grid,
+  .sil-company-drawer .sil-profile-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
