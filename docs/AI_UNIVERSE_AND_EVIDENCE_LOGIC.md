@@ -43,7 +43,20 @@ The model's self-assessed confidence can be lower than this cap, but cannot exce
 
 ## Funding data provenance
 
-For 91 companies, the database stores the cumulative funding total and investor names reported in Inc42's tracker as of **20 February 2026**, alongside the tracker-reported stage and source URL. These are explicitly marked **Secondary-source**. The amount is cumulative funding since incorporation as reported by the tracker; it is not the latest round, valuation, revenue, or a primary-verified current total. Newer round announcements reported in INR are retained in the funding note and source evidence without converting them to USD or adding them to the cumulative total. Research runs should re-check for newer company and investor announcements before using any funding data in an investment memo.
+The database keeps two separate concepts:
+- **Historical cumulative funding**: the Inc42 tracker amount, where reported, stored in USD with its tracker date and source.
+- **Disclosed funding round**: a specific announced round stored as amount + original currency + round type + announcement date + source URL. Do not add INR and USD amounts together or treat a single round as cumulative lifetime funding.
+
+The current verified company updates include:
+- AtomCrest — ₹10 crore pre-seed, led by Speciale Invest and co-led by IIMA Ventures (10 Dec 2026).
+- CLARC AI — ₹3.25 crore pre-seed, led by MGS Ventures (9 Dec 2026).
+- humanizetech.ai — ₹25 crore first institutional round, led by IAN Alpha Fund with IAN Angel Fund participation (15 Dec 2026).
+- Companion Labs — $2.5 million seed, led by Peak XV Surge (26 Feb 2026).
+- Plutas.ai — ₹12.5 crore seed, led by Next Bharat Ventures (18 Dec 2026).
+
+These are reported round amounts, not valuations. Where a source is secondary media, the evidence row is labelled accordingly and should be rechecked against primary filings or investor/company announcements during diligence.
+
+Founder roles should be sourced separately from founder identity. For example, official company/investor pages support the current AtomCrest, CLARC AI and Plutas.ai founder-role labels. humanizetech.ai's funding coverage corroborates Jagdish Mitra and Raja Roy; do not label other employees as founders without an explicit source.
 
 ## Current seed sources
 
