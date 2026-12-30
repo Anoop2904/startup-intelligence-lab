@@ -34,7 +34,7 @@ A company is not automatically a Meet, Watch or Pass because it appears in the d
 ## Product areas
 
 - **Investment brief** — investment mandate, recorded decisions and recent ecosystem developments.
-- **Discover** — deduplicated source items and a triage queue for potential company matches.
+- **Discover** — deduplicated source items, a signal triage queue and a persistent Verification queue for leads awaiting entity resolution.
 - **Radar** — searchable company universe with stage, location, mandate-fit and evidence-confidence context.
 - **Investment decisions** — saved Meet, Watch and Pass decisions, rationale and next evidence milestone.
 - **Graveyard** — historical company outcomes and lessons that can inform screening.
@@ -51,13 +51,13 @@ The database snapshot audited on **30 December 2026** contained:
 - 17 company profiles still lack a populated investment thesis; none of the 12 Consumer + AI profiles is missing one.
 - 6 company profiles still lack a website field.
 - 143 evidence records across all 40 companies; 70 are currently labelled Unverified.
-- 27 discovery candidates remain queued for analyst triage.
+- 22 discovery candidates are awaiting verification; 5 false-positive candidates were rejected and retained in the audit trail.
 
 The Consumer + AI group now includes evidence-led thesis and risk updates for August AI, Companion Labs, Matiks, NeoSapien, ProLearn, rumik and SuperLiving. Matiks is classified as **AI-Adjacent** rather than Core AI because its core product is social brain games and its AI game-creation layer is still experimental. Companion Labs' identity and seed round are corroborated by Peak XV, Inc42 and Economic Times, but its official website/app URL remains unresolved. These are research hypotheses, not investment recommendations.
 
 These are database completeness indicators, not proof that every underlying claim is correct. Evidence records can include company-reported, investor-reported and media-reported claims; confidence and provenance should be reviewed before relying on them. A record labelled Unverified is not corroborated evidence.
 
-The source collector marks article extraction as complete when the extraction step finishes. That status does **not** mean a company match, funding claim or article interpretation has been independently verified.
+The source collector marks article extraction as complete when the extraction step finishes. That status does **not** mean a company match, funding claim or article interpretation has been independently verified. Candidate names must now pass source-text and quote-level checks; generic pronouns and publisher navigation fragments are rejected before entering the discovery queue. Analysts should still verify every queued candidate.
 
 ## Research engine and cost controls
 
