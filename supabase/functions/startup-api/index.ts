@@ -214,7 +214,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (path === "/api/public/startups") {
-      const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
+      const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 500);
       const offset = safeInteger(url.searchParams.get("offset"), 0, 0, 1_000_000);
       const q = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
       let query = admin.from("startups").select(
@@ -251,7 +251,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (path === "/api/public/research-reports") {
-      const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 100);
+      const limit = safeInteger(url.searchParams.get("limit"), 50, 1, 500);
       const { data, error, count } = await admin.from("startup_research_reports")
         .select("id,company_name,status,report,citations,created_at", { count: "exact" })
         .eq("status", "completed")
