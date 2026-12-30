@@ -1981,12 +1981,12 @@ a { color: var(--accent); }
 .sil-home-story-meta { display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
 .sil-home-story-meta span,.sil-home-story-meta a { display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:6px; background:#f4f0f3; color:#736671; font-size:10.5px; font-weight:500; text-decoration:none; }
 .sil-home-story-action { display:inline-flex; align-items:center; gap:5px; padding:7px 0 7px 8px; border:0; background:transparent; color:#754762; font-size:11.5px; font-weight:700; cursor:pointer; }
-.sil-home-explore,.sil-home-research { display:grid; grid-template-columns:minmax(260px,.85fr) minmax(0,1.45fr); gap:36px; align-items:center; min-height:242px; margin:0 0 22px; padding:32px 36px; border:1px solid #e9e4e8; border-radius:18px; background:#fff; }
+.sil-home-explore,.sil-home-research { display:grid; grid-template-columns:minmax(260px,.85fr) minmax(0,1.45fr); gap:36px; align-items:center; min-height:284px; margin:0 0 22px; padding:32px 36px; border:1px solid #e9e4e8; border-radius:18px; background:#fff; }
 .sil-home-explore>div:first-child,.sil-home-research>div:first-child { display:flex; flex-direction:column; justify-content:center; }
 .sil-home-explore h2,.sil-home-research h2 { font-size:clamp(26px,2.5vw,33px); margin:8px 0 8px; }
 .sil-home-explore>div:first-child p,.sil-home-research>div:first-child p { font-size:13.5px; line-height:1.6; max-width:440px; color:#6F6770; }
 .sil-home-category-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.sil-home-category-grid button { position:relative; display:flex; flex-direction:column; justify-content:center; gap:6px; min-height:92px; padding:17px 40px 16px 18px; border:1px solid #eee9ed; border-radius:12px; background:#fbfafb; color:#3c303c; text-align:left; cursor:pointer; transition:border-color .15s ease, background .15s ease; }
+.sil-home-category-grid button { position:relative; display:flex; flex-direction:column; justify-content:center; gap:6px; min-height:102px; padding:17px 40px 16px 18px; border:1px solid #eee9ed; border-radius:12px; background:#fbfafb; color:#3c303c; text-align:left; cursor:pointer; transition:border-color .15s ease, background .15s ease; }
 .sil-home-category-grid button:hover { border-color:#d7c5d2; background:#f8f4f7; }
 .sil-home-category-grid button span { font-size:14px; font-weight:700; color:#2e242f; }
 .sil-home-category-grid button small { color:#756c74; font-size:11.5px; line-height:1.45; }
