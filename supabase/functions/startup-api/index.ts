@@ -4,6 +4,7 @@ import {
   normalizeCompanyDomain,
   normalizeCompanyName,
   rankIdentityCandidates,
+  summarizeIdentityCandidates,
   SCREENING_WEIGHTS,
   type ScreeningCriterion,
 } from "./logic.ts";
@@ -226,10 +227,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         ...candidate,
         company: (companiesResult.data ?? []).find((row) => row.id === candidate.startup_id) ?? null,
       })),
-      recommendation: candidates.length === 0 ? "No credible existing-entity match. Create a new candidate only after checking the source."
-        : candidates[0].match_score >= 97 ? "Strong identity match. Confirm source context before linking."
-        : candidates[0].match_score >= 75 ? "Possible match. Human verification required; do not merge automatically."
-        : "Weak match. Keep separate pending further research.",
+      ...summarizeIdentityCandidates(candidates),
       automatic_merge_permitted: false,
     });
   }
