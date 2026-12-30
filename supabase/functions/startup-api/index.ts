@@ -888,7 +888,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const rationale = typeof item.rationale === "string" ? item.rationale.trim().slice(0, 1200) : "";
       const ids = Array.isArray(item.evidence_ids) ? [...new Set(item.evidence_ids.filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)))] : [];
       if (!Number.isInteger(rating) || rating < 1 || rating > 5 || rationale.length < 20 || ids.length === 0) {
-        return response({ detail: \`Each screening criterion (\${key}) needs a 1–5 rating, a reasoned rationale (at least 20 characters), and at least one evidence ID.\` }, 422);
+        return response({ detail: "Each screening criterion (" + key + ") needs a 1–5 rating, a reasoned rationale (at least 20 characters), and at least one evidence ID." }, 422);
       }
       criteria[key] = { rating, rationale, evidence_ids: ids };
       ids.forEach((id) => evidenceIds.add(id));
