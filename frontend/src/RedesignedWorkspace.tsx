@@ -2028,7 +2028,19 @@ export default function RedesignedWorkspace() {
                 <p><b>Latest disclosed round:</b> {formatReportedRound(companyRecord)}</p>
               )}
               {!formatReportedRound(companyRecord) && Number(companyRecord.funding_total_reported_usd) > 0 && (
-                <p><b>Historical cumulative funding (Inc42, USD):</b> {'
+                <p><b>Historical cumulative funding (Inc42, USD):</b> {String.fromCharCode(36) + Number(companyRecord.funding_total_reported_usd).toLocaleString('en-US')}</p>
+              )}
+              {typeof companyRecord.funding_investors_reported === 'string' && companyRecord.funding_investors_reported && (
+                <p><b>Reported investors:</b> {companyRecord.funding_investors_reported}</p>
+              )}
+              {typeof companyRecord.funding_data_note === 'string' && companyRecord.funding_data_note && (
+                <small>{companyRecord.funding_data_note}</small>
+              )}
+              {typeof companyRecord.funding_source_url === 'string' && /^https?:\\/\\//i.test(companyRecord.funding_source_url) && (
+                <p><a href={companyRecord.funding_source_url} target="_blank" rel="noreferrer">Funding source <ExternalLink size={10}/></a></p>
+              )}
+            </section>
+          </div>
             <section>
               <h3>Founders</h3>
               {companyFounders.length > 0 ? companyFounders.map((founder, idx) => (
