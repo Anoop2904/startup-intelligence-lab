@@ -1332,7 +1332,7 @@ export default function RedesignedWorkspace() {
                 {label:'AI infrastructure',detail:'Models, tooling and compute'},
                 {label:'Enterprise AI',detail:'Workflow and productivity applications'},
                 {label:'Vertical AI',detail:'Industry-specific AI businesses'},
-              ].map(item => <button type="button" key={item.label} onClick={() => { setQuery(item.label === 'Consumer AI' ? item.label : item.label.replace(' AI','')); setAiCategoryFilter(item.label === 'Consumer AI' ? 'Consumer AI' : ''); setView('radar'); }}><span>{item.label}</span><small>{item.detail}</small><ArrowUpRight size={15}/></button>)}
+              ].map(item => <button type="button" key={item.label} onClick={() => { setQuery(item.label === 'Consumer AI' ? '' : item.label.replace(' AI','')); setAiCategoryFilter(item.label === 'Consumer AI' ? 'Consumer AI' : ''); setView('radar'); }}><span>{item.label}</span><small>{item.detail}</small><ArrowUpRight size={15}/></button>)}
             </div>
           </section>
 
