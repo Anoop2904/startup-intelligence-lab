@@ -57,7 +57,7 @@ The Consumer + AI group now includes evidence-led thesis and risk updates for Au
 
 These are database completeness indicators, not proof that every underlying claim is correct. Evidence records can include company-reported, investor-reported and media-reported claims; confidence and provenance should be reviewed before relying on them. A record labelled Unverified is not corroborated evidence.
 
-The source collector marks article extraction as complete when the extraction step finishes. That status does **not** mean a company match, funding claim or article interpretation has been independently verified.
+The source collector marks article extraction as complete when the extraction step finishes. That status does **not** mean a company match, funding claim or article interpretation has been independently verified. Candidate names must now pass source-text and quote-level checks; generic pronouns and publisher navigation fragments are rejected before entering the discovery queue. Analysts should still verify every queued candidate.
 
 ## Research engine and cost controls
 
