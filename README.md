@@ -1,140 +1,138 @@
 # Startup Intelligence Lab
 
-An evidence-first research workspace for discovering and evaluating early-stage Indian startups, prioritising AI-native and vertical AI companies while retaining adjacent sectors for comparison.
+**India Consumer AI Intelligence — from startup noise to investment conviction.**
 
-## Production architecture
+Startup Intelligence Lab is an evidence-led research workspace for discovering, screening and tracking Indian AI-native consumer companies. Its core question is not simply *which startups are raising?* It is *which companies are building durable consumer products where AI is central to the experience, and what evidence would justify a meeting or deeper diligence?*
 
-- Frontend: React 18, TypeScript and Vite, hosted on Vercel.
-- Database: Supabase PostgreSQL with direct browser table access revoked.
-- Production API: public read-only recruiter/demo routes plus separately authenticated private/admin routes.
-- AI research: OpenAI Responses API using gpt-6-luna, live web search and structured JSON output.
-- Local API: FastAPI + SQLAlchemy for development and tests.
-- Automation: Supabase Cron + Edge Functions; GitHub Actions CI.
+The product is intentionally narrower than a broad startup database. It aims to combine public-market discovery with company-level research and an explicit investment decision workflow.
 
-Production dashboard: https://startup-intelligence-lab.vercel.app
+**Production workspace:** https://startup-intelligence-lab.vercel.app  
+**Repository:** https://github.com/Anoop2904/startup-intelligence-lab
 
-## Repository layout
+## Investment mandate
 
-- `backend/` — local FastAPI API, auth and scoring modules.
-- `frontend/` — React dashboard, UI modules and generated database types.
-- `supabase/migrations/` — versioned SQL schema migrations.
-- `supabase/functions/startup-api/` — whitelisted public read-only demo API plus authenticated private/admin routes.
-- `supabase/functions/daily-discovery/` — public RSS/Atom signal collector.
-- `supabase/functions/startup-research/` — authenticated OpenAI live-web research workflow.
-- `docs/` — architecture and Airtable migration runbook.
-- `.github/workflows/` — frontend build, backend tests and CI.
+- **Geography:** India.
+- **Primary focus:** Consumer AI-native products — AI is central to the product experience or core value proposition.
+- **Stage:** Seed to Series A is the priority range.
+- **Areas to investigate:** Personal finance, education, health and wellness, commerce, companions, and personal AI agents.
+- **Research standard:** Separate reported claims from independently corroborated evidence. A funding headline or article mention is a lead, not investment conviction.
 
-## Current implementation snapshot
+The current database also contains adjacent AI and non-consumer companies. These can be useful for market context and comparisons; their presence does not change the primary mandate.
 
-Last checked: 27 December 2026 (IST).
+## Research workflow
 
-- 18 public application tables are present in Supabase; row-level security is enabled across the application tables, and direct browser table access is revoked.
-- The Airtable migration archived 92 original records and created a 92-row source-record crosswalk. The original Airtable base and its automation remain untouched.
-- Current database snapshot: 34 startup profiles, 66 founders, 77 evidence records, 170 public signal records and 8 historical scores.
-- Historical imported scores are evidence-incomplete and must not be treated as current investment opinions.
-- The public recruiter experience exposes four destinations: Overview, Discover, Startup Radar and Research Reports. Internal research and operating modules are not shown in the public viewer.
-- The public API returns only explicit company/article fields and completed reports. It accepts GET requests only; no raw table access or write operations are exposed.
-- Private/admin API routes and paid OpenAI research still check the active `public.app_members` allowlist server-side.
+The workspace is organised around a simple sequence:
 
-## Public signal collection
+1. **Discover** — collect public startup and ecosystem coverage from selected sources.
+2. **Verify** — resolve company mentions and inspect the underlying article, quote and source.
+3. **Assess** — review the company profile, business model, product, traction, risks and available evidence.
+4. **Decide** — explicitly record Meet, Watch or Pass with a rationale and next milestone.
+5. **Track** — revisit new evidence and changes over time.
 
-The scheduled collector reads public RSS/Atom feeds from:
+A company is not automatically a Meet, Watch or Pass because it appears in the database. The dashboard and shortlist count only decisions that have actually been saved.
 
-1. Inc42
-2. YourStory
-3. Entrackr
-4. ET Entrepreneur — AI
-5. ET Entrepreneur — Startups
-6. ET Entrepreneur — Funding
+## Product areas
 
-The collector parses RSS and Atom, applies a 14-day recency filter, deduplicates article URLs, applies a keyword relevance/noise gate and records a run audit trail. Its latest recorded smoke test completed all six feeds without feed errors; the database contained 170 signal records at the snapshot above.
+- **Investment brief** — investment mandate, recorded decisions and recent ecosystem developments.
+- **Discover** — deduplicated source items and a triage queue for potential company matches.
+- **Radar** — searchable company universe with stage, location, mandate-fit and evidence-confidence context.
+- **Investment decisions** — saved Meet, Watch and Pass decisions, rationale and next evidence milestone.
+- **Graveyard** — historical company outcomes and lessons that can inform screening.
 
-Articles are **unverified signals**, not confirmed company facts. The collector does not create canonical startups, promote companies or assign investment scores automatically. A researcher must review each signal before adding a company to Startup Radar.
+Company profiles bring together the company description, product and problem, target customer, business model, traction signals, founders, risks, research reports and source-linked evidence where available.
 
-## AI research workflow
+## Data and evidence status
 
-The deployed `startup-research` Edge Function remains private:
+The database snapshot audited on **30 December 2026** contained:
 
-1. Validates the Supabase Auth bearer session and active workspace allowlist.
-2. Loads the selected public signal and attempts to extract its public article text.
-3. Calls the OpenAI Responses API using `gpt-6-luna` and the built-in live `web_search` tool.
-4. Uses strict JSON-schema output for the startup screening report and limits each report to three web-search tool calls.
-5. Retains only URLs returned by OpenAI search citations/source metadata and marks unsupported claims Unverified.
-6. Saves provider usage, search-call count and an estimated cost alongside the report for human review.
+- 40 company profiles.
+- 206 collected source items.
+- 12 companies tagged Consumer + AI.
+- Research-confidence distribution: 4 High, 16 Medium and 20 Low.
+- 23 company profiles without a populated investment thesis.
+- 6 company profiles without a website field.
 
-### AI configuration
+These are database completeness indicators, not proof that every underlying claim is correct. Evidence records can include company-reported and media-reported claims; confidence and provenance should be reviewed before relying on them.
 
-Set this server-side Supabase Edge Function secret:
+The source collector marks article extraction as complete when the extraction step finishes. That status does **not** mean a company match, funding claim or article interpretation has been independently verified.
 
-- `OPENAI_API_KEY`
+## Research engine and cost controls
 
-Optional model override:
+AI-assisted research is implemented as a Supabase Edge Function using the OpenAI Responses API. It is designed to produce a structured first-pass company brief with supporting web sources for human review.
 
-- `OPENAI_MODEL` (defaults to `gpt-6-luna`)
+Cost and abuse controls currently include:
+- A seven-day cache for completed reports on the same company/source.
+- Per-client daily limits and a small global anonymous daily allowance.
+- A maximum of one web-search tool call per report.
+- Low search context and a capped output length.
 
-Add these under Supabase Dashboard → Edge Functions → Secrets. Never put the OpenAI key in Vercel environment variables, frontend `VITE_*` variables, GitHub, or client-side code.
+**Validation status:** historical research attempts in the database had failed before the latest cost-control deployment. A successful end-to-end report using the current configuration has not yet been confirmed. Treat AI research as experimental until a generated report, its citations and its usage metadata have been inspected.
 
-The OpenAI Responses API uses live web search and strict structured outputs. Search is limited to three tool calls per report. The function stores token usage, search-call count and an estimated cost with each completed report. Deployment alone is not proof of a working provider call; complete one end-to-end test after adding the API key and inspect its saved citations and usage metadata.
+The frontend does not contain an OpenAI API key. Provider credentials must remain in Supabase Edge Function secrets and must never be committed to the repository or exposed through `VITE_*` variables.
 
-## Scheduled jobs and deployed functions
+## Architecture
 
-Supabase Cron runs the discovery collector daily at 09:00 IST (03:30 UTC).
+- **Frontend:** React 18, TypeScript and Vite.
+- **Hosting:** Vercel.
+- **Database and server functions:** Supabase PostgreSQL and Edge Functions.
+- **Discovery:** scheduled RSS/Atom collection from public startup and business publications.
+- **AI research:** OpenAI Responses API, called server-side by the research function.
+- **Local development API:** FastAPI and SQLAlchemy in `backend/`.
+- **CI:** GitHub Actions.
 
-Last inspected Edge Function versions:
+### Repository layout
 
-| Function | Version | Purpose |
-|---|---:|---|
-| `startup-api` | 9 | Public read-only demo API plus authenticated private operations |
-| `daily-discovery` | 10 | Scheduled public-signal collection |
-| `startup-research` | 13 | Protected OpenAI live-web research and evidence-backed report saving |
+- `frontend/` — React application, workspace components and styles.
+- `backend/` — local FastAPI API and supporting modules.
+- `supabase/migrations/` — database schema migrations.
+- `supabase/functions/startup-api/` — application API routes.
+- `supabase/functions/daily-discovery/` — scheduled public-source collector.
+- `supabase/functions/startup-research/` — protected AI research workflow.
+- `docs/` — architecture and migration documentation.
+- `.github/workflows/` — automated checks.
 
-All three functions were active at the last inspection. The Edge Function gateway has JWT verification disabled. `startup-api` exposes a small, explicit public GET-only route set before its member check; all private routes and `startup-research` continue to validate authenticated workspace membership.
+## Public workspace behaviour
 
-## Deployment and checks
+The production workspace can be opened without creating an account. Saved views and Radar pins are stored in the current browser. Decision and discovery actions use workspace-scoped API routes; they should not be mistaken for a private investment committee record or a globally shared analyst account.
 
-- Frontend host: Vercel project `startup-intelligence-lab`.
-- Production domain: https://startup-intelligence-lab.vercel.app
-- GitHub repository: https://github.com/Anoop2904/startup-intelligence-lab
-- Deployments are created from the GitHub `main` branch.
-- Latest checked deployment for commit `31ec360b1e53c99d0c49c2edcc4251fa4ce1668f` was READY.
-- Latest checked GitHub Actions CI run for that commit passed both frontend production build and backend tests.
-
-## Public recruiter access
-
-The production frontend is designed to open directly from the Vercel link. Recruiters do not need to enter an email, request an OTP or create an account. The public viewer is read-only and exposes only the Overview, Discover, Startup Radar and Research Reports views. The public API uses explicit field allowlists and returns completed reports only.
-
-Paid AI research, writes, lead creation, workspace membership details and operating/admin modules remain protected. This prevents a public visitor from consuming OpenAI credits or changing research records. A public demo visit does not send an authentication email.
-
-The owner-only workspace is available at `https://startup-intelligence-lab.vercel.app/?workspace=private`. This route loads the existing passwordless sign-in and private research controls only when explicitly opened. Do not send the private route to recruiters.
+Do not enter confidential deal information or sensitive personal data into the public workspace.
 
 ## Local development
 
-### Backend (optional local API)
-
-1. Create and activate a Python virtual environment in `backend/`.
-2. Install dependencies with `pip install -r requirements.txt`.
-3. Copy `backend/.env.example` to `backend/.env` and set server-side variables.
-4. Run `uvicorn app.main:app --reload` from `backend/`.
-
-Use the Supabase session pooler connection string with SSL required. Never commit the database password.
-
 ### Frontend
 
-1. Run `npm install` in `frontend/`.
+1. Install dependencies from `frontend/`:
+   ```bash
+   npm install
+   ```
 2. Copy `frontend/.env.example` to `frontend/.env`.
-3. Set `VITE_API_BASE_URL` to `http://localhost:8000` to use the local FastAPI service; otherwise the frontend uses the deployed Supabase Edge Function.
-4. Run `npm run dev`.
+3. Set the public Supabase URL and publishable key, or point `VITE_API_BASE_URL` to a local API.
+4. Start the development server:
+   ```bash
+   npm run dev
+   ```
 
-The Supabase URL and publishable key are public browser configuration. Never put a Supabase secret/service-role key or database password in frontend variables.
+### Backend (optional)
 
-## Data and research principles
+1. Create and activate a Python virtual environment in `backend/`.
+2. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. Copy `backend/.env.example` to `backend/.env` and configure the required server-side values.
+4. Run:
+   ```bash
+   uvicorn app.main:app --reload
+   ```
 
-1. Preserve source URLs, retrieval timestamps and evidence provenance for material claims.
-2. Distinguish company-reported statements from investor-reported, media-reported and independently corroborated claims.
-3. Preserve conflicting evidence instead of silently selecting one source.
-4. Do not assign scores when evidence is insufficient; imported historical scores remain evidence-incomplete.
-5. Keep mandate fit separate from investment quality.
-6. Treat research outputs as first-pass diligence, not investment advice or autonomous investment decisions.
-7. Keep Airtable intact until the independent application and research workflow have been validated and cutover is explicitly approved.
+Never commit database passwords, Supabase secret/service-role keys or OpenAI API keys.
 
-See `docs/ARCHITECTURE.md` and `docs/MIGRATION_PLAN.md`.
+## Research principles
+
+1. Preserve source URLs, publication dates and retrieval timestamps for material claims.
+2. Label company-reported, investor-reported, media-reported and independently corroborated claims distinctly.
+3. Preserve conflicting evidence rather than silently choosing one version.
+4. Do not present missing information as a negative fact.
+5. Do not assign investment conviction when evidence is insufficient.
+6. Keep mandate fit separate from company quality.
+7. Treat AI-generated research as a starting point for human diligence, not as an autonomous investment decision.
