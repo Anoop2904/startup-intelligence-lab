@@ -206,6 +206,19 @@ function extractFundingSnippet(raw: unknown): string {
   return '';
 }
 
+function formatReportedRound(company: Row): string {
+  const amount = Number(company.funding_round_amount_reported);
+  const currency = cleanText(company.funding_round_currency, '');
+  if (!Number.isFinite(amount) || amount <= 0 || !currency) return '';
+  const formatted = currency === 'INR'
+    ? '₹' + (amount >= 10000000 ? (amount / 10000000).toFixed(amount % 10000000 === 0 ? 0 : 1) + ' Cr' : amount >= 100000 ? (amount / 100000).toFixed(1) + ' L' : amount.toLocaleString('en-IN'))
+    : currency + ' ' + amount.toLocaleString('en-US');
+  const round = cleanText(company.funding_round_type, 'Funding round');
+  const date = cleanText(company.funding_source_date, '');
+  const dateLabel = date ? new Date(date + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '';
+  return [formatted, round, dateLabel].filter(Boolean).join(' · ');
+}
+
 function formatStageFunding(company: Row): string {
   const rawStage = cleanText(company.stage, '');
   const stage = rawStage
@@ -2011,6 +2024,157 @@ export default function RedesignedWorkspace() {
             <section>
               <h3>Traction &amp; Funding Evidence</h3>
               <p>{cleanText(reportContent.traction || companyRecord.traction_signals || companyRecord.funding_stage_verified)}</p>
+              {formatReportedRound(companyRecord) && (
+                <p><b>Latest disclosed round:</b> {formatReportedRound(companyRecord)}</p>
+              )}
+              {!formatReportedRound(companyRecord) && Number(companyRecord.funding_total_reported_usd) > 0 && (
+                <p><b>Historical cumulative funding (Inc42, USD):</b> {'
+            <section>
+              <h3>Founders</h3>
+              {companyFounders.length > 0 ? companyFounders.map((founder, idx) => (
+                <div className="sil-founder" key={String(founder.id || idx)}>
+                  <b>{cleanText(founder.name)}</b>
+                  <span>{cleanText(founder.role, 'Founder')}</span>
+                  {typeof founder.profile_url === 'string' && /^https?:\/\//i.test(founder.profile_url) && (
+                    <a href={founder.profile_url} target="_blank" rel="noreferrer"><Linkedin size={11}/> Public profile</a>
+                  )}
+                  {typeof founder.public_email === 'string' && founder.public_email.includes('@') && (
+                    <a href={`mailto:${founder.public_email}`}>{founder.public_email}</a>
+                  )}
+                  {typeof founder.contact_url === 'string' && /^https?:\/\//i.test(founder.contact_url) && (
+                    <a href={founder.contact_url} target="_blank" rel="noreferrer">Contact route <ExternalLink size={10}/></a>
+                  )}
+                  {founder.contact_confidence ? <small>Contact source: {cleanText(founder.contact_confidence)}</small> : null}
+                </div>
+              )) : <p>{cleanText(reportContent.founders || companyRecord.founder_background)}</p>}
+            </section>
+          </div>
+
+          {companyReport?.status === 'completed' && <section className="sil-research-report-card">
+            <div className="sil-research-report-head">
+              <div><h3>AI-assisted research brief</h3><p>{reportIsHumanReviewed ? 'Analyst-reviewed report' : 'First-pass research draft · analyst verification required'} · {formatDate(companyReport.created_at)}</p></div>
+              <span>{researchCitations.length} cited sources</span>
+            </div>
+            <p>{cleanText(reportContent.investment_thesis || reportContent.description, 'The report did not return a usable investment thesis.')}</p>
+            <div className="sil-research-report-grid">
+              <div><b>Market opportunity</b><span>{cleanText(reportContent.market_opportunity, 'Not assessed in this report.')}</span></div>
+              <div><b>Funding context</b><span>{cleanText(reportContent.funding_summary, 'Not verified in this report.')}</span></div>
+              <div><b>Research confidence</b><span>{cleanText(reportContent.research_confidence, 'Not stated')}</span></div>
+              <div><b>Identity resolution</b><span>{cleanText(reportContent.company_identity_status, 'Not stated')}</span></div>
+            </div>
+            {researchCitations.length > 0 && <div className="sil-research-citation-list">
+              {researchCitations.slice(0, 8).map((citation, idx) => <a key={String(citation.url)} href={String(citation.url)} target="_blank" rel="noreferrer">{cleanText(citation.title, `Source ${idx + 1}`)} <ExternalLink size={10}/></a>)}
+            </div>}
+            <small>AI-generated findings are research leads. Verify material claims against original sources before making an investment decision.</small>
+          </section>}
+
+          <label className="sil-rationale-field">
+            Partner note ({humanDecision(activeDecision?.decision)})
+            <textarea
+              value={decisionRationale}
+              onChange={event => setDecisionRationale(event.target.value)}
+              placeholder="Capture your conviction or key diligence trigger…"
+            />
+          </label>
+
+          <div className="sil-drawer-card">
+            <div className="sil-evidence-heading">
+              <div><h3>Claim-Level Evidence ({companyEvidence.length})</h3><p>{highEvidenceCount} high · {mediumEvidenceCount} medium · {unverifiedEvidenceCount} unverified / low · {companyReportedCount} company-reported</p></div>
+              <span>{sourcedEvidenceCount} source-linked</span>
+            </div>
+            {companyEvidence.length === 0 && <p style={{ margin: 0, color: 'var(--text-2)', fontSize: '12px' }}>No source claims linked yet.</p>}
+            {companyEvidence.map((item, idx) => (
+              <article className="sil-evidence-row" key={String(item.id || idx)}>
+                <p>{cleanText(item.claim)}</p>
+                <div>
+                  <span>{item.company_reported ? 'Company-reported' : cleanText(item.source_type, 'Third-party')}</span>
+                  <span>{cleanText(item.confidence, 'Unverified')}</span>
+                  <span>Captured {formatDate(item.retrieved_at)}</span>
+                </div>
+                {typeof item.notes === 'string' && item.notes.trim() && <small className="sil-evidence-note">{item.notes}</small>}
+                {typeof item.source_url === 'string' && /^https?:\/\//i.test(item.source_url) && (
+                  <a href={item.source_url} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={11}/></a>
+                )}
+              </article>
+            ))}
+          </div>
+
+          <section className="sil-analyst-editor-entry">
+            <div>
+              <b>Analyst Review</b>
+              <p>Publish an evidence-backed report with verified score dimensions.</p>
+            </div>
+            <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={() => session ? openEditor() : setSigninOpen(true)}>
+              <FileText size={13}/> {session ? 'Write report' : 'Analyst sign in'}
+            </button>
+          </section>
+
+          {editorOpen && editor && <form className="sil-editor-panel" onSubmit={publishManualReport}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontFamily: 'var(--serif)', fontSize: '20px' }}>Publish Analyst Report</h3>
+              <button type="button" className="sil-icon-button" onClick={() => setEditorOpen(false)}><X size={16}/></button>
+            </div>
+            <label>One-line summary<textarea rows={2} value={editor.oneLiner} onChange={e => updateEditor('oneLiner', e.target.value)}/></label>
+            <div className="sil-editor-two-col">
+              <label>Decision<select required value={editor.recommendation} onChange={e => updateEditor('recommendation', e.target.value as ManualEditor['recommendation'])}><option value="">Select a decision</option><option>Meet</option><option>Watch</option><option>Pass</option></select></label>
+              <label>Confidence<select value={editor.confidence} onChange={e => updateEditor('confidence', e.target.value as ManualEditor['confidence'])}><option>High</option><option>Medium</option><option>Low</option><option>Insufficient</option></select></label>
+            </div>
+            <label>Decision rationale<textarea required rows={2} value={editor.decisionReason} onChange={e => updateEditor('decisionReason', e.target.value)}/></label>
+            <label>Why now<textarea rows={2} value={editor.whyNow} onChange={e => updateEditor('whyNow', e.target.value)}/></label>
+            <label>Biggest risk<textarea rows={2} value={editor.biggestRisk} onChange={e => updateEditor('biggestRisk', e.target.value)}/></label>
+            <label>Questions for founder<textarea rows={2} value={editor.founderQuestions} onChange={e => updateEditor('founderQuestions', e.target.value)} placeholder="One question per line"/></label>
+            {editor.scores.map((line, index) => (
+              <div className="sil-editor-score-line" key={line.key}>
+                <div><b>{line.label}</b><span style={{ display: 'block', fontSize: '10px', color: 'var(--text-2)' }}>Weight {line.weight}</span></div>
+                <label>Pts<input type="number" min="0" max={line.weight} step="0.5" value={line.score} onChange={e => updateScoreLine(index, 'score', e.target.value)}/></label>
+                <label>Evidence<input value={line.evidence} onChange={e => updateScoreLine(index, 'evidence', e.target.value)}/></label>
+                <label>Source URL<input type="url" value={line.sourceUrl} onChange={e => updateScoreLine(index, 'sourceUrl', e.target.value)}/></label>
+              </div>
+            ))}
+            <label className="sil-review-confirm">
+              <input type="checkbox" checked={editor.sourcesReviewed} onChange={e => updateEditor('sourcesReviewed', e.target.checked)}/>
+              I have reviewed the cited sources.
+            </label>
+            <div className="sil-editor-footer">
+              <button type="button" className="sil-button sil-button-secondary" onClick={() => setEditorOpen(false)}>Cancel</button>
+              <button type="submit" className="sil-button sil-button-primary" disabled={publishingReport}>
+                {publishingReport ? 'Publishing…' : 'Publish reviewed report'}
+              </button>
+            </div>
+          </form>}
+        </>}
+      </aside>
+    </div>}
+
+    {signinOpen && <div className="sil-modal-overlay" onClick={() => setSigninOpen(false)}>
+      <section className="sil-signin-modal" role="dialog" aria-modal="true" aria-label="Analyst sign in" onClick={e => e.stopPropagation()}>
+        <button type="button" className="sil-icon-button sil-modal-close" onClick={() => setSigninOpen(false)} aria-label="Close"><X size={16}/></button>
+        <h2>Analyst sign in</h2>
+        <p>Sign in with your authorised workspace email to publish reviewed reports.</p>
+        <form onSubmit={sendSignInLink}>
+          <label>Email address<input required type="email" value={signinEmail} onChange={e => setSigninEmail(e.target.value)} placeholder="you@company.com"/></label>
+          <button type="submit" className="sil-button sil-button-primary" disabled={signinSending}>
+            {signinSending ? 'Sending link…' : 'Send sign-in link'} <ArrowRight size={14}/>
+          </button>
+        </form>
+        {signinMessage && <div className="sil-signin-message">{signinMessage}</div>}
+      </section>
+    </div>}
+
+    {toast && <div className="sil-toast" role="status"><Check size={14}/> {toast}</div>}
+  </div>;
+}
+ + Number(companyRecord.funding_total_reported_usd).toLocaleString('en-US')}</p>
+              )}
+              {typeof companyRecord.funding_investors_reported === 'string' && companyRecord.funding_investors_reported && (
+                <p><b>Reported investors:</b> {companyRecord.funding_investors_reported}</p>
+              )}
+              {typeof companyRecord.funding_data_note === 'string' && companyRecord.funding_data_note && (
+                <small>{companyRecord.funding_data_note}</small>
+              )}
+              {typeof companyRecord.funding_source_url === 'string' && /^https?:\/\//i.test(companyRecord.funding_source_url) && (
+                <p><a href={companyRecord.funding_source_url} target="_blank" rel="noreferrer">Funding source <ExternalLink size={10}/></a></p>
+              )}
             </section>
             <section>
               <h3>Founders</h3>
