@@ -2026,3 +2026,17 @@ a { color: var(--accent); }
 .sil-traction-metric small,.sil-traction-empty { display:block; color:var(--text-2); font-size:10.5px; line-height:1.55; }
 .sil-traction-metric a { display:inline-flex; align-items:center; gap:4px; margin-top:5px; color:var(--accent); font-size:10.5px; font-weight:600; }
 .sil-funding-subheading { margin-top:17px !important; padding-top:13px; border-top:1px solid var(--border-subtle); }
+
+
+/* Content-only refinements: preserve the existing editorial visual system. */
+.sil-triage-detail h2 {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.sil-home-company-card .sil-home-evidence small {
+  display: block;
+  line-height: 1.45;
+  white-space: normal;
+}
