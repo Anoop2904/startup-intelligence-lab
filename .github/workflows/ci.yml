@@ -41,5 +41,7 @@ jobs:
           deno-version: v2.x
       - name: Type-check public and private startup API routes
         run: deno check supabase/functions/startup-api/index.ts
+      - name: Test company identity and investment screening logic
+        run: deno test supabase/functions/startup-api/logic.test.ts
       - name: Type-check protected startup research function
         run: deno check supabase/functions/startup-research/index.ts
