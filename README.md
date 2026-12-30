@@ -33,7 +33,7 @@ A company is not automatically a Meet, Watch or Pass because it appears in the d
 
 ## Product areas
 
-- **This week** — investment mandate, recorded decisions and recent ecosystem developments.
+- **Investment brief** — investment mandate, recorded decisions and recent ecosystem developments.
 - **Discover** — deduplicated source items and a triage queue for potential company matches.
 - **Radar** — searchable company universe with stage, location, mandate-fit and evidence-confidence context.
 - **Investment decisions** — saved Meet, Watch and Pass decisions, rationale and next evidence milestone.
