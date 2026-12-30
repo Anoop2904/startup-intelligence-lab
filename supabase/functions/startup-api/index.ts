@@ -1296,16 +1296,25 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const startupIdMatch = path.match(/^\/api\/startups\/([0-9a-f-]{36})$/i);
   if (req.method === "GET" && startupIdMatch) {
-    const { data, error } = await admin.from("startups")
-      .select("*,founders(*),evidence(*),startup_scores(*)")
-      .eq("id", startupIdMatch[1])
-      .maybeSingle();
-    if (error) return response({ detail: "Unable to load startup profile." }, 503);
+    const [companyResult, tractionResult] = await Promise.all([
+      admin.from("startups")
+        .select("*,founders(*),evidence(*),startup_scores(*)")
+        .eq("id", startupIdMatch[1])
+        .maybeSingle(),
+      admin.from("traction_metrics")
+        .select("id,metric_name,metric_category,metric_value,metric_unit,metric_period,period_start,period_end,raw_claim,source_url,source_name,source_type,source_confidence,company_reported,verification_status,observed_at,verified_at,notes")
+        .eq("startup_id", startupIdMatch[1])
+        .order("created_at", { ascending: false })
+        .limit(100),
+    ]);
+    if (companyResult.error || tractionResult.error) return response({ detail: "Unable to load the complete startup intelligence profile." }, 503);
+    const data = companyResult.data;
     if (!data) return response({ detail: "Startup not found." }, 404);
     return response({
       startup: (({ founders: _f, evidence: _e, startup_scores: _s, ...startup }) => startup)(data),
       founders: data.founders ?? [],
       evidence: data.evidence ?? [],
+      traction_metrics: tractionResult.data ?? [],
       scores: (data.startup_scores ?? []).sort((a: { scored_at: string }, b: { scored_at: string }) => b.scored_at.localeCompare(a.scored_at)),
     });
   }
