@@ -353,30 +353,89 @@ function escapeRegex(value: string): string {
 
 function decodeHeadlineText(raw: string): string {
   return raw
-    .replace(/&amp;/g, '&')
-    .replace(/&#038;/g, '&')
-    .replace(/&#8217;|&#x2019;/g, '’')
-    .replace(/&#8216;|&#x2018;/g, '‘')
-    .replace(/&#8220;|&#x201C;/g, '“')
-    .replace(/&#8221;|&#x201D;/g, '”')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;|&#038;/gi, '&')
+    .replace(/&#8217;|&#x2019;/gi, '’')
+    .replace(/&#8216;|&#x2018;/gi, '‘')
+    .replace(/&#8220;|&#x201C;/gi, '“')
+    .replace(/&#8221;|&#x201D;/gi, '”')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
-function extractLeadCompanyFromHeadline(rawHeadline: string): string {
-  let title = decodeHeadlineText(rawHeadline)
+function stripPublisherSuffix(text: string): string {
+  return text
+    .replace(/\s+[-–—|]\s+(?:Livemint|Education Times|Inc42|Entrackr|YourStory|The Economic Times|Economic Times|India Today|The Times of India|Times of India|Analytics India Magazine|ET Entrepreneur(?:\s+Funding)?|CXO Digitalpulse|NewsBytes|Onmanorama|Instagram|TechCrunch|Moneycontrol|Business Standard|Financial Express|Mint|NDTV|Forbes India)\s*$/i, '')
+    .replace(/\s{2,}(?:Livemint|Education Times|Inc42|Entrackr|YourStory|The Economic Times|India Today|The Times of India|Analytics India Magazine|ET Entrepreneur|CXO Digitalpulse|NewsBytes|Onmanorama|Instagram)\s*$/i, '')
+    .trim();
+}
+
+function cleanExtractedCompany(raw: string): string {
+  const candidate = raw.trim().replace(/[’']s$/i, '').replace(/[,:;.\-]+$/, '').trim();
+  if (candidate.length < 2 || candidate.length > 42) return '';
+  if (NOISE_CANDIDATE_RE.test(candidate)) return '';
+  if (/^(?:From|Mumbai|Meet|Some|India|Indian|Before|The|This|Months|Ranchi|Malayali|End|Startup|Daily|Weekly|Monthly|Fintech|AI|Tech)\b/i.test(candidate) && candidate.split(/\s+/).length > 2) {
+    return '';
+  }
+  return candidate;
+}
+
+function extractLeadCompanyFromHeadline(rawHeadline: string, rawSnippet = ''): string {
+  const baseHeadline = stripPublisherSuffix(decodeHeadlineText(rawHeadline));
+  let title = baseHeadline
     .replace(/^(?:exclusive|breaking|watch|report|update)\s*:\s*/i, '')
     .trim();
-  // Strip investor/backing tags like "Chiratae-Backed ", "Ant Group-backed ", "Microsoft-Backed "
-  title = title.replace(/^(?:[A-Z][A-Za-z0-9&.]*\s+){0,2}[A-Za-z0-9&.]+\s*-\s*[Bb]acked\s+/, '');
-  // Strip leading generic industry descriptors before the capitalized company name
+
+  // Pattern 1: "End Of The Road For Minus Zero, FarEye Files DRHP & More"
+  const roadMatch = title.match(/\b[Ee]nd\s+[Oo]f\s+[Tt]he\s+[Rr]oad\s+[Ff]or\s+([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*)?)(?:,\s*([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*)?)\s+(?:[Ff]iles|[Rr]aises|[Aa]cquires))?/);
+  if (roadMatch && roadMatch[1]) {
+    const first = cleanExtractedCompany(roadMatch[1]);
+    const second = roadMatch[2] ? cleanExtractedCompany(roadMatch[2]) : '';
+    if (first && second) return `${first} · ${second}`;
+    if (first) return first;
+  }
+
+  // Pattern 2: "Lessons from Hexalog and Xane AI"
+  const lessonsMatch = title.match(/\b[Ll]essons\s+[Ff]rom\s+([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*)?)(?:\s+(?:and|&)\s+([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*)?))?/);
+  if (lessonsMatch && lessonsMatch[1]) {
+    const first = cleanExtractedCompany(lessonsMatch[1]);
+    const second = lessonsMatch[2] ? cleanExtractedCompany(lessonsMatch[2]) : '';
+    if (first && second) return `${first} & ${second}`;
+    if (first) return first;
+  }
+
+  // Pattern 3: "... for [AI healthcare] startup Mantys"
+  const namedAfterNoun = title.match(/\b(?:healthcare\s+startup|infrastructure\s+startup|deeptech\s+startup|fintech\s+startup|edtech\s+startup|ai\s+startup|startup|platform|firm|company)\s+([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*){0,2}?)(?:\s*$|\s*[,:;]|\s+(?:is|in|raises|raised|bags|wins|files|plans|secures)\b)/);
+  if (namedAfterNoun && namedAfterNoun[1]) {
+    const candidate = cleanExtractedCompany(namedAfterNoun[1]);
+    if (candidate) return candidate;
+  }
+
+  // Strip multi-investor "-backed" prefixes like "Nexus Ventures, Qualcomm-backed " or "Chiratae-Backed "
+  title = title.replace(/^(?:[A-Z][A-Za-z0-9&.,'’\s-]{1,70})-[Bb]acked\s+/, '');
+  // Strip leading generic descriptors before the capitalized company name
   title = title.replace(/^(?:(?:[A-Z][a-z]+|[a-z]+)\s+){0,4}(?:startup|firm|platform|company|unicorn|major|provider|maker|developer|app|giant|infrastructure\s+firm|learning\s+platform)\s+(?=[A-Z])/, '');
-  const verbMatch = title.match(/^([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*){0,2}?)\s+(?:[Tt]o\s+(?:[Aa]cquire|[Rr]aise|[Ss]hut|[Ww]ind|[Ll]aunch|[Pp]artner|[Ff]ile|[Cc]lose)|[Aa]cquires?|[Aa]cquired|[Rr]aises?|[Rr]aised|[Ss]ecures?|[Bb]ags?|[Ff]iles?|[Ww]inds?\s+[Dd]own|[Ss]huts?\s+[Dd]own|[Cc]loses?|[Pp]lans?|[Ll]aunches?|[Uu]nveils?|[Pp]artners?|[Ss]urges?|[Vv]aluation|[Ss]ets?\s+[Ss]ights|[Ee]yes|[Rr]eceives?|[Hh]its|[Cc]rosses|[Tt]urns)\b/);
+  const verbMatch = title.match(/^([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*){0,2}?)\s+(?:[Tt]o\s+(?:[Aa]cquire|[Rr]aise|[Ss]hut|[Ww]ind|[Ll]aunch|[Pp]artner|[Ff]ile|[Cc]lose)|[Ss]et\s+[Tt]o\s+(?:[Rr]aise|[Aa]cquire|[Ff]ile|[Ll]aunch)|[Pp]arent\s+(?:[Pp]osts|[Rr]eports|[Rr]aises|[Pp]lans)|[Aa]cquires?|[Aa]cquired|[Rr]aises?|[Rr]aised|[Ss]ecures?|[Bb]ags?|[Ff]iles?|[Pp]osts?|[Ww]inds?\s+[Dd]own|[Ss]huts?\s+[Dd]own|[Cc]loses?|[Pp]lans?|[Ll]aunches?|[Uu]nveils?|[Pp]artners?|[Ss]urges?|[Vv]aluation|[Ss]ets?\s+[Ss]ights|[Ee]yes|[Rr]eceives?|[Hh]its|[Cc]rosses|[Tt]urns)\b/);
   if (verbMatch && verbMatch[1]) {
-    const candidate = verbMatch[1].trim().replace(/[’']s$/i, '');
-    if (candidate.length >= 2 && candidate.length <= 36 && !NOISE_CANDIDATE_RE.test(candidate)) {
-      return candidate;
+    const candidate = cleanExtractedCompany(verbMatch[1]);
+    if (candidate) return candidate;
+  }
+
+  // Fallback: inspect cleaned snippet for explicit "<descriptor> startup <Company>" or "<Company> is raising/files"
+  const snippet = decodeHeadlineText(rawSnippet);
+  if (snippet) {
+    const snipNamed = snippet.match(/\b(?:AI\s+infrastructure\s+startup|AI\s+startup|startup|unicorn|provider|company)\s+([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*){0,2}?)\s+(?:is|has|to|raises|raised|files|filed|approved|announced)\b/);
+    if (snipNamed && snipNamed[1]) {
+      const candidate = cleanExtractedCompany(snipNamed[1]);
+      if (candidate) return candidate;
+    }
+    const snipLead = snippet.match(/^([A-Z][A-Za-z0-9.&-]*(?:\s+[A-Z0-9][A-Za-z0-9.&-]*){0,2}?)\s+is\s+(?:in\s+the|winding\s+down|raising|planning|set\s+to)\b/);
+    if (snipLead && snipLead[1]) {
+      const candidate = cleanExtractedCompany(snipLead[1]);
+      if (candidate) return candidate;
     }
   }
+
   return '';
 }
 
@@ -647,8 +706,9 @@ function isNoiseMarketArticle(signal: Row): boolean {
 function isMarketReading(signal: Row): boolean {
   const cls = String(signal.article_classification || '');
   if (['market_analysis', 'not_startup_related'].includes(cls)) return true;
-  const text = (String(signal.source_type || '') + ' ' + String(signal.article_title || '')).toLowerCase();
-  return /(opinion|roundup|editorial|market reading|weekly recap|perspective|weekly funding)/.test(text);
+  const text = (String(signal.source_type || '') + ' ' + decodeHeadlineText(String(signal.article_title || ''))).toLowerCase();
+  return /(opinion|roundup|editorial|market reading|weekly recap|perspective|weekly funding)/.test(text)
+    || /\b(?:202[4-9]\s+review|corner\s+nearly|remains\s+flat|survey\s+finds|missing\s+link|five\s+shifts|indian\s+ai\s+raised|indian\s+startup\s+funding|valuations?\s+cool|vcs?\s+are\s+watching|wipe\s+away\s+millions\s+of\s+jobs|some\s+of\s+the\s+biggest\s+bets|defence\s+ai\s+and\s+the)\b/i.test(text);
 }
 
 function isLowSignalMarketHeadline(signal: Row): boolean {
@@ -678,23 +738,27 @@ function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: strin
     const candidates = investableMentions(signal);
     const candidateName = !matched && candidates.length >= 1 ? String(candidates[0].name) : '';
     const title = decodeHeadlineText(String(signal.article_title || ''));
-    const fp = storyFingerprint(title);
+    const snippet = decodeHeadlineText(String(signal.article_snippet || ''));
+    const headlineLead = !matched ? extractLeadCompanyFromHeadline(title, snippet) : '';
+    const fp = storyFingerprint(stripPublisherSuffix(title));
     const key = forQueue && matched
       ? 'company:' + String(matched.id)
-      : forQueue && candidateName
-        ? 'candidate:' + normaliseText(candidateName)
-        : 'story:' + fp;
+      : forQueue && headlineLead
+        ? 'lead:' + normaliseText(headlineLead)
+        : forQueue && candidateName
+          ? 'candidate:' + normaliseText(candidateName)
+          : 'story:' + fp;
 
-    const rawQuote = String(mentions[0]?.evidence_quote || signal.article_snippet || '').trim();
-    const quoteNorm = normaliseText(rawQuote);
-    const titleNorm = normaliseText(title);
+    const rawQuote = String(mentions[0]?.evidence_quote || snippet || '').trim();
+    const quoteNorm = normaliseText(stripPublisherSuffix(rawQuote));
+    const titleNorm = normaliseText(stripPublisherSuffix(title));
     const quote = rawQuote && quoteNorm !== titleNorm && !quoteNorm.startsWith(titleNorm) ? rawQuote : '';
     const article: SignalArticle = {
       id: String(signal.id || ''),
       title,
       url: String(signal.article_url || ''),
       sourceName: String(signal.source_name || 'Source'),
-      snippet: String(signal.article_snippet || ''),
+      snippet,
       publishedAt: formatDate(signal.published_at || signal.discovered_at),
       quote,
       mentions,
@@ -720,7 +784,7 @@ function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: strin
         headline: title,
         date: formatDate(signal.published_at || signal.discovered_at),
         timestamp: dateValue(signal),
-        eventType: classifyEventType(title + ' ' + String(signal.article_snippet || '')),
+        eventType: classifyEventType(title + ' ' + snippet),
         company: matched,
         candidateName,
         quote,
@@ -735,41 +799,52 @@ function buildSignalGroups(signals: Row[], companies: Row[], dismissedIds: strin
   return Array.from(groups.values()).sort((a, b) => b.timestamp - a.timestamp);
 }
 
-function investorTakeaway(group: DeduplicatedSignalGroup): string {
-  const company = group.company ? String(group.company.name || 'The company') : 'The company';
+function investorTakeaway(group: DeduplicatedSignalGroup, startupName = ''): string {
+  const company = startupName || (group.company ? String(group.company.name || 'The company') : 'The company');
   const event = group.eventType.toLowerCase();
   if (event === 'funding') return `${company}'s new capital extends its runway; the diligence question is whether customer demand and unit economics justify the round.`;
-  if (event === 'traction') return `Reported growth is a demand signal, not proof of durable product-market fit; verify paid cohorts, retention and revenue quality.`;
-  if (event === 'product launch') return `The launch expands the product surface; watch for repeat usage and paid adoption after initial attention fades.`;
-  if (event === 'hiring') return `The hiring move signals a capability build-out; test whether it translates into faster product delivery or customer expansion.`;
-  if (event === 'expansion') return `The expansion raises the execution bar; compare local acquisition costs, repeat demand and contribution margins.`;
-  if (event === 'm&a') return `The transaction may reshape distribution or competitive positioning; assess integration risk and strategic fit.`;
+  if (event === 'traction') return `Reported growth for ${company} is a demand signal, not proof of durable PMF; verify paid cohorts, retention and revenue quality.`;
+  if (event === 'product launch') return `The launch expands ${company}'s product surface; watch for repeat usage and paid adoption after initial attention fades.`;
+  if (event === 'hiring') return `The hiring move signals a capability build-out at ${company}; test whether it translates into faster delivery or customer expansion.`;
+  if (event === 'expansion') return `Expansion raises ${company}'s execution bar; compare local acquisition costs, repeat demand and contribution margins.`;
+  if (event === 'm&a') return `The transaction may reshape ${company}'s distribution or competitive positioning; assess integration risk and strategic fit.`;
   if (event === 'shutdown') return `The shutdown is a category caution signal; identify the failed assumption before underwriting similar models.`;
-  if (event === 'ipo / listing') return `The public filing opens unit-economics, revenue durability, and secondary-sale scrutiny across comparable Indian startups.`;
-  return `This update may change the company's competitive position; validate customer adoption and commercial impact before changing conviction.`;
+  if (event === 'ipo / listing') return `The public filing opens ${company}'s unit economics, revenue durability, and secondary-sale scrutiny across comparable Indian startups.`;
+  return `This update may change ${company}'s competitive position; validate customer adoption and commercial impact before changing conviction.`;
 }
 
-function storyCompanyTitle(group: DeduplicatedSignalGroup): string {
-  if (group.company) return cleanText(group.company.name);
-  const lead = extractLeadCompanyFromHeadline(group.headline);
+function resolveSignalStartupName(group: DeduplicatedSignalGroup, reports: Row[] = []): string {
+  if (group.company) return cleanText(group.company.name, '');
+  const lead = extractLeadCompanyFromHeadline(group.headline, group.primary.snippet);
   if (lead) return lead;
   if (group.candidateName) {
-    const cleaned = group.candidateName.replace(/^[A-Za-z0-9&.\s]+-[Bb]acked\s+/, '').trim();
+    const cleaned = group.candidateName.replace(/^[A-Za-z0-9&.\s,'’-]+-[Bb]acked\s+/i, '').trim();
     if (cleaned) return cleaned;
   }
-  return cleanText(group.eventType, 'Market update');
+  const completedReport = reports.find(r =>
+    String(r.status || '') === 'completed'
+    && r.company_name
+    && !/^company research$/i.test(String(r.company_name || '').trim())
+    && group.articles.some(art => art.id && art.id === String(r.source_item_id || '')),
+  );
+  if (completedReport) return cleanText(completedReport.company_name, '');
+  return '';
+}
+
+function storyCompanyTitle(group: DeduplicatedSignalGroup, reports: Row[] = []): string {
+  return resolveSignalStartupName(group, reports) || cleanText(group.eventType, 'Market update');
 }
 
 function storyContextSummary(group: DeduplicatedSignalGroup): string {
   const raw = decodeHeadlineText(String(group.primary.snippet || '').replace(/\s+/g, ' ').trim());
-  const headNorm = normaliseText(group.headline);
-  const rawNorm = normaliseText(raw);
+  const headNorm = normaliseText(stripPublisherSuffix(group.headline));
+  const rawNorm = normaliseText(stripPublisherSuffix(raw));
   if (raw.length >= 30 && rawNorm !== headNorm && !rawNorm.startsWith(headNorm)) {
-    const cleaned = raw.replace(/\.{3}|…$/g, '').trim();
+    const cleaned = stripPublisherSuffix(raw).replace(/\.{3}|…$/g, '').trim();
     if (cleaned.length <= 185) return cleaned;
     return cleaned.slice(0, 182).replace(/\s+\S*$/, '') + '…';
   }
-  return investorTakeaway(group);
+  return investorTakeaway(group, resolveSignalStartupName(group));
 }
 
 type GraveyardCategory = 'all' | 'Consumer' | 'Enterprise & AI' | 'Commerce' | 'Healthtech' | 'Mobility & Agri';
@@ -1044,14 +1119,15 @@ export default function RedesignedWorkspace() {
     });
   }, [companies, effectiveDecisions, signals]);
 
-  // Homepage market pulse: keep specific, actionable developments deduplicated by company so 5 distinct developments appear.
+  // Homepage market pulse: keep specific, actionable developments with a resolved startup name, deduplicated by company.
   const whatChangedGroups = useMemo(() => {
     const base = buildSignalGroups(signals, companies, dismissedSignalIds, false)
       .filter(group => !isNoiseMarketArticle(group.primary.raw))
-      .filter(group => !isMarketReading(group.primary.raw) && !isLowSignalMarketHeadline(group.primary.raw));
+      .filter(group => !isMarketReading(group.primary.raw) && !isLowSignalMarketHeadline(group.primary.raw))
+      .filter(group => Boolean(resolveSignalStartupName(group, reports)));
     const byCompany = new Map<string, DeduplicatedSignalGroup>();
     for (const group of base) {
-      const titleKey = normaliseText(storyCompanyTitle(group)) || group.key;
+      const titleKey = normaliseText(resolveSignalStartupName(group, reports)) || group.key;
       const existing = byCompany.get(titleKey);
       if (existing) {
         for (const art of group.articles) {
@@ -1065,7 +1141,7 @@ export default function RedesignedWorkspace() {
       if (byCompany.size >= 5) break;
     }
     return Array.from(byCompany.values());
-  }, [signals, companies, dismissedSignalIds]);
+  }, [signals, companies, dismissedSignalIds, reports]);
 
   const graveyardCounts = useMemo(() => {
     const counts: Record<GraveyardCategory, number> = {
@@ -1103,10 +1179,11 @@ export default function RedesignedWorkspace() {
     }).filter((item): item is { company: Row; pick: SpotlightPick; signal: Row | null; whyNow: string; risk: string } => Boolean(item));
   }, [companies, signals]);
 
-  // Discover Triage Queue (deduplicated startup signals)
+  // Discover Triage Queue (deduplicated startup signals with resolved startup names)
   const triageQueue = useMemo(
-    () => buildSignalGroups(signals, companies, dismissedSignalIds, true),
-    [signals, companies, dismissedSignalIds],
+    () => buildSignalGroups(signals, companies, dismissedSignalIds, true)
+      .filter(group => Boolean(resolveSignalStartupName(group, reports))),
+    [signals, companies, dismissedSignalIds, reports],
   );
 
   useEffect(() => {
@@ -1786,7 +1863,7 @@ export default function RedesignedWorkspace() {
             {whatChangedGroups.length > 0 && <div className="sil-home-stories">
               {whatChangedGroups.map(group => {
                 const sourceCount = new Set(group.articles.map(article => article.sourceName).filter(Boolean)).size;
-                const companyTitle = storyCompanyTitle(group);
+                const companyTitle = storyCompanyTitle(group, reports);
                 const context = storyContextSummary(group);
                 return (
                   <article className="sil-home-story" key={group.key}>
@@ -1866,11 +1943,7 @@ export default function RedesignedWorkspace() {
               <div className="sil-triage-list" role="listbox" aria-label="Deduplicated signals feed">
                 {triageQueue.map(group => {
                   const isActive = activeTriageItem?.key === group.key;
-                  const title = group.company
-                    ? cleanText(group.company.name)
-                    : (!isLowSignalMarketHeadline(group.primary.raw) && extractLeadCompanyFromHeadline(group.headline))
-                      || group.candidateName
-                      || concisePhrase(group.headline, 6);
+                  const title = resolveSignalStartupName(group, reports) || concisePhrase(group.headline, 6);
                   return (
                     <button
                       type="button"
@@ -1891,15 +1964,14 @@ export default function RedesignedWorkspace() {
 
               {activeTriageItem && (() => {
                 const isRoundupHeadline = isLowSignalMarketHeadline(activeTriageItem.primary.raw);
-                const detailCompanyTitle = activeTriageItem.company
-                  ? cleanText(activeTriageItem.company.name)
-                  : !isRoundupHeadline
-                    ? (extractLeadCompanyFromHeadline(activeTriageItem.headline) || activeTriageItem.candidateName || '')
-                    : '';
-                const cleanedSnippet = cleanText(activeTriageItem.primary.snippet, '').replace(/\s+/g, ' ').trim();
+                const detailCompanyTitle = resolveSignalStartupName(activeTriageItem, reports);
+                const cleanedSnippet = stripPublisherSuffix(decodeHeadlineText(cleanText(activeTriageItem.primary.snippet, '')));
+                const headNorm = normaliseText(stripPublisherSuffix(activeTriageItem.headline));
+                const snipNorm = normaliseText(cleanedSnippet);
                 const showSnippet = Boolean(cleanedSnippet)
-                  && normaliseText(cleanedSnippet) !== normaliseText(activeTriageItem.headline)
-                  && !normaliseText(cleanedSnippet).startsWith(normaliseText(activeTriageItem.headline));
+                  && cleanedSnippet.length >= 25
+                  && snipNorm !== headNorm
+                  && !snipNorm.startsWith(headNorm);
                 const primaryId = activeTriageItem.primary.id;
                 const savedMatchingReport = reports.find(r =>
                   String(r.status || '') === 'completed'
@@ -1944,7 +2016,7 @@ export default function RedesignedWorkspace() {
                       )}
                       <div className="sil-signal-context-block">
                         <b>Investor Takeaway</b>
-                        <p>{investorTakeaway(activeTriageItem)}</p>
+                        <p>{investorTakeaway(activeTriageItem, detailCompanyTitle)}</p>
                       </div>
                     </div>
 
@@ -2081,8 +2153,8 @@ export default function RedesignedWorkspace() {
                   <span>{cleanText(item.source_name)}</span>
                   <span>{formatDate(item.published_at || item.discovered_at)}</span>
                 </div>
-                <h3>{cleanText(item.article_title)}</h3>
-                <p>{cleanText(item.article_snippet, 'Ecosystem commentary and sector briefing.')}</p>
+                <h3>{decodeHeadlineText(cleanText(item.article_title))}</h3>
+                <p>{decodeHeadlineText(cleanText(item.article_snippet, 'Ecosystem commentary and sector briefing.'))}</p>
                 {typeof item.article_url === 'string' && item.article_url.startsWith('http') && (
                   <a href={item.article_url} target="_blank" rel="noreferrer" className="sil-source-link">
                     Read piece <ArrowUpRight size={13}/>
