@@ -807,7 +807,7 @@ function investorTakeaway(group: DeduplicatedSignalGroup, startupName = ''): str
   if (event === 'product launch') return `The launch expands ${company}'s product surface; watch for repeat usage and paid adoption after initial attention fades.`;
   if (event === 'hiring') return `The hiring move signals a capability build-out at ${company}; test whether it translates into faster delivery or customer expansion.`;
   if (event === 'expansion') return `Expansion raises ${company}'s execution bar; compare local acquisition costs, repeat demand and contribution margins.`;
-  if (event === 'm&a') return `The transaction may reshape ${company}'s distribution or competitive positioning; assess integration risk and strategic fit.`;
+  if (event === 'm&a') return 'The transaction may reshape distribution or competitive positioning; assess integration risk and strategic fit.';
   if (event === 'shutdown') return `The shutdown is a category caution signal; identify the failed assumption before underwriting similar models.`;
   if (event === 'ipo / listing') return `The public filing opens ${company}'s unit economics, revenue durability, and secondary-sale scrutiny across comparable Indian startups.`;
   return `This update may change ${company}'s competitive position; validate customer adoption and commercial impact before changing conviction.`;
@@ -1156,12 +1156,16 @@ export default function RedesignedWorkspace() {
     return counts;
   }, [graveyard]);
 
-  const filteredGraveyard = useMemo(
-    () => graveyardSectorFilter === 'all'
-      ? graveyard
-      : graveyard.filter(item => graveyardCategory(item) === graveyardSectorFilter),
-    [graveyard, graveyardSectorFilter],
-  );
+  const filteredGraveyard = useMemo(() => {
+    const items = graveyardSectorFilter === 'all'
+      ? [...graveyard]
+      : graveyard.filter(item => graveyardCategory(item) === graveyardSectorFilter);
+    // Put AI-native post-mortems first so the default view reflects this workspace's AI-investing remit.
+    return items.sort((a, b) => {
+      const aiRank = (item: Row) => String(item.sector || '').toLowerCase().includes('ai') ? 0 : 1;
+      return aiRank(a) - aiRank(b) || String(a.company_name || '').localeCompare(String(b.company_name || ''));
+    });
+  }, [graveyard, graveyardSectorFilter]);
 
   // Thesis Spotlight (6 curated high-conviction startups for floating horizontal window)
   const attentionCards = useMemo(() => {
