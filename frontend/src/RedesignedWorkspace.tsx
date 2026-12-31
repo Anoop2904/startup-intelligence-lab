@@ -885,6 +885,9 @@ export default function RedesignedWorkspace() {
 
   // Drawer & editor
   const [researchingSignalId, setResearchingSignalId] = useState('');
+  const [signalBriefs, setSignalBriefs] = useState<Record<string, Row>>({});
+  const [openSignalBriefIds, setOpenSignalBriefIds] = useState<Record<string, boolean>>({});
+  const [signalResearchError, setSignalResearchError] = useState('');
   const [savingDecision, setSavingDecision] = useState(false);
   const [selectedCompany, setSelectedCompany] = useState<Row | null>(null);
   const [companyDetail, setCompanyDetail] = useState<Row | null>(null);
@@ -1315,20 +1318,36 @@ export default function RedesignedWorkspace() {
     setToast('Signal triaged and cleared from queue.');
   }
 
-  async function researchSignal(signal: Row) {
-    if (!supabase) return;
+  async function researchSignal(signal: Row, forceRefresh = false) {
     const id = String(signal.id || '');
     if (!id) return;
     setResearchingSignalId(id);
+    setSignalResearchError('');
     setError('');
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke('startup-research', { body: { source_item_id: id } });
-      if (invokeError) throw new Error(invokeError.message || 'Research could not be started.');
-      if (!data?.report) throw new Error(data?.detail || 'The research engine returned no report.');
-      setToast('Draft research brief generated.');
+      const response = await fetch(API_BASE + '/functions/v1/startup-research', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabasePublishableKey,
+          ...(session?.access_token ? { Authorization: 'Bearer ' + session.access_token } : {}),
+        },
+        body: JSON.stringify({ source_item_id: id, force_refresh: forceRefresh }),
+      });
+      const payload = asRow(await response.json().catch(() => ({})));
+      if (!response.ok) {
+        throw new Error(String(payload.detail || 'Research could not be completed. Please try again.'));
+      }
+      if (!payload.report) {
+        throw new Error(String(payload.detail || 'The research engine returned no report.'));
+      }
+      setSignalBriefs(current => ({ ...current, [id]: payload }));
+      setOpenSignalBriefIds(current => ({ ...current, [id]: true }));
+      setToast(payload.cached ? 'Loaded saved AI research brief.' : 'AI research brief generated.');
       await loadWorkspace(false);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to research this signal.');
+      const message = reason instanceof Error ? reason.message : 'Unable to generate AI brief right now.';
+      setSignalResearchError(message);
     } finally {
       setResearchingSignalId('');
     }
@@ -1857,7 +1876,7 @@ export default function RedesignedWorkspace() {
                       type="button"
                       key={group.key}
                       className={'sil-triage-item ' + (isActive ? 'active' : '')}
-                      onClick={() => setSelectedTriageKey(group.key)}
+                      onClick={() => { setSelectedTriageKey(group.key); setSignalResearchError(''); }}
                     >
                       <div className="sil-triage-item-top">
                         <span>{group.date} · {group.articles.map(a => a.sourceName).join(', ')}</span>
@@ -1881,6 +1900,19 @@ export default function RedesignedWorkspace() {
                 const showSnippet = Boolean(cleanedSnippet)
                   && normaliseText(cleanedSnippet) !== normaliseText(activeTriageItem.headline)
                   && !normaliseText(cleanedSnippet).startsWith(normaliseText(activeTriageItem.headline));
+                const primaryId = activeTriageItem.primary.id;
+                const savedMatchingReport = reports.find(r =>
+                  String(r.status || '') === 'completed'
+                  && r.report
+                  && activeTriageItem.articles.some(art => art.id && art.id === String(r.source_item_id || '')),
+                );
+                const activeBriefPayload = signalBriefs[primaryId] || savedMatchingReport || null;
+                const isBriefOpen = Boolean(openSignalBriefIds[primaryId] && activeBriefPayload);
+                const briefReport = asRow(activeBriefPayload?.report);
+                const briefCitations = listOf(activeBriefPayload?.citations).filter(c => typeof c.url === 'string' && /^https?:\/\//i.test(c.url));
+                const briefRisks = Array.isArray(briefReport.key_risks) ? (briefReport.key_risks as unknown[]).map(r => cleanText(r)).filter(r => r !== '—').slice(0, 3) : [];
+                const briefQuestions = Array.isArray(briefReport.diligence_questions) ? (briefReport.diligence_questions as unknown[]).map(q => cleanText(q)).filter(q => q !== '—').slice(0, 3) : [];
+                const isResearchingThis = researchingSignalId === primaryId;
                 return (
                   <aside className="sil-triage-detail">
                     <div className="sil-triage-detail-header">
@@ -1940,24 +1972,102 @@ export default function RedesignedWorkspace() {
                     </div>
 
                     <div className="sil-triage-actions">
-                      <button type="button" className="sil-button sil-button-primary sil-button-small" onClick={() => promoteTriageGroup(activeTriageItem)}>
+                      <button
+                        type="button"
+                        className="sil-button sil-button-primary sil-button-small"
+                        onClick={() => {
+                          if (activeBriefPayload && !isBriefOpen) {
+                            setSignalResearchError('');
+                            setOpenSignalBriefIds(current => ({ ...current, [primaryId]: true }));
+                          } else {
+                            researchSignal(activeTriageItem.primary.raw, Boolean(activeBriefPayload));
+                          }
+                        }}
+                        disabled={isResearchingThis}
+                      >
+                        <Sparkles size={14}/> {isResearchingThis ? 'Generating AI Brief…' : isBriefOpen ? 'Refresh AI Brief' : 'AI Brief'}
+                      </button>
+                      <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={() => promoteTriageGroup(activeTriageItem)}>
                         <Plus size={14}/> {activeTriageItem.company ? 'Open Company Profile' : 'Track Signal'}
                       </button>
                       <button type="button" className="sil-button sil-button-secondary sil-button-small" onClick={() => linkToExistingRadar(activeTriageItem)}>
                         <Link2 size={14}/> Find in Explore
                       </button>
-                      <button
-                        type="button"
-                        className="sil-button sil-button-secondary sil-button-small"
-                        onClick={() => researchSignal(activeTriageItem.primary.raw)}
-                        disabled={researchingSignalId === activeTriageItem.primary.id}
-                      >
-                        <Sparkles size={14}/> {researchingSignalId === activeTriageItem.primary.id ? 'Researching…' : 'AI Brief'}
-                      </button>
                       <button type="button" className="sil-button sil-button-quiet sil-button-small sil-triage-dismiss" onClick={() => dismissTriageGroup(activeTriageItem)}>
                         Dismiss
                       </button>
                     </div>
+
+                    {signalResearchError && (
+                      <div className="sil-triage-inline-error" role="alert">
+                        <CircleAlert size={14}/>
+                        <span>{signalResearchError}</span>
+                      </div>
+                    )}
+
+                    {isBriefOpen && activeBriefPayload && (
+                      <section className="sil-signal-ai-brief" aria-label="AI generated research brief">
+                        <div className="sil-signal-ai-brief-head">
+                          <div>
+                            <span className="sil-ls-thesis-pill"><Sparkles size={11}/> AI Research Brief</span>
+                            <h4>{cleanText(briefReport.company_name || activeBriefPayload.company_name || detailCompanyTitle || 'Company Brief')}</h4>
+                            <div className="sil-discover-meta">
+                              {cleanText(briefReport.mandate_fit, '') && <span className="sil-thesis-tag">{cleanText(briefReport.mandate_fit)}</span>}
+                              {cleanText(briefReport.ai_category, '') && <span>{cleanText(briefReport.ai_category)}</span>}
+                              {cleanText(briefReport.stage, '') && <span>{cleanText(briefReport.stage)}</span>}
+                              <span>{briefCitations.length} cited {briefCitations.length === 1 ? 'source' : 'sources'}</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="sil-icon-button"
+                            aria-label="Close AI Brief"
+                            onClick={() => setOpenSignalBriefIds(current => ({ ...current, [primaryId]: false }))}
+                          >
+                            <X size={14}/>
+                          </button>
+                        </div>
+
+                        <div className="sil-signal-ai-brief-section">
+                          <b>Investment Thesis</b>
+                          <p>{cleanText(briefReport.investment_thesis || briefReport.description, 'No thesis narrative returned.')}</p>
+                        </div>
+
+                        <div className="sil-signal-ai-brief-grid">
+                          <div><b>Product &amp; Problem</b><p>{cleanText(briefReport.product_and_problem, 'Not established in public sources.')}</p></div>
+                          <div><b>Traction &amp; Adoption</b><p>{cleanText(briefReport.traction_summary, 'Not publicly disclosed.')}</p></div>
+                          <div><b>Funding Context</b><p>{cleanText(briefReport.funding_summary, 'Not publicly disclosed.')}</p></div>
+                          <div><b>Market Opportunity</b><p>{cleanText(briefReport.market_opportunity, 'Not assessed.')}</p></div>
+                        </div>
+
+                        {briefRisks.length > 0 && (
+                          <div className="sil-signal-ai-brief-section">
+                            <b>Key Risks</b>
+                            <ul>{briefRisks.map((risk, idx) => <li key={idx}>{risk}</li>)}</ul>
+                          </div>
+                        )}
+
+                        {briefQuestions.length > 0 && (
+                          <div className="sil-signal-ai-brief-section">
+                            <b>Founder Diligence Questions</b>
+                            <ol>{briefQuestions.map((q, idx) => <li key={idx}>{q}</li>)}</ol>
+                          </div>
+                        )}
+
+                        {briefCitations.length > 0 && (
+                          <div className="sil-triage-sources-row">
+                            <span className="sil-triage-sources-label">Cited Sources</span>
+                            <div className="sil-discover-meta">
+                              {briefCitations.slice(0, 6).map((citation, idx) => (
+                                <a key={String(citation.url)} href={String(citation.url)} target="_blank" rel="noreferrer" className="sil-source-chip">
+                                  {cleanText(citation.title, `Source ${idx + 1}`).slice(0, 40)} <ArrowUpRight size={10}/>
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </section>
+                    )}
                   </aside>
                 );
               })()}
