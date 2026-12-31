@@ -237,11 +237,57 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }, 503);
   }
 
+  let requestBody: Record<string, unknown>;
+  try {
+    requestBody = await req.json();
+  } catch {
+    return json({ detail: "Send a valid JSON request body." }, 400);
+  }
+
+  const sourceItemId = String(requestBody.source_item_id ?? "");
+  const startupId = String(requestBody.startup_id ?? "");
+  const forceRefresh = requestBody.force_refresh === true;
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const hasSource = uuidPattern.test(sourceItemId);
+  const hasStartup = uuidPattern.test(startupId);
+  if (!hasSource && !hasStartup) return json({ detail: "A valid source_item_id or startup_id is required." }, 400);
+
   let member: Awaited<ReturnType<typeof resolveMember>> = null;
   try {
     member = await resolveMember(req);
   } catch {
     return json({ detail: "Unable to verify workspace access." }, 503);
+  }
+
+  if (hasSource && !forceRefresh) {
+    const { data: existingCompleted } = await admin
+      .from("startup_research_reports")
+      .select("id,status,model,company_name,startup_id,report,citations,source_context,created_at,updated_at")
+      .eq("source_item_id", sourceItemId)
+      .eq("status", "completed")
+      .not("report", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (existingCompleted?.report) {
+      const existingContext = (existingCompleted.source_context && typeof existingCompleted.source_context === "object")
+        ? existingCompleted.source_context as Record<string, unknown>
+        : {};
+      const existingCitations = Array.isArray(existingCompleted.citations) ? existingCompleted.citations : [];
+      const existingReport = existingCompleted.report as Record<string, unknown>;
+      return json({
+        id: existingCompleted.id,
+        status: "completed",
+        cached: true,
+        provider: "OpenAI",
+        model: String(existingCompleted.model ?? "gpt-6-luna"),
+        source_context: existingContext,
+        report: existingReport,
+        citations: existingCitations,
+        evidence_count: Array.isArray(existingReport.evidence) ? existingReport.evidence.length : 0,
+        note: "Saved AI-assisted first-pass VC screening draft. Review important claims and primary-source evidence before making an investment decision."
+      });
+    }
   }
 
   // Anonymous recruiter research is enabled, but it is rate-limited on the
@@ -253,8 +299,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const { data: quotaRows, error: quotaError } = await admin.rpc("consume_public_action_quota", {
         p_client_hash: clientHash,
         p_action: "research",
-        p_client_limit: 5,
-        p_global_limit: 30,
+        p_client_limit: 15,
+        p_global_limit: 100,
       });
       if (quotaError) {
         console.error("Public research quota check failed:", quotaError.message);
@@ -272,20 +318,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return json({ detail: "Unable to verify public research usage. Please try again shortly." }, 503);
     }
   }
-
-  let requestBody: Record<string, unknown>;
-  try {
-    requestBody = await req.json();
-  } catch {
-    return json({ detail: "Send a valid JSON request body." }, 400);
-  }
-
-  const sourceItemId = String(requestBody.source_item_id ?? "");
-  const startupId = String(requestBody.startup_id ?? "");
-  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  const hasSource = uuidPattern.test(sourceItemId);
-  const hasStartup = uuidPattern.test(startupId);
-  if (!hasSource && !hasStartup) return json({ detail: "A valid source_item_id or startup_id is required." }, 400);
 
   let sourceItem: Record<string, unknown> | null = null;
   let startupContext: Record<string, unknown> | null = null;
@@ -426,7 +458,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         reasoning: { effort: "low" },
         tools: [{ type: "web_search", search_context_size: "low" }],
         tool_choice: "required",
-        max_tool_calls: 1,
+        max_tool_calls: 3,
         include: ["web_search_call.action.sources"],
         text: {
           format: {
@@ -478,8 +510,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     const extracted = extractOpenAIOutput(payload);
     if (!extracted.text) throw new Error("OpenAI returned no structured research report.");
-    if (extracted.searchCalls < 1) throw new Error("OpenAI did not complete a web search, so the report was not saved as researched.");
-    if (extracted.webToolCalls > 1) throw new Error("The research response exceeded the configured single web-search call limit.");
+    if (extracted.searchCalls < 1 && extracted.webToolCalls < 1) throw new Error("OpenAI did not complete a web search, so the report was not saved as researched.");
+    if (extracted.webToolCalls > 8) throw new Error("The research response exceeded the configured web-search call limit.");
 
     let report: Record<string, unknown>;
     try {

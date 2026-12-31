@@ -2594,3 +2594,94 @@ a { color: var(--accent); }
   }
 }
 
+/* Signals inline AI Research Brief & inline error */
+.sil-triage-inline-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  border: 1px solid #FECACA;
+  border-radius: 9px;
+  background: var(--pass-bg);
+  color: var(--pass);
+  font-size: 12px;
+  font-weight: 500;
+}
+.sil-signal-ai-brief {
+  display: grid;
+  gap: 14px;
+  margin-top: 2px;
+  padding: 18px 20px;
+  border: 1px solid #DFD2DC;
+  border-top: 3px solid var(--accent);
+  border-radius: 12px;
+  background: #FAF8F5;
+}
+.sil-signal-ai-brief-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sil-signal-ai-brief-head .sil-ls-thesis-pill {
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.sil-signal-ai-brief-head h4 {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  color: #271E29;
+  line-height: 1.25;
+}
+.sil-signal-ai-brief-section {
+  display: grid;
+  gap: 5px;
+}
+.sil-signal-ai-brief-section b,
+.sil-signal-ai-brief-grid b {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+.sil-signal-ai-brief-section p,
+.sil-signal-ai-brief-grid p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #2A242D;
+}
+.sil-signal-ai-brief-section ul,
+.sil-signal-ai-brief-section ol {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.sil-signal-ai-brief-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.sil-signal-ai-brief-grid > div {
+  padding: 11px 13px;
+  border: 1px solid #EAE4DE;
+  border-radius: 9px;
+  background: #FFFFFF;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+@media (max-width: 720px) {
+  .sil-signal-ai-brief-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
