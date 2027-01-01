@@ -831,6 +831,40 @@ function resolveSignalStartupName(group: DeduplicatedSignalGroup, reports: Row[]
   return '';
 }
 
+const GLOBAL_ESTABLISHED_NAME_RE = /^(?:hugging\s*face(?:,?\s*inc\.?)?|nvidia|openai|anthropic|mistral(?:\s+ai)?|meta(?:\s+ai)?|google|microsoft|apple|amazon|aws|perplexity|xai|deepseek|groq|robbyant|mercor|lam\s+research|qualcomm|oracle|salesforce|sap|ibm|cisco|intel|amd|infosys|tcs|wipro|l&t|larsen\s*&\s*toubro|spicejet|halima\s+hussain\s+sayed|shreshth\s+daga)$/i;
+const GLOBAL_ESTABLISHED_TEXT_RE = /\b(?:hugging\s*face|robbyant|ant\s+group-?backed\s+robbyant|ant['’]s\s+embodied\s+ai|france['’]s\s+mistral|mistral(?:\s+ai)?|mercor\b|lam\s+research|openai|anthropic['’]s\s+india\s+lab|perplexity|deepseek|sam\s+altman|dario\s+amodei|meta\s+ai\s+chief|meity\s+flags\s+meta|centre\s+summons\s+meta|aws['’]?\s+asa\s+kalavade|gigawatt-scale\s+ai\s+facility\s+with\s+nvidia|from\s+infosys\s+intern|started\s+as\s+infosys\s+intern|in\s+kuwait\b|for\s+dubai\b|moves?\s+to\s+dubai|moved\s+to\s+dubai|us\s+market\s+outlook|s&p\s+global)\b/i;
+
+function isGlobalOrEstablishedText(text: string): boolean {
+  return GLOBAL_ESTABLISHED_TEXT_RE.test(text);
+}
+
+function signalOriginScope(group: DeduplicatedSignalGroup, reports: Row[] = []): 'indian_tracked' | 'indian_startup' | 'global_established' {
+  if (group.company) {
+    const hq = String(group.company.headquarters || '').toLowerCase();
+    const isForeignOnly = Boolean(hq)
+      && !/(?:india|bengaluru|bangalore|mumbai|delhi|ncr|gurugram|gurgaon|noida|hyderabad|chennai|pune|jaipur|kolkata|ahmedabad|karnataka|telangana|tamil nadu|maharashtra|ind)/.test(hq);
+    if (!isForeignOnly) return 'indian_tracked';
+  }
+  const resolvedName = resolveSignalStartupName(group, reports).trim();
+  if (resolvedName && GLOBAL_ESTABLISHED_NAME_RE.test(resolvedName)) return 'global_established';
+  const text = `${group.headline} ${group.primary.snippet}`;
+  if (isGlobalOrEstablishedText(text)) return 'global_established';
+  return 'indian_startup';
+}
+
+function sortSignalGroupsIndiaFirst(groups: DeduplicatedSignalGroup[], reports: Row[] = []): DeduplicatedSignalGroup[] {
+  return [...groups].sort((a, b) => {
+    const scopeA = signalOriginScope(a, reports);
+    const scopeB = signalOriginScope(b, reports);
+    const tierA = scopeA === 'global_established' ? 1 : 0;
+    const tierB = scopeB === 'global_established' ? 1 : 0;
+    if (tierA !== tierB) return tierA - tierB;
+    if (b.timestamp !== a.timestamp) return b.timestamp - a.timestamp;
+    if (scopeA !== scopeB) return scopeA === 'indian_tracked' ? -1 : 1;
+    return 0;
+  });
+}
+
 function storyCompanyTitle(group: DeduplicatedSignalGroup, reports: Row[] = []): string {
   return resolveSignalStartupName(group, reports) || cleanText(group.eventType, 'Market update');
 }
@@ -957,6 +991,7 @@ export default function RedesignedWorkspace() {
   const [dismissedSignalIds, setDismissedSignalIds] = useState<string[]>(() => getLocalArray<string>(DISMISSED_KEY));
   const [removedStarterIds, setRemovedStarterIds] = useState<string[]>(() => getLocalArray<string>('sil-removed-starter-decisions-v1'));
   const [selectedTriageKey, setSelectedTriageKey] = useState('');
+  const [signalOriginFilter, setSignalOriginFilter] = useState<'india_first' | 'indian_only'>('india_first');
 
   // Drawer & editor
   const [researchingSignalId, setResearchingSignalId] = useState('');
@@ -1119,12 +1154,16 @@ export default function RedesignedWorkspace() {
     });
   }, [companies, effectiveDecisions, signals]);
 
-  // Homepage market pulse: keep specific, actionable developments with a resolved startup name, deduplicated by company.
+  // Homepage market pulse: prioritise Indian startup developments with resolved company names, deduplicated by company.
   const whatChangedGroups = useMemo(() => {
-    const base = buildSignalGroups(signals, companies, dismissedSignalIds, false)
-      .filter(group => !isNoiseMarketArticle(group.primary.raw))
-      .filter(group => !isMarketReading(group.primary.raw) && !isLowSignalMarketHeadline(group.primary.raw))
-      .filter(group => Boolean(resolveSignalStartupName(group, reports)));
+    const base = sortSignalGroupsIndiaFirst(
+      buildSignalGroups(signals, companies, dismissedSignalIds, false)
+        .filter(group => !isNoiseMarketArticle(group.primary.raw))
+        .filter(group => !isMarketReading(group.primary.raw) && !isLowSignalMarketHeadline(group.primary.raw))
+        .filter(group => Boolean(resolveSignalStartupName(group, reports)))
+        .filter(group => signalOriginScope(group, reports) !== 'global_established'),
+      reports,
+    );
     const byCompany = new Map<string, DeduplicatedSignalGroup>();
     for (const group of base) {
       const titleKey = normaliseText(resolveSignalStartupName(group, reports)) || group.key;
@@ -1183,11 +1222,21 @@ export default function RedesignedWorkspace() {
     }).filter((item): item is { company: Row; pick: SpotlightPick; signal: Row | null; whyNow: string; risk: string } => Boolean(item));
   }, [companies, signals]);
 
-  // Discover Triage Queue (deduplicated startup signals with resolved startup names)
-  const triageQueue = useMemo(
-    () => buildSignalGroups(signals, companies, dismissedSignalIds, true)
-      .filter(group => Boolean(resolveSignalStartupName(group, reports))),
+  // Discover Triage Queue (deduplicated startup signals sorted India-first)
+  const allTriageGroups = useMemo(
+    () => sortSignalGroupsIndiaFirst(
+      buildSignalGroups(signals, companies, dismissedSignalIds, true)
+        .filter(group => Boolean(resolveSignalStartupName(group, reports))),
+      reports,
+    ),
     [signals, companies, dismissedSignalIds, reports],
+  );
+
+  const triageQueue = useMemo(
+    () => signalOriginFilter === 'indian_only'
+      ? allTriageGroups.filter(group => signalOriginScope(group, reports) !== 'global_established')
+      : allTriageGroups,
+    [allTriageGroups, signalOriginFilter, reports],
   );
 
   useEffect(() => {
@@ -1210,7 +1259,14 @@ export default function RedesignedWorkspace() {
       (isMarketReading(signal) || String(signal.article_classification || '') === 'ecosystem_news')
       && !isNoiseMarketArticle(signal)
       && !dismissedSignalIds.includes(String(signal.id)),
-    ).sort((a, b) => dateValue(b) - dateValue(a)),
+    ).sort((a, b) => {
+      const textA = `${String(a.article_title || '')} ${String(a.article_snippet || '')}`;
+      const textB = `${String(b.article_title || '')} ${String(b.article_snippet || '')}`;
+      const tierA = isGlobalOrEstablishedText(textA) ? 1 : 0;
+      const tierB = isGlobalOrEstablishedText(textB) ? 1 : 0;
+      if (tierA !== tierB) return tierA - tierB;
+      return dateValue(b) - dateValue(a);
+    }),
     [signals, dismissedSignalIds],
   );
 
@@ -1922,16 +1978,36 @@ export default function RedesignedWorkspace() {
             </div>
           </div>
 
-          <div className="sil-tabs" role="tablist" aria-label="Signals sections">
-            <button type="button" role="tab" aria-selected={discoverTab === 'signals'} className={discoverTab === 'signals' ? 'active' : ''} onClick={() => setDiscoverTab('signals')}>
-              Signal feed <span>{triageQueue.length}</span>
-            </button>
-            <button type="button" role="tab" aria-selected={discoverTab === 'reading'} className={discoverTab === 'reading' ? 'active' : ''} onClick={() => setDiscoverTab('reading')}>
-              Market reading <span>{marketReading.length}</span>
-            </button>
-            <button type="button" role="tab" aria-selected={discoverTab === 'trends'} className={discoverTab === 'trends' ? 'active' : ''} onClick={() => setDiscoverTab('trends')}>
-              Trends <span>{trends.length}</span>
-            </button>
+          <div className="sil-tabs-row">
+            <div className="sil-tabs" role="tablist" aria-label="Signals sections">
+              <button type="button" role="tab" aria-selected={discoverTab === 'signals'} className={discoverTab === 'signals' ? 'active' : ''} onClick={() => setDiscoverTab('signals')}>
+                Signal feed <span>{triageQueue.length}</span>
+              </button>
+              <button type="button" role="tab" aria-selected={discoverTab === 'reading'} className={discoverTab === 'reading' ? 'active' : ''} onClick={() => setDiscoverTab('reading')}>
+                Market reading <span>{marketReading.length}</span>
+              </button>
+              <button type="button" role="tab" aria-selected={discoverTab === 'trends'} className={discoverTab === 'trends' ? 'active' : ''} onClick={() => setDiscoverTab('trends')}>
+                Trends <span>{trends.length}</span>
+              </button>
+            </div>
+            {discoverTab === 'signals' && (
+              <div className="sil-scope-toggle" role="group" aria-label="Signal geography priority">
+                <button
+                  type="button"
+                  className={signalOriginFilter === 'india_first' ? 'active' : ''}
+                  onClick={() => setSignalOriginFilter('india_first')}
+                >
+                  Indian first
+                </button>
+                <button
+                  type="button"
+                  className={signalOriginFilter === 'indian_only' ? 'active' : ''}
+                  onClick={() => setSignalOriginFilter('indian_only')}
+                >
+                  Indian startups only
+                </button>
+              </div>
+            )}
           </div>
 
           {discoverTab === 'signals' && <>
@@ -1948,6 +2024,7 @@ export default function RedesignedWorkspace() {
                 {triageQueue.map(group => {
                   const isActive = activeTriageItem?.key === group.key;
                   const title = resolveSignalStartupName(group, reports) || concisePhrase(group.headline, 6);
+                  const isGlobal = signalOriginScope(group, reports) === 'global_established';
                   return (
                     <button
                       type="button"
@@ -1957,7 +2034,10 @@ export default function RedesignedWorkspace() {
                     >
                       <div className="sil-triage-item-top">
                         <span>{group.date} · {group.articles.map(a => a.sourceName).join(', ')}</span>
-                        <span className="sil-thesis-tag">{group.eventType}</span>
+                        <span className="sil-triage-badges">
+                          {isGlobal && <span className="sil-global-tag">Global</span>}
+                          <span className="sil-thesis-tag">{group.eventType}</span>
+                        </span>
                       </div>
                       <h3>{title}</h3>
                       <p>{group.headline}</p>
@@ -1968,6 +2048,7 @@ export default function RedesignedWorkspace() {
 
               {activeTriageItem && (() => {
                 const isRoundupHeadline = isLowSignalMarketHeadline(activeTriageItem.primary.raw);
+                const isGlobalDetail = signalOriginScope(activeTriageItem, reports) === 'global_established';
                 const detailCompanyTitle = resolveSignalStartupName(activeTriageItem, reports);
                 const cleanedSnippet = stripPublisherSuffix(decodeHeadlineText(cleanText(activeTriageItem.primary.snippet, '')));
                 const headNorm = normaliseText(stripPublisherSuffix(activeTriageItem.headline));
@@ -1994,6 +2075,7 @@ export default function RedesignedWorkspace() {
                     <div className="sil-triage-detail-header">
                       <div className="sil-discover-meta">
                         <span className="sil-thesis-tag">{activeTriageItem.eventType}</span>
+                        {isGlobalDetail && <span className="sil-global-tag">Global / Established</span>}
                         {isRoundupHeadline && <span className="sil-triage-roundup-tag">Ecosystem Roundup</span>}
                         <span>{activeTriageItem.date}</span>
                         <span>{activeTriageItem.articles.length} {activeTriageItem.articles.length === 1 ? 'source' : 'sources'}</span>

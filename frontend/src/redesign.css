@@ -667,12 +667,59 @@ a { color: var(--accent); }
 .sil-source-link:hover { text-decoration: underline; }
 
 /* Screen 2: Discover (Split-View Triage Queue) */
+.sil-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
 .sil-tabs {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--border);
+}
+.sil-scope-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  margin-bottom: 4px;
+}
+.sil-scope-toggle button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sil-scope-toggle button.active {
+  background: var(--accent);
+  color: #FFFFFF;
+}
+.sil-triage-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sil-global-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #F4F1EC;
+  border: 1px solid #E5DFD6;
+  color: #6B646D;
+  font-size: 10px;
+  font-weight: 600;
 }
 .sil-tabs button {
   display: inline-flex;
